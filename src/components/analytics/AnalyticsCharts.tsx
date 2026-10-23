@@ -1,7 +1,10 @@
 import { Line, Column } from '@ant-design/charts';
 import { useEffect, useRef, useState } from 'react';
 import type { QueryResult, WidgetDefinition } from '@/api/analyticsBoardTypes';
-import { analyticsChartData } from '@/lib/analyticsRendering';
+import {
+  analyticsChartData,
+  formatAnalyticsTime,
+} from '@/lib/analyticsRendering';
 import { useTheme } from '@/theme/ThemeProvider';
 export default function AnalyticsCharts({
   widget,
@@ -41,6 +44,16 @@ export default function AnalyticsCharts({
   const time = line && data.every((p) => typeof p.x === 'number');
   const multiple = new Set(points.map((p) => p.series)).size > 1;
   const series = [...new Set(points.map((p) => p.series))];
+  const timeType =
+    result.columns.find((c) => c.id === widget.query.group_by[0]?.field_id)
+      ?.type ?? 'timestamp';
+  const labelTime = (v: string | number) =>
+    formatAnalyticsTime(
+      v,
+      timezone,
+      widget.query.group_by[0]?.bucket,
+      timeType,
+    );
   const shared = {
     data,
     autoFit: false,
@@ -59,12 +72,10 @@ export default function AnalyticsCharts({
         labelAutoRotate: false,
         labelAutoHide: true,
         labelFill: muted,
+        labelOpacity: 1,
         labelFormatter: (v: string | number) =>
           time
-            ? new Date(Number(v)).toLocaleDateString('ru-RU', {
-                day: 'numeric',
-                month: 'short',
-              })
+            ? labelTime(Number(v))
             : histogram
               ? String(v).split(' – ')[0]
               : String(v),
@@ -73,6 +84,7 @@ export default function AnalyticsCharts({
       y: {
         title: false,
         labelFill: muted,
+        labelOpacity: 1,
         gridStroke: border,
         gridLineDash: [],
         tickCount: 4,
@@ -85,18 +97,19 @@ export default function AnalyticsCharts({
           color,
           dark ? '#e8bb69' : '#986714',
           dark ? '#7bcc9e' : '#22734d',
+          dark ? '#e5edf7' : '#1d2b3a',
         ],
       },
       ...(time ? { x: { type: 'time' } } : {}),
     },
-    style: { fill: color },
+
     tooltip: {
-      title: 'x',
+      title: time ? { field: 'x', valueFormatter: labelTime } : 'x',
       items: [
-        {
-          channel: 'y',
-          name: result.columns.map((c) => `${c.label} ${c.unit}`).join(' · '),
-        },
+        (datum: { series: string; y: number | null }) => ({
+          name: datum.series,
+          value: datum.y === null ? '—' : String(datum.y),
+        }),
       ],
     },
   };
@@ -114,6 +127,11 @@ export default function AnalyticsCharts({
             colorField="series"
             seriesField="segment"
             connectNulls={false}
+            point={{
+              shapeField: 'circle',
+              sizeField: 3,
+              style: { strokeOpacity: 1, fillOpacity: 1 },
+            }}
             style={{
               lineWidth: 2,
               lineDash: (datum: { series: string }) =>
@@ -129,8 +147,9 @@ export default function AnalyticsCharts({
           <Column
             {...shared}
             colorField={histogram ? undefined : 'series'}
+            group={!histogram}
             style={{
-              fill: color,
+              ...(histogram ? { fill: color } : {}),
               insetLeft: histogram ? 0 : 2,
               insetRight: histogram ? 0 : 2,
             }}

@@ -354,3 +354,9 @@
     display: none !important;
   }
 }
+.ana-page fieldset.ana-save-lock {
+  display: contents;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}

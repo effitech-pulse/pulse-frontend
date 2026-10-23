@@ -26,6 +26,9 @@ export class AnalyticsRequestQueue {
  private active=0;
  private waiting=new Set<()=>void>();
  async run<T>(work:()=>Promise<T>,signal:AbortSignal):Promise<T>{
+  // React StrictMode can tear down and resubscribe in the same task.
+  // Let cancellation win before dispatching an abandoned HTTP request.
+  await Promise.resolve();
   if(signal.aborted)throw analyticsAbort();
   if(this.active>=4)await new Promise<void>((resolve,reject)=>{
    const wake=()=>{if(this.active>=4)return;this.waiting.delete(wake);signal.removeEventListener('abort',abort);this.active++;resolve();};

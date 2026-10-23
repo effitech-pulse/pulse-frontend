@@ -112,6 +112,7 @@ test('timeBoundsAndHiddenChannelsRemainValidAndChartResetOmitsSorts', async () =
     type,
     is_set: false,
     filter_ops: type === 'timestamp' ? ['range'] : ['eq'],
+    role: type === 'timestamp' ? 'time' : 'measure',
     groupable: type === 'timestamp',
     buckets: ['hour', 'day'],
     allowed_aggregations: ['avg'],

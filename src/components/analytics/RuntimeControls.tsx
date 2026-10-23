@@ -7,7 +7,8 @@ import type {
 } from '@/api/analyticsBoardTypes';
 import { analyticsCanonical } from '@/lib/analyticsSubmission';
 import {
-  analyticsFilterValid,
+  analyticsSortSelection,
+  analyticsRuntimeValid,
   clearAnalyticsRuntime,
 } from '@/lib/analyticsControls';
 import { FilterControl } from './FieldInteractions';
@@ -22,17 +23,11 @@ export function RuntimeControls({
   value: Runtime;
   onChange: (v: Runtime) => void;
 }) {
+  const [applyError, setApplyError] = useState(false);
   const [value, setPending] = useState(applied);
   const appliedKey = analyticsCanonical(applied);
   useEffect(() => setPending(applied), [appliedKey]);
-  const valid = value.filters.every(
-    (f) =>
-      !f.filter ||
-      analyticsFilterValid(
-        f.filter,
-        dataset.fields.find((d) => d.id === f.target.id),
-      ),
-  );
+  const valid = analyticsRuntimeValid(widget, value, dataset);
   const sorts = ['table', 'category_bar'].includes(widget.kind)
     ? widget.interactions.filter((i) => i.can_sort)
     : [];
@@ -84,6 +79,9 @@ export function RuntimeControls({
                   {active ? (
                     <FilterControl
                       dataset={dataset.id}
+                      maxDays={
+                        dataset.mandatory_constraints.max_days || undefined
+                      }
                       field={f}
                       value={active}
                       onChange={set}
@@ -99,15 +97,36 @@ export function RuntimeControls({
             </fieldset>
           );
         })}
+      {widget.default_sort
+        .filter(
+          (s) =>
+            !sorts.some(
+              (i) =>
+                i.target.kind === s.target.kind && i.target.id === s.target.id,
+            ),
+        )
+        .map((s) => (
+          <p key={`${s.target.kind}:${s.target.id}`}>
+            Начальный порядок {s.target.id} · закреплён автором
+          </p>
+        ))}
       {sorts.length ? (
         <label>
           Порядок строк
           <Select
             aria-label="Временная сортировка"
             mode="multiple"
-            value={(value.sorts ?? widget.default_sort).map(
-              (s) => `${s.target.kind}:${s.target.id}:${s.direction}`,
-            )}
+            maxCount={3}
+            value={(
+              value.sorts ??
+              widget.default_sort.filter((s) =>
+                sorts.some(
+                  (i) =>
+                    i.target.kind === s.target.kind &&
+                    i.target.id === s.target.id,
+                ),
+              )
+            ).map((s) => `${s.target.kind}:${s.target.id}:${s.direction}`)}
             options={sorts.flatMap((i) =>
               ['asc', 'desc'].map((d) => ({
                 value: `${i.target.kind}:${i.target.id}:${d}`,
@@ -117,16 +136,10 @@ export function RuntimeControls({
             onChange={(values) =>
               setPending({
                 ...value,
-                sorts: values.map((v) => {
-                  const direction = v.endsWith(':asc') ? 'asc' : 'desc';
-                  return {
-                    target: sorts.find(
-                      (i) =>
-                        v === `${i.target.kind}:${i.target.id}:${direction}`,
-                    )!.target,
-                    direction,
-                  };
-                }),
+                sorts: analyticsSortSelection(
+                  values,
+                  sorts.map((i) => ({ target: i.target, label: i.target.id })),
+                ),
               })
             }
           />
@@ -140,7 +153,23 @@ export function RuntimeControls({
           Очистить изменяемые
         </Button>
       </div>
-      <Button type="primary" disabled={!valid} onClick={() => onChange(value)}>
+      {!valid || applyError ? (
+        <p role="alert">
+          Проверьте фильтры и сортировку: до трёх разных разрешённых целей.
+        </p>
+      ) : null}
+      <Button
+        type="primary"
+        disabled={!valid}
+        onClick={() => {
+          try {
+            onChange(value);
+            setApplyError(false);
+          } catch {
+            setApplyError(true);
+          }
+        }}
+      >
         Применить временные настройки
       </Button>
       <small>Изменения не сохраняются в дашборде.</small>

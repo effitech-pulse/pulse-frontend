@@ -8,6 +8,8 @@ import type {
   WidgetDefinition,
 } from '@/api/analyticsBoardTypes';
 import {
+  analyticsDefaultTimeRange,
+  analyticsWidgetIssueTarget,
   kindLabels,
   profileLabels,
   validateAnalyticsWidget,
@@ -50,6 +52,7 @@ export function WidgetEditor({
     onChange({ ...value, query: { ...q, ...patch } });
   function reset(dataset: DatasetDescriptor, kind: WidgetDefinition['kind']) {
     modal.confirm({
+      autoFocusButton: 'cancel',
       title: 'Сбросить несовместимые настройки?',
       content:
         'Выбранные поля, условия и разрешения будут сброшены. Отмена сохранит черновик.',
@@ -85,13 +88,7 @@ export function WidgetEditor({
                     },
                     filter: {
                       op: 'range',
-                      range: {
-                        kind:
-                          dataset.id === 'telemetry'
-                            ? 'latest_available_days'
-                            : 'relative_days',
-                        days: 7,
-                      },
+                      range: analyticsDefaultTimeRange(dataset.id),
                     },
                   },
                 ]
@@ -121,13 +118,27 @@ export function WidgetEditor({
       ],
     });
   return (
-    <div className="ana-editor-form">
+    <div
+      className="ana-editor-form"
+      id="ana-widget-query"
+      role="group"
+      tabIndex={-1}
+      aria-invalid={!!errors.length}
+      aria-describedby={errors.length ? 'ana-widget-errors' : undefined}
+    >
       {modalContext}
       <h2>Данные и отображение</h2>
       <p className="ana-small">Один набор данных на виджет</p>
       <label>
         Название виджета
         <Input
+          id="ana-widget-title"
+          aria-invalid={errors.some((e) => e.startsWith('Название'))}
+          aria-describedby={
+            errors.some((e) => e.startsWith('Название'))
+              ? 'ana-widget-errors'
+              : undefined
+          }
           value={value.title}
           maxLength={120}
           onChange={(e) => onChange({ ...value, title: e.target.value })}
@@ -136,6 +147,7 @@ export function WidgetEditor({
       <label>
         Набор данных
         <Select
+          aria-label="Набор данных"
           value={dataset.id}
           options={catalog.datasets.map((d) => ({
             value: d.id,
@@ -153,6 +165,7 @@ export function WidgetEditor({
       <label>
         Вид
         <Select
+          aria-label="Вид"
           value={value.kind}
           options={Object.entries(kindLabels).map(([value, label]) => ({
             value,
@@ -230,6 +243,13 @@ export function WidgetEditor({
           Столбцы
           <Select
             mode="multiple"
+            id="ana-widget-columns"
+            aria-invalid={errors.some((e) => e.includes('столбц'))}
+            aria-describedby={
+              errors.some((e) => e.includes('столбц'))
+                ? 'ana-widget-errors'
+                : undefined
+            }
             value={q.columns}
             maxCount={catalog.limits.columns}
             options={fields.map((f) => ({
@@ -246,9 +266,20 @@ export function WidgetEditor({
             Группировка
             <Select
               mode="multiple"
+              id="ana-widget-group"
+              aria-invalid={errors.some(
+                (e) => analyticsWidgetIssueTarget(e) === 'ana-widget-group',
+              )}
+              aria-describedby={
+                errors.some(
+                  (e) => analyticsWidgetIssueTarget(e) === 'ana-widget-group',
+                )
+                  ? 'ana-widget-errors'
+                  : undefined
+              }
               value={q.group_by.map((g) => g.field_id)}
               maxCount={
-                value.kind === 'line' || value.kind === 'category_bar'
+                value.kind === 'category_bar'
                   ? 1
                   : value.kind === 'kpi'
                     ? 0
@@ -465,17 +496,31 @@ export function WidgetEditor({
       </details>
       <FieldInteractions widget={value} dataset={dataset} onChange={onChange} />
       {errors.length ? (
-        <Alert
-          type="warning"
-          message="Проверьте настройки"
-          description={
-            <ul>
-              {errors.map((e) => (
-                <li key={e}>{e}</li>
-              ))}
-            </ul>
-          }
-        />
+        <div id="ana-widget-errors" tabIndex={-1} role="alert">
+          <Alert
+            type="warning"
+            message="Проверьте настройки"
+            description={
+              <ul>
+                {errors.map((e) => (
+                  <li key={e}>
+                    <a
+                      href={`#${analyticsWidgetIssueTarget(e)}`}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        document
+                          .getElementById(analyticsWidgetIssueTarget(e))
+                          ?.focus();
+                      }}
+                    >
+                      {e}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            }
+          />
+        </div>
       ) : null}
       <Button disabled={!!errors.length} onClick={() => onPreview(value)}>
         Предпросмотр

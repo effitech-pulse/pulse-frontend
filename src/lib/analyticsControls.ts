@@ -106,17 +106,51 @@ export function initialAnalyticsWidget(): WidgetDefinition {
     ],
   };
 }
-export function analyticsFilterValid(filter: Filter, field?: FieldDescriptor) {
+export function analyticsDefaultTimeRange(
+  dataset: string,
+): import('../api/analyticsBoardTypes.ts').TimeRange {
+  return dataset === 'telemetry'
+    ? { kind: 'latest_available_days', days: 7 }
+    : { kind: 'relative_days', days: 30 };
+}
+export function analyticsFilterValid(
+  filter: Filter,
+  field?: FieldDescriptor,
+  dataset = 'wells',
+  maxDays = dataset === 'telemetry' ? 31 : 366,
+) {
   if (field && !field.filter_ops.includes(filter.op)) return false;
   if (['is_null', 'is_not_null'].includes(filter.op)) return true;
   if (filter.op === 'range') {
     const r = filter.range;
+    if (!r) return false;
+    if (r.kind !== 'absolute')
+      return (
+        (r.kind !== 'latest_available_days' || dataset === 'telemetry') &&
+        Number.isInteger(r.days) &&
+        r.days >= 1 &&
+        r.days <= maxDays
+      );
+    const date = field?.type === 'date';
+    const calendarValid = (value: string) =>
+      /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+      Number.isFinite(Date.parse(value)) &&
+      new Date(value).toISOString().slice(0, 10) === value;
+    const valid = (value: string) =>
+      date
+        ? /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+          Number.isFinite(Date.parse(value)) &&
+          new Date(value).toISOString().slice(0, 10) === value
+        : /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/.test(
+            value,
+          ) && Number.isFinite(Date.parse(value));
     return (
-      !!r &&
-      (r.kind === 'absolute'
-        ? Number.isFinite(Date.parse(r.from)) &&
-          Date.parse(r.to) > Date.parse(r.from)
-        : r.days >= 1 && r.days <= 366)
+      calendarValid(r.from.slice(0, 10)) &&
+      calendarValid(r.to.slice(0, 10)) &&
+      valid(r.from) &&
+      valid(r.to) &&
+      Date.parse(r.to) > Date.parse(r.from) &&
+      Date.parse(r.to) - Date.parse(r.from) <= maxDays * 86400000
     );
   }
   return (
@@ -125,6 +159,60 @@ export function analyticsFilterValid(filter: Filter, field?: FieldDescriptor) {
     (filter.op === 'in'
       ? filter.values.length <= 100
       : filter.values.length === (filter.op === 'between' ? 2 : 1))
+  );
+}
+export function analyticsSortSelection(
+  values: string[],
+  targets: { target: Target; label: string }[],
+): import('../api/analyticsBoardTypes.ts').Sort[] {
+  const selected = new Map<
+    string,
+    import('../api/analyticsBoardTypes.ts').Sort
+  >();
+  for (const value of values) {
+    const direction = value.endsWith(':asc') ? 'asc' : 'desc';
+    const item = targets.find(
+      (t) => value === `${t.target.kind}:${t.target.id}:${direction}`,
+    );
+    if (item)
+      selected.set(`${item.target.kind}:${item.target.id}`, {
+        target: item.target,
+        direction,
+      });
+  }
+  return [...selected.values()].slice(-3);
+}
+export function analyticsRuntimeValid(
+  widget: WidgetDefinition,
+  runtime: Runtime,
+  dataset?: DatasetDescriptor,
+): boolean {
+  const sorts = runtime.sorts;
+  if (
+    sorts &&
+    (sorts.length > 3 ||
+      new Set(sorts.map((s) => `${s.target.kind}:${s.target.id}`)).size !==
+        sorts.length ||
+      sorts.some(
+        (s) =>
+          !widget.interactions.some(
+            (i) =>
+              i.can_sort &&
+              i.target.kind === s.target.kind &&
+              i.target.id === s.target.id,
+          ),
+      ))
+  )
+    return false;
+  return runtime.filters.every(
+    (f) =>
+      !f.filter ||
+      analyticsFilterValid(
+        f.filter,
+        dataset?.fields.find((d) => d.id === f.target.id),
+        dataset?.id ?? widget.query.dataset_id,
+        dataset?.mandatory_constraints.max_days || undefined,
+      ),
   );
 }
 export function validateAnalyticsWidget(
@@ -172,11 +260,15 @@ export function validateAnalyticsWidget(
     errors.push('Недопустимая группировка');
   if (
     w.kind === 'line' &&
-    (w.query.group_by.length !== 1 ||
+    (w.query.group_by.length < 1 ||
+      w.query.group_by.length > 2 ||
       !w.query.group_by[0].bucket ||
+      fields.get(w.query.group_by[0].field_id)?.role !== 'time' ||
+      (w.query.group_by[1] &&
+        fields.get(w.query.group_by[1].field_id)?.role === 'time') ||
       w.query.metrics.length > 4)
   )
-    errors.push('Линия: одна временная группировка и 1–4 показателя');
+    errors.push('Линия: время, необязательная категория и 1–4 показателя');
   if (w.kind === 'category_bar' && w.query.group_by.length !== 1)
     errors.push('Категории: выберите одну группировку');
   if (
@@ -248,6 +340,8 @@ export function validateAnalyticsWidget(
       !analyticsFilterValid(
         i.default_filter,
         i.target.kind === 'field' ? fields.get(i.target.id) : undefined,
+        d.id,
+        d.mandatory_constraints?.max_days || undefined,
       )
     )
       errors.push('Проверьте начальный фильтр');
@@ -257,6 +351,8 @@ export function validateAnalyticsWidget(
       !analyticsFilterValid(
         p.filter,
         p.target.kind === 'field' ? fields.get(p.target.id) : undefined,
+        d.id,
+        d.mandatory_constraints?.max_days || undefined,
       )
     )
       errors.push('Проверьте фиксированные условия');
@@ -276,7 +372,11 @@ export function validateAnalyticsWidget(
     if (
       time.length !== 1 ||
       time[0].filter.op !== 'range' ||
-      !analyticsFilterValid(time[0].filter)
+      !analyticsFilterValid(
+        time[0].filter,
+        fields.get('telemetry.timestamp'),
+        'telemetry',
+      )
     )
       errors.push('Укажите период до 31 суток');
     const channels = new Set(
@@ -315,26 +415,96 @@ export function clearAnalyticsRuntime(w: WidgetDefinition): Runtime {
   };
 }
 export function validateAnalyticsDashboard(d: DashboardDefinition, c: Catalog) {
-  let timezoneValid = true;
+  return analyticsDashboardIssues(d, c).map((issue) => issue.message);
+}
+export interface AnalyticsIssue {
+  target: string;
+  message: string;
+  widgetId?: string;
+}
+export function analyticsWidgetIssueTarget(message: string): string {
+  if (message.startsWith('Название')) return 'ana-widget-title';
+  if (message.includes('столбц')) return 'ana-widget-columns';
+  if (
+    message.includes('группиров') ||
+    message.startsWith('Линия') ||
+    message.startsWith('Категории')
+  )
+    return 'ana-widget-group';
+  return 'ana-widget-query';
+}
+export function analyticsDashboardIssues(
+  d: DashboardDefinition,
+  c: Catalog,
+): AnalyticsIssue[] {
+  const issues: AnalyticsIssue[] = [];
+  if (!d.title.trim() || d.title.length > 120)
+    issues.push({
+      target: 'ana-board-title',
+      message: 'Название дашборда: от 1 до 120 символов',
+    });
   try {
+    if (!d.timezone) throw Error();
     new Intl.DateTimeFormat('ru', { timeZone: d.timezone });
   } catch {
-    timezoneValid = false;
+    issues.push({
+      target: 'ana-board-timezone',
+      message: 'Укажите часовой пояс IANA',
+    });
   }
-  return [
-    ...(!timezoneValid ? ['Укажите часовой пояс IANA'] : []),
-    ...validateDashboardFields(d, c),
-  ];
-}
-function validateDashboardFields(d: DashboardDefinition, c: Catalog) {
-  return [
-    ...(!d.title.trim() || d.title.length > 120
-      ? ['Название дашборда: от 1 до 120 символов']
-      : []),
-    ...(d.description.length > 1000 ? ['Описание: до 1000 символов'] : []),
-    ...(d.widgets.length < 1 || d.widgets.length > 20
-      ? ['Нужно от 1 до 20 виджетов']
-      : []),
-    ...d.widgets.flatMap((w) => validateAnalyticsWidget(w, c)),
-  ];
+  if (d.description.length > 1000)
+    issues.push({
+      target: 'ana-board-description',
+      message: 'Описание: до 1000 символов',
+    });
+  if (d.widgets.length < 1 || d.widgets.length > 20)
+    issues.push({
+      target: 'ana-board-layout',
+      message: 'Нужно от 1 до 20 виджетов',
+    });
+  for (const w of d.widgets)
+    for (const message of validateAnalyticsWidget(w, c))
+      issues.push({
+        target: analyticsWidgetIssueTarget(message),
+        message: `${w.title}: ${message}`,
+        widgetId: w.id,
+      });
+  for (const [key, cols] of Object.entries({ lg: 12, md: 8, sm: 4 }) as [
+    'lg' | 'md' | 'sm',
+    number,
+  ][]) {
+    const items = d.layouts[key];
+    const ids = new Set(d.widgets.map((w) => w.id));
+    if (
+      items.length !== ids.size ||
+      new Set(items.map((i) => i.widget_id)).size !== ids.size ||
+      items.some(
+        (i) =>
+          !ids.has(i.widget_id) ||
+          ![i.x, i.y, i.w, i.h].every(Number.isInteger) ||
+          i.x < 0 ||
+          i.y < 0 ||
+          i.w < 1 ||
+          i.h < 1 ||
+          i.x + i.w > cols,
+      ) ||
+      items.some((a, i) =>
+        items.some(
+          (b, j) =>
+            j > i &&
+            a.x < b.x + b.w &&
+            a.x + a.w > b.x &&
+            a.y < b.y + b.h &&
+            a.y + a.h > b.y,
+        ),
+      )
+    ) {
+      issues.push({
+        target: 'ana-board-layout',
+        message: `Проверьте положение и размер виджетов (${key})`,
+      });
+      break;
+    }
+  }
+  return issues;
 }

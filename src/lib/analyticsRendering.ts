@@ -73,32 +73,64 @@ export function analyticsChartData(
     month: 'numeric',
     day: 'numeric',
   });
+  const categoryIndex =
+    widget.kind === 'line' && widget.query.group_by[1]
+      ? index(widget.query.group_by[1].field_id, 1)
+      : undefined;
   return metrics.flatMap((mi) => {
-    let segment = 0;
-    let previousTime: string | undefined;
-    return result.rows.map((row) => {
-      const x = formatAnalyticsCell(row[xi]);
-      if (
-        widget.kind === 'line' &&
-        previousTime &&
-        missingBucket(
-          previousTime,
-          x,
-          widget.query.group_by[0]?.bucket,
-          calendarFormatter,
+    const groups = new Map<string, typeof result.rows>();
+    for (const row of result.rows) {
+      const key =
+        categoryIndex === undefined ? '' : JSON.stringify(row[categoryIndex]);
+      const group = groups.get(key) ?? [];
+      group.push(row);
+      groups.set(key, group);
+    }
+    return [...groups].flatMap(([category, rows]) => {
+      const ordered =
+        widget.kind === 'line'
+          ? [...rows].sort((a, b) => {
+              const first = Date.parse(String(a[xi])),
+                next = Date.parse(String(b[xi]));
+              return Number.isFinite(first) && Number.isFinite(next)
+                ? first - next
+                : String(a[xi]).localeCompare(String(b[xi]));
+            })
+          : rows;
+      let segment = 0,
+        previousTime: string | undefined;
+      const label = `${cols[mi]?.label ?? cols[mi]?.id ?? ''}${cols[mi]?.unit ? ` · ${cols[mi].unit}` : ''}`;
+      const categoryLabel =
+        categoryIndex === undefined
+          ? ''
+          : typeof rows[0][categoryIndex] === 'string'
+            ? JSON.stringify(rows[0][categoryIndex])
+            : formatAnalyticsCell(rows[0][categoryIndex]);
+      return ordered.map((row) => {
+        const x = formatAnalyticsCell(row[xi]);
+        if (
+          widget.kind === 'line' &&
+          previousTime &&
+          missingBucket(
+            previousTime,
+            x,
+            widget.query.group_by[0]?.bucket,
+            calendarFormatter,
+          )
         )
-      )
-        segment++;
-      previousTime = x;
-      const y = row[mi] ?? null;
-      const point = {
-        x,
-        y,
-        series: `${cols[mi]?.label ?? ''}${cols[mi]?.unit ? ` · ${cols[mi].unit}` : ''}`,
-        segment: `${mi}:${segment}`,
-      };
-      if (y === null) segment++;
-      return point;
+          segment++;
+        previousTime = x;
+        const y = row[mi] ?? null;
+        const point = {
+          x,
+          y,
+          series:
+            categoryIndex === undefined ? label : `${categoryLabel} · ${label}`,
+          segment: JSON.stringify([cols[mi]?.id ?? mi, category, segment]),
+        };
+        if (y === null) segment++;
+        return point;
+      });
     });
   });
 }
@@ -147,4 +179,31 @@ function missingBucket(
       Date.UTC(first.y, first.m - 1, first.d)) /
     86400000;
   return days > (bucket === 'week' ? 7 : 1);
+}
+
+/** Timestamp labels use the saved timezone; DATE values stay calendar dates. */
+export function formatAnalyticsTime(
+  value: string | number,
+  timezone = 'Europe/Moscow',
+  bucket = 'day',
+  type = 'timestamp',
+): string {
+  const calendarOnly =
+    type === 'date' || /^\d{4}-\d{2}-\d{2}$/.test(String(value));
+  const at = calendarOnly
+    ? typeof value === 'number'
+      ? value
+      : Date.parse(`${value}T00:00:00Z`)
+    : typeof value === 'number'
+      ? value
+      : Date.parse(value);
+  if (!Number.isFinite(at)) return String(value);
+  return new Intl.DateTimeFormat('ru-RU', {
+    timeZone: calendarOnly ? 'UTC' : timezone,
+    day: 'numeric',
+    month: 'short',
+    ...(!calendarOnly && bucket === 'hour'
+      ? { hour: '2-digit', minute: '2-digit' }
+      : {}),
+  }).format(at);
 }

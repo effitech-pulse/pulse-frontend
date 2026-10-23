@@ -72,6 +72,7 @@ function BoardView({
   };
   const remove = () =>
     modal.confirm({
+      autoFocusButton: 'cancel',
       title: `Удалить «${value.definition.title}»?`,
       content: 'Дашборд будет удалён.',
       okText: 'Удалить',
@@ -159,6 +160,7 @@ function BoardView({
           onRefresh={() => void refresh()}
           onReload={() =>
             modal.confirm({
+              autoFocusButton: 'cancel',
               title: 'Загрузить сохранённую версию?',
               okText: 'Загрузить',
               cancelText: 'Отмена',

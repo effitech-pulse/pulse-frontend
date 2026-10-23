@@ -10,7 +10,12 @@ import type {
   WidgetDefinition,
 } from '@/api/analyticsBoardTypes';
 import { useAnalyticsOptions } from '@/hooks/useAnalyticsBoards';
-import { interactionTargets, opLabels } from '@/lib/analyticsControls';
+import {
+  analyticsDefaultTimeRange,
+  analyticsSortSelection,
+  interactionTargets,
+  opLabels,
+} from '@/lib/analyticsControls';
 import type { DatasetDescriptor } from '@/api/analyticsBoardTypes';
 export function ScopedOptions({
   dataset,
@@ -81,11 +86,13 @@ export function FilterControl({
   onChange,
   field,
   dataset,
+  maxDays = dataset === 'telemetry' ? 31 : 366,
 }: {
   value: Filter;
   onChange: (value: Filter) => void;
   field?: FieldDescriptor;
   dataset: DatasetID;
+  maxDays?: number;
 }) {
   const ops =
     field?.filter_ops ??
@@ -122,7 +129,7 @@ export function FilterControl({
           onChange({
             op,
             ...(op === 'range'
-              ? { range: { kind: 'relative_days', days: 7 } }
+              ? { range: analyticsDefaultTimeRange(dataset) }
               : ['is_null', 'is_not_null'].includes(op)
                 ? {}
                 : { values: [] }),
@@ -136,7 +143,14 @@ export function FilterControl({
             value={value.range?.kind ?? 'relative_days'}
             options={[
               { value: 'relative_days', label: 'Последние сутки' },
-              { value: 'latest_available_days', label: 'Доступная история' },
+              ...(dataset === 'telemetry'
+                ? [
+                    {
+                      value: 'latest_available_days',
+                      label: 'Доступная история',
+                    },
+                  ]
+                : []),
               { value: 'absolute', label: 'Точный период' },
             ]}
             onChange={(kind) =>
@@ -145,15 +159,24 @@ export function FilterControl({
                 range:
                   kind === 'absolute'
                     ? { kind, from: '', to: '' }
-                    : { kind, days: 7 },
+                    : { kind, days: dataset === 'telemetry' ? 7 : 30 },
               })
             }
           />
           {value.range?.kind === 'absolute' ? (
             <>
               <Input
-                aria-label="Начало периода RFC3339"
-                placeholder="2026-10-01T00:00:00+03:00"
+                aria-label={
+                  field?.type === 'date'
+                    ? 'Начало периода YYYY-MM-DD'
+                    : 'Начало периода RFC3339'
+                }
+                type={field?.type === 'date' ? 'date' : 'text'}
+                placeholder={
+                  field?.type === 'date'
+                    ? '2026-10-01'
+                    : '2026-10-01T00:00:00+03:00'
+                }
                 value={value.range.from}
                 onChange={(e) =>
                   onChange({
@@ -168,7 +191,12 @@ export function FilterControl({
                 }
               />
               <Input
-                aria-label="Конец периода RFC3339"
+                aria-label={
+                  field?.type === 'date'
+                    ? 'Конец периода YYYY-MM-DD'
+                    : 'Конец периода RFC3339'
+                }
+                type={field?.type === 'date' ? 'date' : 'text'}
                 value={value.range.to}
                 onChange={(e) =>
                   onChange({
@@ -187,9 +215,10 @@ export function FilterControl({
             </>
           ) : (
             <InputNumber
-              aria-label="Число суток (1–31)"
+              aria-label={`Число суток (1–${maxDays})`}
+              precision={0}
               min={1}
-              max={dataset === 'telemetry' ? 31 : 366}
+              max={maxDays}
               value={value.range?.days ?? 7}
               onChange={(days) =>
                 onChange({
@@ -363,6 +392,7 @@ export function FieldInteractions({
               <>
                 <FilterControl
                   dataset={dataset.id}
+                  maxDays={dataset.mandatory_constraints.max_days || undefined}
                   field={t.field}
                   value={item.default_filter}
                   onChange={(default_filter) =>
@@ -379,6 +409,7 @@ export function FieldInteractions({
         Начальный порядок
         <Select
           mode="multiple"
+          maxCount={3}
           aria-label="Начальный порядок"
           value={widget.default_sort.map(
             (s) => `${s.target.kind}:${s.target.id}:${s.direction}`,
@@ -392,13 +423,7 @@ export function FieldInteractions({
           onChange={(values) =>
             onChange({
               ...widget,
-              default_sort: values.map((v) => {
-                const dir = v.endsWith(':asc') ? 'asc' : 'desc';
-                const target = targets.sorts.find(
-                  (t) => v === `${t.target.kind}:${t.target.id}:${dir}`,
-                )!.target;
-                return { target, direction: dir };
-              }),
+              default_sort: analyticsSortSelection(values, targets.sorts),
             })
           }
         />
