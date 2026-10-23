@@ -1,3 +1,4 @@
+import * as supersetPilot from '../src/lib/supersetPilot.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -29,8 +30,19 @@ test('actual API adapter uses dedicated paths and exact well string for submit/r
 test('eligible technologist can reach capability-gated file page while viewer remains forbidden',()=>{
  for(const role of ['technologist','viewer']){
  const router=require('react-router-dom');
- const {AppLayout}=load('../src/components/layout/AppLayout.tsx',{'@/auth/AuthProvider':{useAuth:()=>({principal:{name:'Test'},isAdmin:false,canOperate:role==='technologist',mode:'local'})},'@/theme/ThemeProvider':{useTheme:()=>({dark:false,toggle:()=>{}})},'./WorkspaceMenu':{WorkspaceProfile:()=>null,WorkspaceEvents:()=>null},'react-router-dom':{...router,Outlet:()=>React.createElement('div',{'data-file-entry':true})}});
+ const {AppLayout}=load('../src/components/layout/AppLayout.tsx',{'@/lib/supersetPilot':supersetPilot,'@/auth/AuthProvider':{useAuth:()=>({principal:{name:'Test'},isAdmin:false,canOperate:role==='technologist',mode:'local'})},'@/theme/ThemeProvider':{useTheme:()=>({dark:false,toggle:()=>{}})},'./WorkspaceMenu':{WorkspaceProfile:()=>null,WorkspaceEvents:()=>null},'react-router-dom':{...router,Outlet:()=>React.createElement('div',{'data-file-entry':true})}});
  const html=renderToStaticMarkup(React.createElement(router.MemoryRouter,{initialEntries:['/upload-check']},React.createElement(AppLayout)));
  if(role==='technologist')assert.match(html,/data-file-entry/);else assert.doesNotMatch(html,/data-file-entry/);
+ }
+});
+
+test('pilot Analytics admits genuine local operators only when enabled and preserves old restriction otherwise',()=>{
+ const router=require('react-router-dom');
+ const principal={account_id:12,name:'Технолог',role:'technologist',authenticated:true};
+ for(const [enabled,change,allowed] of [[true,{},true],[false,{},false],[true,{mode:'legacy'},false],[true,{privateBlocked:true},false],[true,{principal:{...principal,account_id:null}},false],[true,{principal:{...principal,role:'viewer'},canOperate:false},false]]){
+  const auth={principal,isAdmin:false,canOperate:true,mode:'local',privateBlocked:false,...change};
+  const {AppLayout}=load('../src/components/layout/AppLayout.tsx',{'@/lib/supersetPilot':supersetPilot,'@/auth/AuthProvider':{useAuth:()=>auth},'@/theme/ThemeProvider':{useTheme:()=>({dark:false,toggle:()=>{}})},'./WorkspaceMenu':{WorkspaceProfile:()=>null,WorkspaceEvents:()=>null},'react-router-dom':{...router,Outlet:()=>React.createElement('div',null,'Авторская аналитика')}});
+  const html=renderToStaticMarkup(React.createElement(router.MemoryRouter,{initialEntries:['/analytics']},React.createElement(AppLayout,{supersetPilotEnabled:enabled})));
+  assert.equal(html.includes('Авторская аналитика'),allowed);
  }
 });

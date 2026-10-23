@@ -5,6 +5,7 @@ import { Link, Outlet, useLocation } from 'react-router-dom';
 import { WorkspaceEvents, WorkspaceProfile } from './WorkspaceMenu';
 import { useAuth } from '@/auth/AuthProvider';
 import { useTheme } from '@/theme/ThemeProvider';
+import { canUseSupersetPilot } from '@/lib/supersetPilot';
 
 const { Sider, Header, Content } = Layout;
 const MONITORING = [
@@ -30,14 +31,16 @@ export function NavigationToggle({collapsed, onToggle}: {collapsed:boolean; onTo
     onClick={onToggle} icon={<MenuOutlined />} />;
 }
 
-export function AppLayout() {
-  const { principal, isAdmin, canOperate, mode } = useAuth();
+export function AppLayout({supersetPilotEnabled = false}: {supersetPilotEnabled?: boolean}) {
+  const auth = useAuth();
+  const { principal, isAdmin, canOperate, mode } = auth;
+  const pilotEntry = supersetPilotEnabled && canUseSupersetPilot(auth);
   const location = useLocation();
   const { dark, toggle } = useTheme();
   const [profileOpen, setProfileOpen] = useState(false), [eventsOpen, setEventsOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const fileEntry=location.pathname==='/upload-check'&&canOperate;
-  const forbidden = !isAdmin && !fileEntry && RESTRICTED.some(path => location.pathname.startsWith(path));
+  const forbidden = !isAdmin && !fileEntry && !(pilotEntry && location.pathname === '/analytics') && RESTRICTED.some(path => location.pathname.startsWith(path));
   useEffect(() => {
     if (new URLSearchParams(location.search).has('blur')) document.body.dataset.blur = '1';
     else delete document.body.dataset.blur;
@@ -46,12 +49,12 @@ export function AppLayout() {
     : ITEMS.map(i => i.key).filter(k => k !== '/' && location.pathname.startsWith(k)).sort((a,b) => b.length-a.length)[0] ?? '/';
   const title = location.pathname.startsWith('/telemetry/') ? 'Телеметрия' : location.pathname.startsWith('/wells/') ? 'Карточка скважины' : ITEMS.find(i => i.key === selectedKey)?.title;
   const name = mode === 'local' ? principal?.name : 'Рабочее пространство';
-  const group = MONITORING.some(i => i.key === selectedKey) ? 'Мониторинг' : 'Система';
+  const group = MONITORING.some(i => i.key === selectedKey) || (supersetPilotEnabled && selectedKey === '/analytics') ? 'Мониторинг' : 'Система';
   return <Layout className="pulse-app">
     <Sider width={224} breakpoint="lg" collapsedWidth={0} collapsed={collapsed} onCollapse={setCollapsed} trigger={null} className="app-sidebar">
       <div className="app-sidebar-inner" aria-hidden={collapsed} ref={element=>{if(element)element.toggleAttribute('inert',collapsed);}}>
         <Link to="/" className="app-brand" aria-label="Пульс скважины — обзор фонда"><img className="app-brand-mark" src="/figma/pulse-symbol.svg" alt="" aria-hidden="true" /><span><strong>Пульс скважины</strong><small>Мониторинг УЭЦН</small></span></Link>
-        <nav id="pulse-main-navigation" aria-label="Основная навигация"><div className="app-nav-label">Мониторинг</div><Menu mode="inline" selectedKeys={[selectedKey]} items={MONITORING} /><div className="app-nav-label app-nav-label-tools">Инструменты</div><Menu mode="inline" selectedKeys={[selectedKey]} items={TOOLS.filter(i => isAdmin || (i.key==='/upload-check'&&canOperate) || !RESTRICTED.includes(i.key))} /></nav>
+        <nav id="pulse-main-navigation" aria-label="Основная навигация"><div className="app-nav-label">Мониторинг</div><Menu mode="inline" selectedKeys={[selectedKey]} items={MONITORING} /><div className="app-nav-label app-nav-label-tools">Инструменты</div><Menu mode="inline" selectedKeys={[selectedKey]} items={TOOLS.filter(i => isAdmin || (i.key==='/upload-check'&&canOperate) || (i.key==='/analytics'&&pilotEntry) || !RESTRICTED.includes(i.key))} /></nav>
         <div className="app-sidebar-bottom"><button className="app-profile-card" onClick={() => setProfileOpen(true)}><UserOutlined /><span><strong>{name}</strong><small>Мой профиль</small></span></button><div className="app-company"><span>Разработано</span><span>ООО «ЭффиТех»</span></div></div>
       </div>
     </Sider>
@@ -61,7 +64,7 @@ export function AppLayout() {
         <Tooltip title="Новые тревоги и ошибки сбора"><Button className="app-icon-button" type="text" aria-label="Требуют внимания" icon={<BellOutlined />} onClick={()=>setEventsOpen(true)} /></Tooltip>
 
       </Space></Header>
-      <Content className={`app-content${location.pathname.startsWith('/analytics')?' app-content-full':''}`}>
+      <Content className={`app-content${location.pathname.startsWith('/analytics')?' app-content-full':''}${supersetPilotEnabled && location.pathname === '/analytics' ? ' app-content-pilot' : ''}`}>
         <Suspense fallback={<div className="app-loading"><Spin size="large" /></div>}>{forbidden?<Result status="403" title="Раздел доступен администратору" />:<Outlet />}</Suspense>
       </Content>
     </Layout>
