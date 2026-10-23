@@ -55,15 +55,16 @@ export class AnalyticsMemory {
   }
  }
  /** Explicit refresh: a fresh GET followed by all widgets. No automatic retry on context expiry. */
- async refresh(read:(signal:AbortSignal)=>Promise<BoardResponse>,query:(response:BoardResponse,widget:WidgetDefinition,signal:AbortSignal)=>Promise<QueryResult>,privateCurrent:()=>boolean=()=>true){
+ async refresh(read:(signal:AbortSignal)=>Promise<BoardResponse>,query:(response:BoardResponse,widget:WidgetDefinition,signal:AbortSignal)=>Promise<QueryResult>,privateCurrent:()=>boolean=()=>true,queryManagesQueue=false){
   this.invalidate('widgets');const ticket=this.capture('refresh',undefined,privateCurrent);
   const response=await read(ticket.signal);if(!ticket.current())throw analyticsAbort();
   this.acceptBoard(response,ticket);
   const runtime=new Map<string,Runtime>();
   for(const widget of response.board.definition.widgets){const existing=this.snapshot.runtime.get(widget.id);if(existing){try{resolveRuntime(widget,existing);runtime.set(widget.id,existing);}catch{/* Incompatible temporary controls reset; saved defaults stay unchanged. */}}}
   this.publish({runtime});
-  return Promise.allSettled(response.board.definition.widgets.map(widget=>this.queue.run(async()=>{
-   const result=await query(response,widget,ticket.signal);if(!ticket.current())throw analyticsAbort();this.setResult(widget.id,result,ticket);return result;
-  },ticket.signal)));
+  return Promise.allSettled(response.board.definition.widgets.map(widget=>{
+   const execute=async()=>{const result=await query(response,widget,ticket.signal);if(!ticket.current())throw analyticsAbort();this.setResult(widget.id,result,ticket);return result;};
+   return queryManagesQueue?execute():this.queue.run(execute,ticket.signal);
+  }));
  }
 }

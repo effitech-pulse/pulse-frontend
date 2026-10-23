@@ -95,3 +95,152 @@ signal и проверяют epoch перед применением ответ�
 Source/unit/build и browser evidence фиксируются отдельно. Успешная сборка не является
 визуальной приёмкой, synthetic backend proof или проверкой всех состояний. Подробные
 рабочие артефакты QA находятся вне product checkout в каталоге задач workspace.
+
+## ANA-01 / T0 — конструктор дашбордов, 23.10.2026
+
+**Дизайн готов к реализации.** Пользователь одобрил проект и реализацию по ролям;
+designer оформил34 новых editable frames в исходной Figma, architect-analyst
+согласовал controls/DTO, scoped options, telemetry bounds и recovery. Это передача
+целевого UI, а не утверждение готовности backend, React или browser QA. Прежние
+экраны и глобальная дизайн-система не перерисованы.
+
+Файл `km4tIbp3LnMTRrV6yi6Qho`, Light page `0:1`, Dark page `132:270`.
+Ссылка для каждого ID: `https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=<id-с-дефисом>`.
+
+| Экран / состояние | Light | Dark |
+| --- | --- | --- |
+| Список личных дашбордов | `904:2031` | `906:4389` |
+| Пустой список / legacy workspace | `904:2154` | `906:4512` |
+| Создание с default wells/table | `904:2227` | `906:4585` |
+| Просмотр5 datasets/видов | [904:2395](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=904-2395) | [906:4759](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=906-4759) |
+| Редактор canvas | `904:2613` | `906:4987` |
+| Настройка виджета / preview | [904:2726](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=904-2726) | [906:5102](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=906-5102) |
+| Interactions / defaults | `904:2924` | `906:5318` |
+| Runtime / reset / clear | `904:3097` | `906:5495` |
+| Наборы / виды / поля запроса | `904:3261` | `906:5665` |
+| Loading/empty/error/insufficient/forbidden/conflict | `904:3459` | `906:5873` |
+| Положение и размер / keyboard | `904:3587` | `906:6001` |
+| 1024 px | `904:3728` | `906:6150` |
+| 390 px view | `904:3848` | `906:6280` |
+| 390 px settings | `904:3963` | `906:6405` |
+| Scoped selectors / fixed bounds / null | `907:2401` | `907:5151` |
+| Recovery / confirmations | `907:2600` | `907:5348` |
+| Все4 сочетания filter/sort | `907:2740` | `907:5486` |
+
+Маршруты: `/analytics` → список, `/analytics/new`, `/analytics/boards/:id`,
+`/analytics/boards/:id/edit`. Сохраняется dashboard с1–20 вложенными widgets/layout;
+отдельной сущности отчёта нет. Local admin/technologist видят «Личные дашборды»;
+legacy — «Дашборды рабочего пространства». Local viewer получает причину
+недоступности. Metabase остаётся отдельной прежней областью по старым правам.
+
+Компоненты: существующий kit `741:347`, Button `745:333`, Input `746:330`,
+Select `746:397`, Checkbox `746:535`, Toggle `746:599`, Card states `747:340`,
+Table row `747:369`, Navigation `749:353`. Новые экраны повторяют Roboto:
+Title28/40 Medium, Body14/20 Regular, Label13/19 Medium, Small12/17,
+Metric32/45 Medium. Header64/nav224, padding32 (narrow16), gap16, radius4,
+Input/Select44, Button40 с touch target44. Label над полем адаптивный и не
+сжимается до букв. Деструктивное подтверждение использует Danger.
+
+Источник цветов — существующая коллекция `VariableCollectionId:3:2`,
+Light `3:0`, Dark `128:0`, и `src/theme/designTokens.ts`/Ant theme.
+Ink/surface:14.39:1 Light и14.23 Dark; muted/surface4.77/7.50;
+onAccent/actionPrimary4.55. У muted на Light canvas/selected контраст4.37/4.29:
+**новый ANA-01 текст на этих фонах использует ink**, Dark сохраняет muted.
+Это локальная роль текста, не изменение глобальных токенов/старых экранов.
+В макетах184 Light text nodes исправлены по этому правилу.
+
+Сетка считается по ширине содержимого после навигации и padding:
+lg≥1200/12cols, md≥900/8cols, sm<900/4cols, rowHeight32/gap16.
+Высота h рядов =32*h+16*(h−1), h8=368. Default chart/tablew6h8,
+KPIw3h4; min chart/tablew4h6, KPIw2h3. При viewport1440/1280
+содержимое1152/992→md;1024 с rail64 даёт896→sm;390 даёт358→sm.
+Макет View иллюстрирует изменённый md layout: KPI(0,0,2,8), line(2,0,6,8),
+category(0,8,4,8), histogram(4,8,4,8), table(0,16,8,8).
+На1024/390 demo widgets идут одной колонкой w4 без overlap. В view drag
+выключен. В edit «Положение и размер» даёт x/y/w/h и кнопки перемещения/
+размера с тем же draft. Все3 breakpoint layouts сохраняются явно.
+Таблица имеет локальный horizontal scroll со всеми columns; page overflow нет.
+Settings последовательно складываются, если form/preview стали бы уже320px.
+
+Пять наборов: wells, incidents, manual_checks, cohort_outcomes, telemetry.
+Нет oilfield/pump/depth, external IDs, file jobs, research truth или нового
+fund selector. Один widget — один dataset. У telemetry обязательные fixed
+`query.where`: один well.id eq и один timestamp range,1well/≤31days/1–8channels,
+включая hidden filter channels. Runtime только сужает границы. Русские profiles:
+«Накопленные измерения Pulse» / «Архивные часовые отсчёты»; profile/resolution/
+basis/lineage видны. Метаданные well текущие; один immutable cohort run/as_of
+на загрузку, остальные reads не объявляются общим snapshot.
+
+Для5 видов: line/null gaps/compatible units; category bars≤100; numeric
+histogram2–100 bins, default20, полный server input, без повторного client binning;
+table rows/aggregate с keyset; KPI ровно1 metric без fictitious trend.
+0/false/null/absent различаются. Count_rows empty=0, avg/min/max/sum
+без valid values — «Нет данных», insufficient не превращается в нулевой риск.
+
+Control → DTO: fields/metrics/grouping/kind — widget.query; filter/sort switches
+независимы в interactions; defaults только edit+save. Runtime filter:null
+очищает только изменяемый default, sorts:[] очищает пользовательский порядок;
+«Сбросить к начальным» удаляет overrides. Line/histogram/KPI не имеют sort.
+Options читаются через узкий `POST /api/v1/analytics/catalog/options`
+(field/cohort_run closed union, default20/max100, batch values), только current
+scope. Поиск передаётся в body; варианты не обещают наличие фактов. Никаких
+admin/raw endpoints или browser N+1. Ввод SQL/формул/owner/actor запрещён.
+
+Preview debounce400ms с abort, max4 widget queries, явное «Обновить», без polling
+и тяжёлого auto-retry. Невалидный kind/dataset reset требует подтверждения.
+Выход с изменённым draft требует «Остаться»/«Уйти без сохранения».
+Title1–120, description0–1000; длинные safe reasons переносятся.
+
+Loading резервирует размер. Empty объясняет фильтры; error предлагает явный retry
+и только безопасный X-Request-ID header. Incomplete/limit не показывает partial
+aggregate. Insufficient показывает неоценённость и valid/null/absent counts.
+Revision409 удерживает разрешённый draft, предлагает явный reload или Copy.
+Copy — новый create только из своего валидного по текущему catalog draft,
+с can_create и новым стабильным request_id. Catalog409 требует исправления
+до save/copy. Idempotency409 не меняет UUID молча; неизвестный итог create
+сначала проверяется обновлением списка. Context expiry обновляет все widgets,
+draft остаётся только при действующих actor/scope/revision. Logout/401/
+private403/404/scope_changed очищают draft/results/options; Copy отсутствует.
+
+Keyboard: skip main, semantic headings, DOM order(y,x), видимый Focus2px/offset2,
+labels/aria-describedby/aria-invalid. Layout numbers/buttons заменяют drag;
+Enter применяет, Escape отменяет и возвращает focus. Dialog trap focus,
+safe initial action, восстановление opener. Status polite/atomic, без ETA;
+chart доступен с текстовым резюме и представлением данных, цвет не единственный
+носитель смысла. Transition150ms ease-out; reduced motion отключает анимации/
+shimmer, count-up и page entrance отсутствуют.
+
+Самопроверка T0:34 frames, editable layers/instances, placeholders0, overflow0
+кроме предусмотренного scroll. Исправлены labels, mobile rows, axes,20 bins,
+числовое выравнивание, nav «Аналитика», Danger и контраст. Проверены выбранные
+Figma renders обеих тем1440/1280/1024/390; это не browser/screen-reader gate.
+Продуктовый React на T0 не менялся. Приёмка T7/T8 включает npm test/build,
+обе темы/ширины,5datasets,4permissions, null semantics, все recovery и keyboard.
+
+### ANA-01 / T7 — React-реализация, 23.10.2026
+
+- [Список](../src/pages/AnalyticsPage.tsx), [просмотр](../src/pages/AnalyticsBoardPage.tsx),
+  [редактор](../src/components/analytics/BoardEditor.tsx), [настройки](../src/components/analytics/WidgetEditor.tsx).
+  Прежний [Metabase](../src/components/analytics/LegacyAnalytics.tsx) отделён маршрутом,
+  прежние API/права не расширялись.
+- [Сетка](../src/components/analytics/BoardGrid.tsx) и
+  [layout logic](../src/lib/analyticsLayout.ts): content-width breakpoints 1200/900,
+  12/8/4 cols, row32/gap16, pointer и кнопочные изменения проходят общую нормализацию.
+- Grid dependency закреплена **react-grid-layout 1.5.4**, MIT, peer React/react-dom
+  >=16.3.0; установлен React18.3.1 без upgrade. [Upstream пояснение исправленного
+  legacy release](https://github.com/react-grid-layout/react-grid-layout/issues/2269).
+  Версия1.5.2 не оставлена в lock: upstream признал лишние файлы в tarballs1.5.0–1.5.3.
+- [Результат](../src/components/analytics/WidgetResult.tsx) использует существующие
+  @ant-design/charts с ResizeObserver. Серверные bins сохранены; null и отсутствующий
+  bucket разрывают линию; unsafe integer metric остаётся точной таблицей. Значения
+  доступны клавиатурой через HTML table, включая0/false/null/absent.
+- [Проверки](../tests/analytics-layout.test.mjs) и [rendering](../tests/analytics-rendering.test.mjs)
+  покрывают layout/keyboard equivalence, ограничения controls, gaps, prebinned
+  histogram и точные большие целые. Все штатные npm проверки запускаются standalone.
+- Дополнительное workspace evidence (не требуется для сборки):
+  [Light1440](../../../artifacts/t7-view-light-1440.png),
+  [Dark390](../../../artifacts/t7-view-dark-390.png),
+  [Settings390](../../../artifacts/t7-settings-dark-390.png),
+  [private403](../../../artifacts/t7-private403-dark.png).
+  Это screenshots изолированного UI с **fake HTTP boundaries**, не ответы рабочего API.
+  Независимая визуальная сверка и real API gate выполняются координатором/T8.

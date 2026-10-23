@@ -1,4 +1,4 @@
-import { Button, Layout, Menu, Space, Spin, Tooltip, Result } from 'antd';
+import { Button, Grid, Layout, Menu, Space, Spin, Tooltip, Result } from 'antd';
 import { Suspense, useEffect, useState } from 'react';
 import { ApartmentOutlined, BarChartOutlined, DashboardOutlined, HistoryOutlined, FileSearchOutlined, AlertOutlined, ApiOutlined, BulbOutlined, MoonOutlined, UserOutlined, BellOutlined, SettingOutlined, MenuOutlined } from '@ant-design/icons';
 import { Link, Outlet, useLocation } from 'react-router-dom';
@@ -33,10 +33,11 @@ export function NavigationToggle({collapsed, onToggle}: {collapsed:boolean; onTo
 export function AppLayout() {
   const { principal, isAdmin, canOperate, mode } = useAuth();
   const location = useLocation();
+  const analytics=location.pathname.startsWith('/analytics');const screens=Grid.useBreakpoint();const rail=analytics&&!!screens.md;
   const { dark, toggle } = useTheme();
   const [profileOpen, setProfileOpen] = useState(false), [eventsOpen, setEventsOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const fileEntry=location.pathname==='/upload-check'&&canOperate;
+  const fileEntry=(location.pathname==='/upload-check'||location.pathname.startsWith('/analytics')&&!location.pathname.startsWith('/analytics/legacy'))&&canOperate;
   const forbidden = !isAdmin && !fileEntry && RESTRICTED.some(path => location.pathname.startsWith(path));
   useEffect(() => {
     if (new URLSearchParams(location.search).has('blur')) document.body.dataset.blur = '1';
@@ -47,11 +48,12 @@ export function AppLayout() {
   const title = location.pathname.startsWith('/telemetry/') ? 'Телеметрия' : location.pathname.startsWith('/wells/') ? 'Карточка скважины' : ITEMS.find(i => i.key === selectedKey)?.title;
   const name = mode === 'local' ? principal?.name : 'Рабочее пространство';
   const group = MONITORING.some(i => i.key === selectedKey) ? 'Мониторинг' : 'Система';
-  return <Layout className="pulse-app">
-    <Sider width={224} breakpoint="lg" collapsedWidth={0} collapsed={collapsed} onCollapse={setCollapsed} trigger={null} className="app-sidebar">
-      <div className="app-sidebar-inner" aria-hidden={collapsed} ref={element=>{if(element)element.toggleAttribute('inert',collapsed);}}>
+  return <Layout className={`pulse-app${analytics?' ana-shell':''}`}>
+    <a className="ana-skip" href="#analytics-main" hidden={!location.pathname.startsWith('/analytics')}>К содержимому аналитики</a>
+    <Sider width={224} breakpoint={analytics?'xl':'lg'} collapsedWidth={rail?64:0} collapsed={collapsed} onCollapse={setCollapsed} trigger={null} className="app-sidebar">
+      <div className="app-sidebar-inner" aria-hidden={collapsed&&!rail} ref={element=>{if(element)element.toggleAttribute('inert',collapsed&&!rail);}}>
         <Link to="/" className="app-brand" aria-label="Пульс скважины — обзор фонда"><img className="app-brand-mark" src="/figma/pulse-symbol.svg" alt="" aria-hidden="true" /><span><strong>Пульс скважины</strong><small>Мониторинг УЭЦН</small></span></Link>
-        <nav id="pulse-main-navigation" aria-label="Основная навигация"><div className="app-nav-label">Мониторинг</div><Menu mode="inline" selectedKeys={[selectedKey]} items={MONITORING} /><div className="app-nav-label app-nav-label-tools">Инструменты</div><Menu mode="inline" selectedKeys={[selectedKey]} items={TOOLS.filter(i => isAdmin || (i.key==='/upload-check'&&canOperate) || !RESTRICTED.includes(i.key))} /></nav>
+        <nav id="pulse-main-navigation" aria-label="Основная навигация"><div className="app-nav-label">Мониторинг</div><Menu mode="inline" selectedKeys={[selectedKey]} items={MONITORING} /><div className="app-nav-label app-nav-label-tools">Инструменты</div><Menu mode="inline" selectedKeys={[selectedKey]} items={TOOLS.filter(i => isAdmin || ((i.key==='/upload-check'||i.key==='/analytics')&&canOperate) || !RESTRICTED.includes(i.key))} /></nav>
         <div className="app-sidebar-bottom"><button className="app-profile-card" onClick={() => setProfileOpen(true)}><UserOutlined /><span><strong>{name}</strong><small>Мой профиль</small></span></button><div className="app-company"><span>Разработано</span><span>ООО «ЭффиТех»</span></div></div>
       </div>
     </Sider>

@@ -1,165 +1,126 @@
-import { Alert, Button, Select, Space, Spin, Typography } from 'antd';
-import { ExportOutlined, PlusOutlined } from '@ant-design/icons';
-import { useEffect, useMemo, useState } from 'react';
-import { useAnalyticsStatus, useEmbedUrl } from '@/hooks/useAnalytics';
-import { PageSpin } from '@/components/common/PageSpin';
-
-const PAGE_HEIGHT = 'calc(100vh - 64px)'; // вычитаем высоту шапки AppLayout
-
-function SetupHint() {
-  return (
-    <Alert
-      type="info"
-      showIcon
-      message="Аналитика (Metabase) не настроена"
-      description={
-        <Space direction="vertical" size={4}>
-          <span>Чтобы включить конструктор графиков и дашборды:</span>
-          <Typography.Text>
-            1. Поднимите Metabase: <code>make metabase-up</code> (откроется на{' '}
-            <a href="http://localhost:3001" target="_blank" rel="noreferrer">
-              localhost:3001
-            </a>
-            ).
-          </Typography.Text>
-          <Typography.Text>
-            2. Пройдите мастер, добавьте источник данных Postgres (host <code>postgres-data</code>,
-            port <code>5432</code>, БД <code>data_db</code>, пользователь <code>data_user</code>).
-          </Typography.Text>
-          <Typography.Text>
-            3. Соберите дашборд, включите <i>Embedding</i> (Admin → Settings → Embedding), включите
-            статическое встраивание у дашборда.
-          </Typography.Text>
-          <Typography.Text>
-            4. Заполните в <code>.env</code>: <code>METABASE_SITE_URL</code>,{' '}
-            <code>METABASE_EMBED_SECRET</code>, <code>METABASE_DASHBOARDS</code> и перезапустите API.
-            Подробности — в <code>docs/ANALYTICS.md</code>.
-          </Typography.Text>
-        </Space>
-      }
-    />
-  );
-}
-
+import { useState } from 'react';
+import { Alert, Button, Empty, Spin, Table } from 'antd';
+import { Link } from 'react-router-dom';
+import {
+  useAnalyticsBoards,
+  useAnalyticsCapabilities,
+  useAnalyticsCatalog,
+} from '@/hooks/useAnalyticsBoards';
+import { useAuth } from '@/auth/AuthProvider';
+import '@/components/analytics/analytics.css';
 export function AnalyticsPage() {
-  const status = useAnalyticsStatus();
-  const [dashboardId, setDashboardId] = useState<number | null>(null);
-
-  const dashboards = status.data?.dashboards ?? [];
-
-  // Выбрать первый дашборд, как только список загрузится.
-  useEffect(() => {
-    if (dashboardId == null && dashboards.length > 0) setDashboardId(dashboards[0].id);
-  }, [dashboards, dashboardId]);
-
-  const embed = useEmbedUrl(status.data?.enabled ? dashboardId : null);
-
-  // URL Metabase берём из origin подписанной ссылки (без отдельной настройки на фронте).
-  const metabaseOrigin = useMemo(() => {
-    if (!embed.data?.url) return null;
-    try {
-      return new URL(embed.data.url).origin;
-    } catch {
-      return null;
-    }
-  }, [embed.data?.url]);
-
-  if (status.isLoading || status.error) {
-    return (
-      <div style={{ padding: 24 }}>
-        <PageSpin loading={status.isLoading} error={status.error}>
-          <span />
-        </PageSpin>
-      </div>
-    );
-  }
-
-  if (!status.data?.enabled) {
-    return (
-      <div style={{ padding: 24 }}>
-        <SetupHint />
-      </div>
-    );
-  }
-
-  if (dashboards.length === 0) {
-    return (
-      <div style={{ padding: 24 }}>
-        <Alert
-          type="warning"
-          showIcon
-          message="Дашборды не указаны"
-          description="Metabase подключён, но список встраиваемых дашбордов пуст. Заполните METABASE_DASHBOARDS в .env (см. docs/ANALYTICS.md)."
-        />
-      </div>
-    );
-  }
-
+  const auth = useAuth();
+  const cap = useAnalyticsCapabilities();
+  const catalog = useAnalyticsCatalog();
+  const [cursor, setCursor] = useState<string>();
+  const boards = useAnalyticsBoards({ limit: 20, cursor });
+  const allowed =
+    cap.data?.enabled &&
+    cap.data.can_read &&
+    !auth.privateBlocked &&
+    (auth.canOperate || auth.mode === 'legacy');
   return (
-    <div style={{ height: PAGE_HEIGHT, display: 'flex', flexDirection: 'column', background: '#fff' }}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'flex-end',
-          gap: 12,
-          padding: '10px 16px',
-          borderBottom: '1px solid #f0f0f0',
-          flexShrink: 0,
-        }}
-      >
-        <Space>
-          {metabaseOrigin && (
-            <>
-              <Button
-                icon={<PlusOutlined />}
-                href={`${metabaseOrigin}/dashboard/new`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Создать дашборд
-              </Button>
-              <Button
-                icon={<ExportOutlined />}
-                href={metabaseOrigin}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Открыть Metabase
-              </Button>
-            </>
-          )}
-          <Select
-            style={{ minWidth: 260 }}
-            value={dashboardId ?? undefined}
-            onChange={setDashboardId}
-            options={dashboards.map((d) => ({ value: d.id, label: d.name }))}
-          />
-        </Space>
-      </div>
-
-      <div style={{ flex: 1, minHeight: 0 }}>
-        {embed.isLoading ? (
-          <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
-            <Spin size="large" />
-          </div>
-        ) : embed.error ? (
-          <Alert
-            type="error"
-            showIcon
-            style={{ margin: 16 }}
-            message="Не удалось получить дашборд"
-            description="Проверьте, что дашборд существует, у него включено статическое встраивание, а METABASE_EMBED_SECRET совпадает с секретом Metabase."
-          />
-        ) : embed.data ? (
-          <iframe
-            key={embed.data.url}
-            title="Metabase dashboard"
-            src={embed.data.url}
-            style={{ width: '100%', height: '100%', border: 0, display: 'block' }}
-          />
+    <section
+      id="analytics-main"
+      className="ana-page"
+      aria-label="Аналитика Pulse"
+    >
+      <h1>Аналитика</h1>
+      <p>Личные дашборды · данные в пределах доступной выборки</p>
+      <div className="ana-actions">
+        {allowed && cap.data?.can_create ? (
+          <Link to="/analytics/new">
+            <Button type="primary">Создать дашборд</Button>
+          </Link>
+        ) : null}
+        {auth.isAdmin ? (
+          <Link to="/analytics/legacy">
+            <Button>Metabase · отдельная область</Button>
+          </Link>
         ) : null}
       </div>
-    </div>
+      {cap.isPending &&
+      cap.fetchStatus === 'idle' &&
+      (auth.canOperate || auth.mode === 'legacy') ? (
+        <Alert
+          type="warning"
+          message="Данные больше недоступны"
+          action={
+            <Button onClick={() => void cap.refetch()}>Проверить доступ</Button>
+          }
+        />
+      ) : cap.isPending && (auth.canOperate || auth.mode === 'legacy') ? (
+        <Spin>
+          <div className="ana-loading" />
+        </Spin>
+      ) : cap.error ? (
+        <Alert
+          type="error"
+          message="Не удалось проверить доступ"
+          action={<Button onClick={() => void cap.refetch()}>Повторить</Button>}
+        />
+      ) : !allowed ? (
+        <Alert
+          type="info"
+          message="Конструктор недоступен"
+          description={
+            cap.data?.disabled_reasons.join(' · ') ||
+            'Нет разрешения для текущей роли'
+          }
+        />
+      ) : catalog.error ? (
+        <Alert
+          type="error"
+          message="Каталог недоступен"
+          action={
+            <Button onClick={() => void catalog.refetch()}>
+              Обновить каталог
+            </Button>
+          }
+        />
+      ) : boards.error ? (
+        <Alert
+          type="error"
+          message="Не удалось загрузить дашборды"
+          action={
+            <Button onClick={() => void boards.refetch()}>Повторить</Button>
+          }
+        />
+      ) : !boards.data ? (
+        <Spin>
+          <div className="ana-loading" />
+        </Spin>
+      ) : !boards.data.items.length ? (
+        <Empty description="Дашбордов пока нет" />
+      ) : (
+        <section className="ana-card">
+          <Table
+            rowKey="id"
+            pagination={false}
+            dataSource={boards.data.items}
+            scroll={{ x: 500 }}
+            columns={[
+              {
+                title: 'Название',
+                dataIndex: 'title',
+                render: (title: string, row) => (
+                  <Link to={`/analytics/boards/${row.id}`}>{title}</Link>
+                ),
+              },
+              { title: 'Виджеты', dataIndex: 'widget_count' },
+              { title: 'Изменён', dataIndex: 'updated_at' },
+            ]}
+          />
+        </section>
+      )}
+      {allowed && boards.data?.next_cursor ? (
+        <Button onClick={() => setCursor(boards.data!.next_cursor!)}>
+          Следующие дашборды
+        </Button>
+      ) : null}
+      {cursor ? (
+        <Button onClick={() => setCursor(undefined)}>Первая страница</Button>
+      ) : null}
+    </section>
   );
 }

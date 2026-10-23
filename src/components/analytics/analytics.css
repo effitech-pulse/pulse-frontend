@@ -1,0 +1,356 @@
+.ana-page {
+  padding: 32px;
+  color: var(--pulse-ink);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.ana-page h1 {
+  font-size: 28px;
+  line-height: 40px;
+  font-weight: 500;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ana-page h2,
+.ana-page h3 {
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 500;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ana-page p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ana-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.ana-page .ant-btn {
+  min-height: 40px;
+  height: auto;
+  white-space: normal;
+}
+.ana-page label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+}
+.ana-page .ant-select {
+  width: 100%;
+  min-width: 0;
+}
+.ana-page .ant-input,
+.ana-page .ant-select-selector {
+  min-height: 44px;
+}
+.ana-page input {
+  font-size: 14px;
+}
+.ana-page fieldset {
+  border: 1px solid var(--pulse-border);
+  padding: 12px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+}
+.ana-page legend {
+  font-size: 13px;
+  font-weight: 500;
+  padding: 0 4px;
+}
+.ana-card,
+.ana-widget {
+  background: var(--pulse-surface);
+  border: 1px solid var(--pulse-border);
+  border-radius: 4px;
+  padding: 20px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.ana-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ana-callout {
+  background: var(--pulse-selected, #edf3ff);
+  border-radius: 4px;
+  padding: 16px;
+  color: var(--pulse-ink);
+  font-size: 14px;
+  line-height: 20px;
+}
+.ana-callout strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 6px;
+}
+:root[data-theme='dark'] .ana-callout {
+  background: #1d3455;
+}
+.ana-board-fields {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 20px 16px;
+}
+.ana-description {
+  grid-column: 1/-1;
+}
+.ana-settings {
+  display: grid;
+  grid-template-columns: minmax(320px, 440px) minmax(320px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.ana-editor-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.ana-grid {
+  width: 100%;
+  min-width: 0;
+}
+.ana-widget {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: auto;
+}
+.ana-widget-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 8px;
+}
+.ana-drag {
+  cursor: grab;
+  user-select: none;
+}
+.ana-widget-actions {
+  margin-top: auto;
+}
+.ana-result {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+.ana-chart {
+  flex: 1 0 152px;
+  min-height: 152px;
+  max-height: 500px;
+  width: 100%;
+  overflow: hidden;
+}
+.ana-preview .ana-chart {
+  min-height: 240px;
+}
+.ana-preview .ana-result {
+  min-height: 300px;
+}
+.ana-kpi {
+  font-size: 32px;
+  line-height: 45px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.ana-table-scroll {
+  max-width: 100%;
+  overflow: auto;
+  min-height: 80px;
+}
+.ana-table-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+.ana-table-scroll th {
+  background: var(--pulse-canvas);
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+}
+.ana-table-scroll td,
+.ana-table-scroll th {
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--pulse-border);
+}
+.ana-table-scroll td[data-numeric='true'] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ana-small,
+.ana-metadata {
+  color: var(--pulse-muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+.ana-page > p {
+  color: var(--pulse-ink);
+}
+.ana-metadata dl {
+  margin: 8px 0;
+}
+.ana-metadata dl > div {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ana-metadata dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ana-runtime {
+  font-size: 12px;
+  line-height: 17px;
+}
+.ana-runtime[open] {
+  flex-shrink: 0;
+}
+.ana-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.ana-position {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.ana-position label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ana-loading {
+  min-height: 160px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.ana-page summary {
+  cursor: pointer;
+  line-height: 20px;
+  min-height: 28px;
+}
+.ana-page details[open] > summary {
+  margin-bottom: 8px;
+}
+.ana-page :focus-visible {
+  outline: 2px solid var(--pulse-blue);
+  outline-offset: 2px;
+}
+.ana-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.ana-skip {
+  position: fixed;
+  left: 16px;
+  top: -100px;
+  z-index: 2000;
+  background: var(--pulse-surface);
+  padding: 12px;
+}
+.ana-skip:focus {
+  top: 8px;
+}
+@media (max-width: 1100px) {
+  .ana-settings {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 767px) {
+  .ana-page {
+    padding: 16px;
+    gap: 20px;
+  }
+  .ana-board-fields {
+    grid-template-columns: 1fr;
+  }
+  .ana-page .ant-btn {
+    min-height: 44px;
+  }
+  .ana-widget {
+    padding: 16px;
+  }
+  .ana-page h1 {
+    font-size: 24px;
+    line-height: 34px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ana-page *,
+  .ana-grid * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+.ana-shell .app-content-full.ant-layout-content {
+  padding: 0;
+}
+.ana-shell .ant-layout-sider-collapsed .app-sidebar-inner {
+  padding: 24px 8px 16px;
+}
+.ana-shell .ant-layout-sider-collapsed .app-brand span,
+.ana-shell .ant-layout-sider-collapsed .app-nav-label,
+.ana-shell .ant-layout-sider-collapsed .app-sidebar-bottom {
+  display: none;
+}
+.ana-shell .ant-layout-sider-collapsed .app-brand {
+  justify-content: center;
+}
+.ana-shell .ant-layout-sider-collapsed .ant-menu-item {
+  padding-inline: 15px !important;
+}
+.ana-shell .ant-layout-sider-collapsed .ant-menu-title-content {
+  display: none;
+}
+.ana-shell .app-breadcrumb {
+  color: var(--pulse-ink);
+}
+@media (max-width: 767px) {
+  .ana-shell .app-breadcrumb {
+    display: block;
+    font-size: 12px;
+  }
+  .ana-shell .app-header {
+    padding-inline: 16px;
+  }
+  .ana-shell .app-header > .ant-space {
+    gap: 4px !important;
+  }
+  .ana-shell .app-header-context {
+    gap: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ana-page .ant-btn-loading-icon-motion-leave {
+    display: none !important;
+  }
+}

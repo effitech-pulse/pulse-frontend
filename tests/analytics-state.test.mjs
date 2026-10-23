@@ -81,7 +81,7 @@ test('actual hook context expiry waits for explicit refresh and queries every wi
  const f=await hookFixture({read:async()=>board(++reads===1?'old':'fresh'),queryWidget:async(_id,_wid,request)=>{queries++;tokens.push(request.context_token);if(request.context_token==='old')throw new axios.AxiosError('expired',undefined,undefined,undefined,{status:409,data:{code:'context_expired'}});return {rows:[[false,null,0]]};}});
  const b=f.render('useAnalyticsBoard','board');b.setDraft({...definition(),title:'unsaved'});
  const current=f.render('useAnalyticsBoard','board');await f.render('useAnalyticsWidgetQuery',current.data,'widget').refetch();assert.equal(queries,1);assert.equal(reads,1);assert.equal(f.render('useAnalyticsBoard','board').state.draft.title,'unsaved');
- await f.render('useAnalyticsBoard','board').refresh();assert.equal(reads,2);assert.equal(queries,2);assert.deepEqual(tokens,['old','fresh']);assert.equal(f.render('useAnalyticsBoard','board').data.execution_context.token,'fresh');assert.equal(f.render('useAnalyticsBoard','board').state.draft.title,'unsaved');f.client.clear();
+ await f.render('useAnalyticsBoard','board').refresh();assert.equal(reads,2);assert.equal(queries,2);assert.deepEqual(tokens,['old','fresh']);assert.equal(f.render('useAnalyticsBoard','board').data.execution_context.token,'fresh');assert.equal(f.render('useAnalyticsBoard','board').state.draft.title,'unsaved');const reloaded=await f.render('useAnalyticsBoard','board').reloadSaved();assert.equal(reloaded.board.definition.title,'Board');assert.equal(f.render('useAnalyticsBoard','board').state.draft.title,'Board');f.client.clear();
 });
 
 test('successful scoped response with a different server fingerprint cannot populate private state',async()=>{

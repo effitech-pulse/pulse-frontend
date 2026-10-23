@@ -117,9 +117,19 @@ export function useAnalyticsBoard(id:string){
    const privateTicket=s.auth.capturePrivate();
    void s.client.cancelQueries({queryKey:['analytics'],predicate:q=>q.queryKey[5]==='widget'});
    s.client.removeQueries({queryKey:['analytics'],predicate:q=>q.queryKey[5]==='widget'});
-   return memory.refresh(sig=>s.request(memory,'refresh-read',signal=>analyticsBoardsApi.read(id,signal),sig),(response,w,sig)=>s.request(memory,'widgets',signal=>analyticsBoardsApi.queryWidget(id,w.id,{definition_revision:response.board.revision,context_token:response.execution_context.token,runtime:memory.snapshot.runtime.get(w.id)??{filters:[]},page:{size:50}},signal),sig),privateTicket.current);
+   return memory.refresh(
+    sig=>s.request(memory,'refresh-read',signal=>analyticsBoardsApi.read(id,signal),sig),
+    (response,w,sig)=>{
+     const runtime=memory.snapshot.runtime.get(w.id)??{filters:[]};const page={size:50};
+     // Mounted widgets and explicit refresh share the exact query key and in-flight request.
+     return s.client.fetchQuery({...readPolicy,gcTime:60_000,
+      queryKey:analyticsKey(s.scope,'widget',{board_id:response.board.id,widget_id:w.id,revision:response.board.revision,context:response.execution_context.token,runtime,page}),
+      queryFn:({signal})=>s.request(memory,'widgets',shared=>s.session.memory.queue.run(()=>analyticsBoardsApi.queryWidget(id,w.id,{definition_revision:response.board.revision,context_token:response.execution_context.token,runtime,page},shared),shared),AbortSignal.any([signal,sig])),
+     });
+    },privateTicket.current,true);
+
   },
-  reloadSaved:async()=>{const ticket=s.auth.capturePrivate();const value=await s.request(memory,'reload',signal=>analyticsBoardsApi.read(id,signal));if(ticket.current())memory.replaceWithSaved(value);},
+  reloadSaved:async()=>{const ticket=s.auth.capturePrivate();const value=await s.request(memory,'reload',signal=>analyticsBoardsApi.read(id,signal));if(ticket.current())memory.replaceWithSaved(value);return value;},
  };
 }
 export function useAnalyticsWidgetQuery(response:BoardResponse|undefined,wid:string,runtime:Runtime={filters:[]},page:Page={size:50},enabled=true){

@@ -21,6 +21,9 @@ const AuditPage = lazy(() => import('@/pages/AuditPage').then((m) => ({ default:
 const AnalyticsPage = lazy(() =>
   import('@/pages/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })),
 );
+const AnalyticsBoardPage=lazy(()=>import('@/pages/AnalyticsBoardPage').then(m=>({default:m.AnalyticsBoardPage})));
+const AnalyticsBoardEditorPage=lazy(()=>import('@/pages/AnalyticsBoardEditorPage').then(m=>({default:m.AnalyticsBoardEditorPage})));
+const LegacyAnalytics=lazy(()=>import('@/components/analytics/LegacyAnalytics').then(m=>({default:m.LegacyAnalytics})));
 const IntegrationsPage = lazy(() => import('@/pages/IntegrationsPage').then(m => ({ default: m.IntegrationsPage })));
 const TelemetryPage = lazy(() => import('@/pages/TelemetryPage').then(m => ({ default: m.TelemetryPage })));
 
@@ -39,6 +42,10 @@ export const router = createBrowserRouter([
       { path:'accounts',element:<AccountsPage /> },
       { path: 'audit', element: <AuditPage /> },
       { path: 'analytics', element: <AnalyticsPage /> },
+      { path: 'analytics/new', element: <AnalyticsBoardEditorPage /> },
+      { path: 'analytics/boards/:boardId', element: <AnalyticsBoardPage /> },
+      { path: 'analytics/boards/:boardId/edit', element: <AnalyticsBoardEditorPage /> },
+      { path: 'analytics/legacy', element: <LegacyAnalytics /> },
       { path: 'integrations', element: <IntegrationsPage /> },
       { path: 'telemetry/:wellId', element: <TelemetryPage /> },
       { path: '*', element: <Navigate to="/" replace /> },

@@ -60,3 +60,25 @@ React использует Ant Tabs в порядке Риски→Телеме�
 Figma и полное визуальное соответствие не заявляются. Source anchors: upload `3:54`,
 result `337:5542`, error `19:1898`, insufficient `19:1928`, processing `19:1958`.
 `363:2057` описывает подготовленный export, не успешный результат ML.
+
+### ANA-01 — реализация конструктора, 23.10.2026
+
+Утверждённые источники: [View Light](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=904-2395),
+[View Dark](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=906-4759),
+[New](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=904-2227),
+[Settings](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=904-2726),
+[390](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=904-3848).
+
+[BoardGrid](src/components/analytics/BoardGrid.tsx) измеряет ширину canvas:
+12 колонок при ≥1200, 8 при ≥900, иначе 4; шаг 32 px, промежуток 16 px.
+[Нормализация](src/lib/analyticsLayout.ts) сохраняет UUID, границы и отсутствие
+пересечений отдельно для каждого breakpoint; кнопочные настройки используют ту же
+функцию. Формы и карточки используют существующие Pulse/Ant токены, focus и reduced
+motion. Метаданные показывают источник, разрешение, качество и текущий паспорт;
+закреплённый cohort run относится к одной загрузке дашборда.
+
+Линии разделяются и по null, и при отсутствии целого временного bucket без
+интерполяции. Все значения доступны в таблице; unsafe integer metrics не
+преобразуются в float. T7 browser selftest выполнен на fake HTTP boundaries в
+Light/Dark при 1440/1280/1024/390. Это самопроверка реализации; независимая
+визуальная и собранная backend-приёмка T8 остаются отдельными проверками.
