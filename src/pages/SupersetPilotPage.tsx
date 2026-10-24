@@ -128,14 +128,6 @@ function SupersetWorkspace() {
   }
 
   return <section className="superset-pilot" aria-label="Аналитика">
-    <div className="superset-pilot-toolbar">
-      <h1>Аналитика</h1>
-      <div className="superset-pilot-actions" aria-label="Действия аналитики">
-        <Button disabled={status !== 'ready'} onClick={() => navigateSupersetFrame(frame.current, DASHBOARDS)}>Дашборды</Button>
-        <Button disabled={status !== 'ready'} onClick={() => navigateSupersetFrame(frame.current, '/bi/chart/add')}>Создать график</Button>
-        <Button type="primary" disabled={status !== 'ready'} onClick={() => navigateSupersetFrame(frame.current, '/bi/dashboard/new/')}>Создать дашборд</Button>
-      </div>
-    </div>
     {mounted && dark !== appliedDark ? <Alert className="superset-pilot-notice" type="info" showIcon
       message="Тема применится после сохранения или отмены правок"
       action={<Button onClick={applyTheme}>Обновить после сохранения</Button>} /> : null}
