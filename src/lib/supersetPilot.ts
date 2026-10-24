@@ -30,3 +30,13 @@ export function matchesSupersetSession(value: unknown, principal: {account_id: n
   const session = value as Record<string, unknown>;
   return session.allowed === true && session.account_id === principal.account_id && session.role === principal.role;
 }
+
+// Superset 6.1 full-UI documents expose #app[data-bootstrap]. Plain gateway
+// errors also trigger iframe onLoad, but cannot be treated as a mounted app.
+export function isSupersetBootDocument(contentType: string, bootstrap: string | null): boolean {
+  if (contentType !== 'text/html' || !bootstrap) return false;
+  try {
+    const value: unknown = JSON.parse(bootstrap);
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+  } catch { return false; }
+}

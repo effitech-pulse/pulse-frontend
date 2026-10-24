@@ -34,3 +34,9 @@ test('health cannot admit HTML, disallowed, malformed or another account/role', 
   assert.equal(matchesSupersetSession({allowed:true,account_id:12,role:'technologist'},session.principal),true);
   for(const body of [null, '<html>login</html>', {}, {allowed:false,account_id:12,role:'technologist'}, {allowed:true,account_id:13,role:'technologist'}, {allowed:true,account_id:12,role:'admin'}, {allowed:true,account_id:'12',role:'technologist'}]) assert.equal(matchesSupersetSession(body,session.principal),false);
 });
+
+test('frame readiness requires native app bootstrap rather than a matching error-page URL', async () => {
+  const {isSupersetBootDocument}=await import('../src/lib/supersetPilot.ts');
+  assert.equal(isSupersetBootDocument('text/html','{"user":{"userId":12},"common":{}}'),true);
+  for(const [contentType,bootstrap] of [['text/html',null],['text/html',''],['text/plain',null],['application/json','{"error":"unavailable"}'],['text/html','not json'],['text/html','null'],['text/html','[]']]) assert.equal(isSupersetBootDocument(contentType,bootstrap),false);
+});

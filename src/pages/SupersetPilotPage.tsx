@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { useTheme } from '@/theme/ThemeProvider';
-import { canUseSupersetPilot, matchesSupersetSession, navigateSupersetFrame, prepareSupersetTheme } from '@/lib/supersetPilot';
+import { canUseSupersetPilot, isSupersetBootDocument, matchesSupersetSession, navigateSupersetFrame, prepareSupersetTheme } from '@/lib/supersetPilot';
 
 const DASHBOARDS = '/bi/dashboard/list/';
 
@@ -104,6 +104,13 @@ function SupersetWorkspace() {
         setMounted(false);
         denyPrivate();
         void refreshSession();
+        return;
+      }
+      const document = frame.current?.contentDocument;
+      const bootstrap = document?.querySelector('#app[data-bootstrap]')?.getAttribute('data-bootstrap') ?? null;
+      if (!document || !isSupersetBootDocument(document.contentType, bootstrap)) {
+        setMounted(false);
+        setStatus('error');
         return;
       }
       setAppliedDark(bootTheme.current);
