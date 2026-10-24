@@ -4,7 +4,7 @@ interface PilotSession {
   canOperate: boolean;
   privateBlocked: boolean;
 }
-type PilotFrame = {contentWindow: {location: {assign: (url: string) => void}} | null} | null;
+
 export function canUseSupersetPilot(session: PilotSession): boolean {
   return session.mode === 'local' && !session.privateBlocked && session.canOperate &&
     session.principal?.authenticated === true && session.principal.account_id != null &&
@@ -12,16 +12,10 @@ export function canUseSupersetPilot(session: PilotSession): boolean {
     ['admin', 'technologist'].includes(session.principal.role);
 }
 
-// Location.assign preserves the vendor document's normal beforeunload guard.
-export function navigateSupersetFrame(frame: PilotFrame, url: string): boolean {
-  if (!frame?.contentWindow || !url.startsWith('/bi/') || url.includes('..') || url.startsWith('/bi/login')) return false;
-  frame.contentWindow.location.assign(url);
-  return true;
-}
-
-export function prepareSupersetTheme(storage: Pick<Storage, 'setItem'>, dark: boolean): boolean {
+// Native system mode reacts to the iframe element’s live color-scheme.
+export function prepareSupersetTheme(storage: Pick<Storage, 'setItem'>): boolean {
   try {
-    storage.setItem('superset-theme-mode', dark ? 'dark' : 'default');
+    storage.setItem('superset-theme-mode', 'system');
     return true;
   } catch { return false; }
 }
@@ -78,15 +72,4 @@ export function parseSupersetContext(value: unknown): SupersetContext {
     snapshot_id: data.snapshot_id, start: data.start as string | null, end: data.end as string | null,
     as_of_date: data.as_of_date as string | null, catalog_wells: data.catalog_wells, telemetry_wells: data.telemetry_wells,
   }};
-}
-function displayDate(value: string): string {
-  return `${value.slice(8, 10)}.${value.slice(5, 7)}.${value.slice(0, 4)}`;
-}
-export function supersetContextLabels(metadata: SupersetPrepMetadata): string[] {
-  return [
-    metadata.start !== null && metadata.end !== null ? `Период: [${displayDate(metadata.start)}, ${displayDate(metadata.end)}) UTC` : 'Период недоступен',
-    metadata.catalog_wells === 0 ? 'В наборе нет доступных вам скважин' :
-      metadata.catalog_wells !== null && metadata.telemetry_wells !== null ? `Телеметрия: ${metadata.telemetry_wells} из ${metadata.catalog_wells} доступных скважин` : 'Покрытие недоступно',
-    metadata.as_of_date !== null ? `Журнал по ${displayDate(metadata.as_of_date)}` : 'Дата журнала недоступна',
-  ];
 }

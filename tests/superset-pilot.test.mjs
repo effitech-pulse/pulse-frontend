@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {canUseSupersetPilot, navigateSupersetFrame, prepareSupersetTheme} from '../src/lib/supersetPilot.ts';
+import {canUseSupersetPilot, prepareSupersetTheme} from '../src/lib/supersetPilot.ts';
 
 const session = {mode:'local', principal:{account_id:12, authenticated:true, role:'technologist'}, canOperate:true, privateBlocked:false};
 test('pilot only accepts genuine current local operator sessions', () => {
@@ -10,23 +10,15 @@ test('pilot only accepts genuine current local operator sessions', () => {
     assert.equal(canUseSupersetPilot({...session,...change}), false);
   }
 });
-test('toolbar navigation uses existing browsing context and rejects escaping URLs', () => {
-  const visits=[];
-  const frame={contentWindow:{location:{assign: url => visits.push(url)}}};
-  assert.equal(navigateSupersetFrame(frame,'/bi/dashboard/list/'),true);
-  assert.deepEqual(visits,['/bi/dashboard/list/']);
-  for(const url of ['https://example.com/bi/', '//example.com/bi/', '/bi/../admin/', '/bi/login/', '/api/v1/wells']) assert.equal(navigateSupersetFrame(frame,url),false);
-  assert.equal(navigateSupersetFrame(null,'/bi/dashboard/list/'),false);
-  assert.equal(visits.length,1);
-});
-test('native theme is initialized before boot without mounting or reloading vendor editor', () => {
-  const values=new Map();
+test('native theme follows the iframe color scheme instead of a saved explicit mode', () => {
+  const values=new Map([['superset-theme-mode','dark']]);
   const storage={setItem:(key,value)=>values.set(key,value)};
-  assert.equal(prepareSupersetTheme(storage,false),true);
-  assert.equal(values.get('superset-theme-mode'),'default');
-  assert.equal(prepareSupersetTheme(storage,true),true);
-  assert.equal(values.get('superset-theme-mode'),'dark');
-  assert.equal(prepareSupersetTheme({setItem:()=>{throw new Error('blocked')}},true),false);
+  assert.equal(prepareSupersetTheme(storage),true);
+  assert.equal(values.get('superset-theme-mode'),'system');
+  values.set('superset-theme-mode','default');
+  assert.equal(prepareSupersetTheme(storage),true);
+  assert.equal(values.get('superset-theme-mode'),'system');
+  assert.equal(prepareSupersetTheme({setItem:()=>{throw new Error('blocked')}}),false);
 });
 
 test('health cannot admit HTML, disallowed, malformed or another account/role', async () => {
@@ -48,18 +40,15 @@ const prep = {
   as_of_date:'2026-10-24', origin:'prep_telemetry_emulator', aggregation:'sampled_hourly',
   catalog_wells:73, telemetry_wells:0,
 };
-test('PREP context preserves server-scoped zero and displays the exclusive UTC window', async () => {
-  const {parseSupersetContext, supersetContextLabels}=await import('../src/lib/supersetPilot.ts');
+test('PREP validation preserves server-scoped zero and the exclusive UTC window', async () => {
+  const {parseSupersetContext}=await import('../src/lib/supersetPilot.ts');
   const parsed=parseSupersetContext(prep);
   assert.equal(parsed.kind,'prep');
   assert.equal(parsed.metadata.catalog_wells,73);
   assert.equal(parsed.metadata.telemetry_wells,0);
-  assert.deepEqual(supersetContextLabels(parsed.metadata),[
-    'Период: [17.10.2026, 24.10.2026) UTC',
-    'Телеметрия: 0 из 73 доступных скважин',
-    'Журнал по 24.10.2026',
-  ]);
-  assert.equal(supersetContextLabels(parseSupersetContext({...prep,catalog_wells:0}).metadata)[1], 'В наборе нет доступных вам скважин');
+  assert.equal(parsed.metadata.start,'2026-10-17T00:00:00Z');
+  assert.equal(parsed.metadata.end,'2026-10-24T00:00:00+00:00');
+  assert.equal(parseSupersetContext({...prep,catalog_wells:0}).metadata.catalog_wells,0);
 });
 test('legacy sessions have no PREP context and incomplete provenance fails closed', async () => {
   const {parseSupersetContext}=await import('../src/lib/supersetPilot.ts');
@@ -69,10 +58,10 @@ test('legacy sessions have no PREP context and incomplete provenance fails close
   assert.equal(parseSupersetContext(partial).kind,'invalid');
 });
 test('missing metadata remains unavailable while malformed intervals and counts are rejected', async () => {
-  const {parseSupersetContext,supersetContextLabels}=await import('../src/lib/supersetPilot.ts');
+  const {parseSupersetContext}=await import('../src/lib/supersetPilot.ts');
   const unknown=parseSupersetContext({...prep,start:null,end:null,as_of_date:null,catalog_wells:null,telemetry_wells:null});
   assert.equal(unknown.kind,'prep');
-  assert.deepEqual(supersetContextLabels(unknown.metadata),['Период недоступен','Покрытие недоступно','Дата журнала недоступна']);
+  assert.deepEqual(unknown.metadata,{snapshot_id:prep.snapshot_id,start:null,end:null,as_of_date:null,catalog_wells:null,telemetry_wells:null});
   for(const change of [
     {catalog_wells:-1}, {catalog_wells:101}, {catalog_wells:0,telemetry_wells:1},
     {catalog_wells:1.5}, {catalog_wells:'73'}, {telemetry_wells:false}, {telemetry_wells:NaN},
