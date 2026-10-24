@@ -40,3 +40,44 @@ test('frame readiness requires native app bootstrap rather than a matching error
   assert.equal(isSupersetBootDocument('text/html','{"user":{"userId":12},"common":{}}'),true);
   for(const [contentType,bootstrap] of [['text/html',null],['text/html',''],['text/plain',null],['application/json','{"error":"unavailable"}'],['text/html','not json'],['text/html','null'],['text/html','[]']]) assert.equal(isSupersetBootDocument(contentType,bootstrap),false);
 });
+
+const prep = {
+  allowed:true, account_id:12, role:'technologist', data_mode:'prep_test',
+  snapshot_id:'238fc383-2b3d-4d0b-b54e-10afc376bf51',
+  start:'2026-10-17T00:00:00Z', end:'2026-10-24T00:00:00+00:00',
+  as_of_date:'2026-10-24', origin:'prep_telemetry_emulator', aggregation:'sampled_hourly',
+  catalog_wells:73, telemetry_wells:0,
+};
+test('PREP context preserves server-scoped zero and displays the exclusive UTC window', async () => {
+  const {parseSupersetContext, supersetContextLabels}=await import('../src/lib/supersetPilot.ts');
+  const parsed=parseSupersetContext(prep);
+  assert.equal(parsed.kind,'prep');
+  assert.equal(parsed.metadata.catalog_wells,73);
+  assert.equal(parsed.metadata.telemetry_wells,0);
+  assert.deepEqual(supersetContextLabels(parsed.metadata),[
+    'Период: [17.10.2026, 24.10.2026) UTC',
+    'Телеметрия: 0 из 73 доступных скважин',
+    'Журнал по 24.10.2026',
+  ]);
+  assert.equal(supersetContextLabels(parseSupersetContext({...prep,catalog_wells:0}).metadata)[1], 'В наборе нет доступных вам скважин');
+});
+test('legacy sessions have no PREP context and incomplete provenance fails closed', async () => {
+  const {parseSupersetContext}=await import('../src/lib/supersetPilot.ts');
+  assert.deepEqual(parseSupersetContext({allowed:true,account_id:12,role:'technologist'}),{kind:'legacy'});
+  for(const value of [{...prep,data_mode:'archive'}, {...prep,data_mode:null}, {...prep,origin:'clickhouse_archive'}, {...prep,aggregation:'last_in_hour'}, {allowed:true,account_id:12,role:'technologist',start:prep.start}, {...prep,snapshot_id:'invalid'}]) assert.equal(parseSupersetContext(value).kind,'invalid');
+  const partial={...prep}; delete partial.end;
+  assert.equal(parseSupersetContext(partial).kind,'invalid');
+});
+test('missing metadata remains unavailable while malformed intervals and counts are rejected', async () => {
+  const {parseSupersetContext,supersetContextLabels}=await import('../src/lib/supersetPilot.ts');
+  const unknown=parseSupersetContext({...prep,start:null,end:null,as_of_date:null,catalog_wells:null,telemetry_wells:null});
+  assert.equal(unknown.kind,'prep');
+  assert.deepEqual(supersetContextLabels(unknown.metadata),['Период недоступен','Покрытие недоступно','Дата журнала недоступна']);
+  for(const change of [
+    {catalog_wells:-1}, {catalog_wells:101}, {catalog_wells:0,telemetry_wells:1},
+    {catalog_wells:1.5}, {catalog_wells:'73'}, {telemetry_wells:false}, {telemetry_wells:NaN},
+    {start:'2026-02-30T00:00:00Z'}, {start:'2026-10-17'}, {start:'2026-10-17T00:00:00+03:00'},
+    {end:'2026-10-17T00:00:00Z'}, {end:'2026-10-25T00:00:00Z'},
+    {start:'2026-10-17T01:00:00Z'}, {as_of_date:'2026-02-30'}, {as_of_date:0},
+  ]) assert.equal(parseSupersetContext({...prep,...change}).kind,'invalid',JSON.stringify(change));
+});

@@ -296,6 +296,10 @@ img.app-brand-mark { width: 28px; height: 28px; flex-shrink: 0; }
 /* ANA-02: native BI owns its editor; Pulse supplies only the surrounding shell. */
 .app-content-pilot.ant-layout-content { padding: 0; min-height: 0; }
 .superset-pilot { height: calc(100dvh - 64px); min-height: 0; display: flex; flex-direction: column; background: var(--pulse-canvas); }
+.superset-pilot-context { box-sizing: border-box; flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: baseline; min-width: 0; min-height: 40px; padding: 8px 16px; gap: 4px 16px; color: var(--pulse-muted); background: var(--pulse-surface); border-bottom: 1px solid var(--pulse-border); font-size: 12px; line-height: 20px; overflow-wrap: anywhere; }
+.superset-pilot-context:empty { display: none; }
+.superset-pilot-context > span { min-width: 0; max-width: 100%; }
+.superset-pilot-context-title { color: var(--pulse-ink); font-size: 13px; font-weight: 500; }
 .superset-pilot-body { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
 .superset-pilot-frame { display: block; width: 100%; flex: 1; min-height: 0; border: 0; }
 .superset-pilot-loading { position: absolute; inset: 0; display: flex; gap: 12px; align-items: center; justify-content: center; }

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { useTheme } from '@/theme/ThemeProvider';
-import { canUseSupersetPilot, isSupersetBootDocument, matchesSupersetSession, navigateSupersetFrame, prepareSupersetTheme } from '@/lib/supersetPilot';
+import { canUseSupersetPilot, isSupersetBootDocument, matchesSupersetSession, navigateSupersetFrame, prepareSupersetTheme, parseSupersetContext, supersetContextLabels, type SupersetPrepMetadata } from '@/lib/supersetPilot';
 
 const DASHBOARDS = '/bi/dashboard/list/';
 
@@ -12,7 +12,7 @@ export function SupersetPilotPage() {
   if (!canUseSupersetPilot(auth)) {
     return <Result status="403" title="Аналитика недоступна для текущего сеанса" subTitle="Войдите в Pulse с учётной записью технолога или администратора." />;
   }
-  return <SupersetWorkspace key={auth.privateEpoch} />;
+  return <SupersetWorkspace key={`${auth.privateEpoch}:${auth.principal?.account_id}:${auth.principal?.role}`} />;
 }
 
 function SupersetWorkspace() {
@@ -22,6 +22,8 @@ function SupersetWorkspace() {
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<'checking' | 'loading' | 'ready' | 'error'>('checking');
   const [mounted, setMounted] = useState(false);
+  const [metadata, setMetadata] = useState<SupersetPrepMetadata | null>(null);
+  const [metadataError, setMetadataError] = useState(false);
   const [appliedDark, setAppliedDark] = useState(dark);
   const bootTheme = useRef(dark);
   const theme = useRef(dark);
@@ -36,6 +38,8 @@ function SupersetWorkspace() {
     let initialized = false;
     setStatus('checking');
     setMounted(false);
+    setMetadata(null);
+    setMetadataError(false);
     async function check() {
       if (checking || !alive) return;
       checking = true;
@@ -49,6 +53,7 @@ function SupersetWorkspace() {
           // Vendor requests bypass the Pulse axios interceptor. Remove private
           // content immediately, then revalidate the actual Pulse session.
           setMounted(false);
+          setMetadata(null);
           denyPrivate();
           void refreshSession();
           return;
@@ -58,10 +63,18 @@ function SupersetWorkspace() {
         if (!alive || !ticket.current()) return;
         if (!matchesSupersetSession(session, principal)) {
           setMounted(false);
+          setMetadata(null);
           denyPrivate();
           void refreshSession();
           return;
         }
+        const context = parseSupersetContext(session);
+        if (context.kind === 'invalid') {
+          setMetadataError(true);
+          throw new Error('Invalid metadata');
+        }
+        setMetadataError(false);
+        setMetadata(context.kind === 'prep' ? context.metadata : null);
         void refreshSession();
         if (!initialized) {
           if (!prepareSupersetTheme(localStorage, theme.current)) throw new Error('Storage unavailable');
@@ -76,6 +89,7 @@ function SupersetWorkspace() {
           setStatus('error');
           // A failed permission probe cannot leave stale private data visible.
           setMounted(false);
+          setMetadata(null);
         }
       } finally { checking = false; }
     }
@@ -89,11 +103,15 @@ function SupersetWorkspace() {
       window.clearInterval(interval);
       window.removeEventListener('focus', focus);
     };
-  }, [attempt]);
+  }, [attempt, principal?.account_id, principal?.role]);
 
   useEffect(() => {
     if (status !== 'loading') return;
-    const timeout = window.setTimeout(() => { setMounted(false); setStatus('error'); }, 30000);
+    const timeout = window.setTimeout(() => {
+      setMounted(false);
+      setMetadata(null);
+      setStatus('error');
+    }, 30000);
     return () => window.clearTimeout(timeout);
   }, [status]);
 
@@ -102,6 +120,7 @@ function SupersetWorkspace() {
       const path = frame.current?.contentWindow?.location.pathname;
       if (!path?.startsWith('/bi/') || path.startsWith('/bi/login')) {
         setMounted(false);
+        setMetadata(null);
         denyPrivate();
         void refreshSession();
         return;
@@ -110,12 +129,17 @@ function SupersetWorkspace() {
       const bootstrap = document?.querySelector('#app[data-bootstrap]')?.getAttribute('data-bootstrap') ?? null;
       if (!document || !isSupersetBootDocument(document.contentType, bootstrap)) {
         setMounted(false);
+        setMetadata(null);
         setStatus('error');
         return;
       }
       setAppliedDark(bootTheme.current);
       setStatus('ready');
-    } catch { setMounted(false); setStatus('error'); }
+    } catch {
+      setMounted(false);
+      setMetadata(null);
+      setStatus('error');
+    }
   }
 
   function applyTheme() {
@@ -128,6 +152,13 @@ function SupersetWorkspace() {
   }
 
   return <section className="superset-pilot" aria-label="Аналитика">
+    <div className="superset-pilot-context" role="status" aria-live="polite" aria-atomic="true">
+      {metadata && mounted ? <>
+        <span className="superset-pilot-context-title">Тестовый набор Pulse · 100 скважин</span>
+        <span>Источник: PREP · тестовая телеметрия</span>
+        {supersetContextLabels(metadata).map(label => <span key={label}>{label}</span>)}
+      </> : status === 'checking' ? <span>Период и покрытие загружаются…</span> : metadataError ? <span>Не удалось получить период и покрытие</span> : null}
+    </div>
     {mounted && dark !== appliedDark ? <Alert className="superset-pilot-notice" type="info" showIcon
       message="Тема применится после сохранения или отмены правок"
       action={<Button onClick={applyTheme}>Обновить после сохранения</Button>} /> : null}
@@ -138,7 +169,7 @@ function SupersetWorkspace() {
         description="Проверьте подключение и повторите попытку."
         action={<Button onClick={() => setAttempt(value => value + 1)}>Повторить</Button>} /> : null}
       {mounted ? <iframe ref={frame} title="Аналитика — Superset" src={DASHBOARDS} onLoad={loaded}
-        onError={() => { setMounted(false); setStatus('error'); }}
+        onError={() => { setMounted(false); setMetadata(null); setStatus('error'); }}
         sandbox="allow-same-origin allow-scripts allow-forms allow-modals allow-downloads"
         className="superset-pilot-frame" style={{visibility: status === 'ready' ? 'visible' : 'hidden'}} /> : null}
     </div>
