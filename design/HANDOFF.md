@@ -953,3 +953,33 @@ responses, canary raw-error absence, exact tuple/max-int64/opaque-ID tests;
 browser Light/Dark1440/1280/1024/390/320,200%zoom, keyboard/Escape/focusreturn,
 pending/error/retry, buffered head и cursor restart. Source screenshots
 не заменяют эти проверки. Рабочие8088/8018/БД55439 designer не использовал.
+
+## WO-X-WORKS · работы и совместные замены · 26.10.2026
+
+T1 draft готовится к semantic check architect-analyst через координатора.
+Полная постоянная спецификация: [Работы и замены](work-history.md).
+Figma file `km4tIbp3LnMTRrV6yi6Qho`: scoped
+[Light1162:5829](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1162-5829),
+[Dark1169:17105](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1169-17105).
+В каждой теме33 поверхности/состояния: desktop1440, основные390 и ключевые320.
+Таблица всех node links, токены, component seams, copy, state→DTO mapping и
+критерии реализации находятся в scoped спецификации; общий DESIGN не переписан.
+
+В `tab=history` добавляется `history_mode=card|works`, семь top-level вкладок
+сохранены. `historical_fact` не меняет текущий состав; `apply_replacement`
+объединяет работу и обе стороны паспортной замены в одном preview/commit/receipt.
+Existing manual/XLSX passport replace после activation использует тот же joint flow.
+Входной intent отличается от server output effect: none/existing_installation/
+existing_replacement/applied_replacement. Manual wire сверён с BE checkpoint
+`a55c10b3fbccc746c249ce70aba0fd9a7bc7554a`; Excel/bootstrap завершает T3.
+
+При documentary void постоянный detail и receipt содержат дословно:
+«Запись работы аннулирована. Замена в паспорте сохранена».
+Исходный applied snapshot не называется текущим паспортом; actor и исторический
+исполнитель разделены. Unknown date/duration не подменяются нулём или временем внесения.
+Предусмотрены all-invalid rows/full-package/no-op, conflict/retry/pending,
+redacted equipment, passport-only owner, archived facts, off/writes_paused.
+
+Source QA и Figma PNG не являются проверкой React/HTTP/PG, keyboard runtime,
+200%zoom или полным WCAG-аудитом. Реализация и независимое frontend ревью
+следуют после semantic check и готового backend/Excel контракта.
