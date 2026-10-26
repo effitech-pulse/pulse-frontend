@@ -1,3 +1,5 @@
+import {readWorkCapabilities} from '../../api/workRecords';
+import {WorkRecordDetails} from '../work-records/WorkRecordPreview';
 import {useCallback,useEffect,useReducer,useRef,useState} from 'react';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import axios from 'axios';
@@ -25,6 +27,7 @@ function Receipt({receipt,filename,onBack}:{receipt:PassportReceipt;filename?:st
   <dl className="passport-metadata"><dt>Автор</dt><dd>{receipt.actor.name} · {receipt.actor.account_id}</dd><dt>Время записи</dt><dd>{receipt.recorded_at}</dd><dt>Способ ввода</dt><dd>{receipt.source}</dd><dt>Request ID</dt><dd>{receipt.request_id}</dd><dt>SHA-256 файла</dt><dd>{receipt.source_file_sha256??'Не указан'}</dd>{filename?<><dt>Файл в текущем сеансе</dt><dd>{filename}</dd></>:null}</dl>
   {receipt.wells.map(well=><p key={well.well_id}>ID Pulse {well.well_id} · версия {well.before_revision} → {well.after_revision}</p>)}
   {receipt.rows.map(row=><p key={row.row_key}>Строка {row.row_key} · скважина {row.well_id} · экземпляр {row.component_id??'Не указан'} · установка {row.installation_id??'Не указана'}</p>)}
+  {receipt.work_rows?.length?<section><h4>Работы · сохранены той же операцией</h4>{receipt.work_rows.map(row=><section key={row.row_key}><h4>Работа {row.work.id} · редакция {row.work.revision}</h4><WorkRecordDetails record={row.work}/></section>)}</section>:null}
   <Button type="primary" onClick={onBack}>Открыть оборудование</Button>
  </Card>;
 }
@@ -75,8 +78,9 @@ export function EquipmentPassportPanel({wellId}:{wellId:string}){
   }finally{controllers.current.delete(controller);if(current===sequence.current&&ticket.current()){busy.current=false;setPending('');}}
  }
  function edit(event:PassportDraftEvent){clearWork();setPending('');setFailure(null);setAmbiguous(false);dispatch(event);}
- function start(action:PassportAction,slot:PassportSlot,target?:PassportInstallation,successor?:string){
+ function start(action:PassportAction,slot:PassportSlot,target?:PassportInstallation,successor?:string,capabilityChecked=false){
   if(!canWrite||!read.data)return;
+  if(action==='replace'&&!capabilityChecked){void operation('Проверяем доступность замены…',signal=>readWorkCapabilities(signal),caps=>{if(caps.mode==='writes_paused'){setFailure({message:'Паспортные замены приостановлены. Другие действия с паспортом доступны.',issues:[]});return;}start(action,slot,target,successor,true);});return;}
   const row:PassportMutation={row_key:'manual-1',well_id:wellId,expected_well_revision:read.data.well_revision,expected_passport_revision:read.data.revision,slot,action,change_reason:'',source_reference:''};
   if(action!=='register'){row.component_id=target?.component_id;row.installation_id=target?.id;}
   setOriginal(action==='register'||action==='replace'?undefined:target);setLinkedId(auth.can('equipment_passports.history.read')?successor:undefined);setOpenActions(null);
@@ -85,14 +89,15 @@ export function EquipmentPassportPanel({wellId}:{wellId:string}){
  function check(){
   if(draft.conflict||mode==='import'&&!canImport||mode==='editor'&&!canWrite)return;
   const version=draft.version;
-  if(mode==='import'){if(file)void operation('Проверяем файл…',signal=>importEquipmentPassport(file,signal),preview=>dispatch({type:'preview',version,preview,idempotencyKey:crypto.randomUUID()}));}
+  if(mode==='import'){if(file)void operation('Проверяем файл…',async signal=>{await readWorkCapabilities(signal);return importEquipmentPassport(file,signal);},preview=>dispatch({type:'preview',version,preview,idempotencyKey:crypto.randomUUID()}));}
   else {try{const input=toPassportChangeSet(draft);void operation('Проверяем изменения…',signal=>prepareEquipmentPassport(input,signal),preview=>dispatch({type:'preview',version,preview,idempotencyKey:crypto.randomUUID()}));}catch(error){handleFailure(error);}}
  }
  function commit(ack:boolean){
-  if(!draft.preview||!draft.idempotencyKey||mode==='import'&&!canImport||mode==='editor'&&!canWrite)return;
+  if(!draft.preview||!draft.idempotencyKey||mode==='import'&&!(ambiguous?allowed&&auth.can('equipment_passports.import'):canImport)||mode==='editor'&&!(ambiguous?allowed&&auth.can('equipment_passports.update'):canWrite))return;
   const version=draft.version;const input={preview_id:draft.preview.id,digest:draft.preview.digest,idempotency_key:draft.idempotencyKey,acknowledge_warnings:ack};
   void operation('Сохраняем изменения…',signal=>commitEquipmentPassport(input,signal),receipt=>{
    setAmbiguous(false);dispatch({type:'commit',version,receipt});
+   receipt.work_rows?.forEach(row=>{void client.invalidateQueries({queryKey:['table',`work-records.${row.work.well_id}`,auth.privateEpoch]});void client.invalidateQueries({queryKey:['table',`work-record-history.${row.work.well_id}.${row.work.id}`,auth.privateEpoch]});});
    receipt.wells.forEach(well=>{void client.invalidateQueries({queryKey:['equipment-passport',auth.privateEpoch,well.well_id]});void client.invalidateQueries({queryKey:['table',`equipmenthistory-${well.well_id}`,auth.privateEpoch]});});
   },true);
  }

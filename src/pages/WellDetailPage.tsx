@@ -15,7 +15,7 @@ import { mlRiskRow, mlHistory, cohortStatusLabel } from '@/lib/mlSnapshot';
 import { mlApi } from '@/api/ml';
 import { ExplainBars } from '@/components/ml/ExplainBars';
 import { ManualChecks } from '@/components/telemetry/ManualChecks';
-import {WellHistoryPanel} from '@/components/wells/WellHistoryPanel';
+import {WellHistoryWorkspace} from '@/components/wells/WellHistoryWorkspace';
 import {useAuth} from '@/auth/AuthProvider';
 import {validPulseId} from '@/lib/fileJobs';
 import { TelemetryWorkspace } from '@/components/telemetry/TelemetryWorkspace';
@@ -159,7 +159,7 @@ export function WellDetailPage() {
           { key: 'telemetry', disabled:!can('telemetry.read'), label: 'Телеметрия', children: can('telemetry.read') && well.data ? <TelemetryWorkspace key={wellId} wellId={String(wellId)} /> : <PageSpin loading={well.isLoading} error={well.error}><span /></PageSpin> },
           { key: 'checks', disabled:!can('checks.read')&&!can('filechecks.read'), label: 'Проверки', children: <ManualChecks key={exactWellId} wellId={exactWellId} periodEnabled={Number(wellId)>0} /> },
           { key: 'failures', disabled:!can('incidents.read'), label: 'Отказы', children: <IncidentsTab wellId={wellId} /> },
-          { key: 'history', disabled:!can('wells.history.read'), label: 'История', children: <WellHistoryPanel wellId={wellId} /> },
+          { key: 'history', disabled:!(can('wells.history.read')||can('work_records.read')), label: 'История', children: <WellHistoryWorkspace key={exactWellId} wellId={exactWellId} /> },
           { key: 'equipment', disabled:!can('equipment_passports.read'), label: 'Оборудование', children: <EquipmentPassportPanel key={exactWellId} wellId={exactWellId} /> },
           { key: 'details', label: 'Сведения', children: (
             <div className="pulse-stack">

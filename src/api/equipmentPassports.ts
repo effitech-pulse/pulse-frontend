@@ -1,3 +1,4 @@
+import type {WorkDiff,WorkReceiptRow} from './workRecords';
 import {apiClient} from './client';
 import {getTablePage} from './table';
 import type {TablePageRequest} from '../lib/tableTransport';
@@ -25,8 +26,8 @@ export interface PassportChangeProvenance {source:'manual'|'excel';actor:Passpor
 export interface PassportView {well_id:string;well_revision:string;passport_id:string|null;revision:string;slots:PassportInstallation[];provenance:{slot:PassportSlot;last_change:PassportChangeProvenance}[]}
 export interface PassportDiff {row_key:string;well_id:string;slot:PassportSlot;action:PassportAction;before:PassportInstallation[];after:PassportInstallation[]}
 export interface PassportIssue {row_key:string;field:string|null;severity:'error'|'warning';code:string;message:string}
-export interface PassportPreview {id:string;digest:string;expires_at:string;commands:PassportChangeSet;diff:PassportDiff[];issues:PassportIssue[];changed_count:number;unchanged_count:number}
-export interface PassportReceipt {id:string;request_id:string;recorded_at:string;actor:PassportActor;source:'manual'|'excel';source_file_sha256:string|null;changed_count:number;unchanged_count:number;wells:{well_id:string;before_revision:string;after_revision:string}[];rows:{row_key:string;well_id:string;component_id:string|null;installation_id:string|null}[]}
+export interface PassportPreview {work_diff?:WorkDiff[];id:string;digest:string;expires_at:string;commands:PassportChangeSet;diff:PassportDiff[];issues:PassportIssue[];changed_count:number;unchanged_count:number}
+export interface PassportReceipt {work_rows?:WorkReceiptRow[];id:string;request_id:string;recorded_at:string;actor:PassportActor;source:'manual'|'excel';source_file_sha256:string|null;changed_count:number;unchanged_count:number;wells:{well_id:string;before_revision:string;after_revision:string}[];rows:{row_key:string;well_id:string;component_id:string|null;installation_id:string|null}[]}
 export interface PassportEvent {id:string;well_id:string;revision:string;row_key:string;action:PassportAction;slot:PassportSlot;recorded_at:string;actor:PassportActor;source:'manual'|'excel';source_reference:string|null;reason:string;diff:PassportDiff;receipt_id:string;source_file_sha256:string|null;template_version:string|null;source_row:PassportRowSource|null}
 export interface PassportCommitInput {preview_id:string;digest:string;acknowledge_warnings:boolean;idempotency_key:string}
 const ROOT='/api/v1/equipment-passports';

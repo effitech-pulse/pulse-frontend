@@ -2,6 +2,11 @@ import type {Principal, AccessFields} from '../api/access';
 
 /** Fixed catalogue shipped with this client. Prerequisites are checked after server union. */
 const prerequisites = {
+ "work_records.read": ["wells.read"],
+ "work_records.update": ["work_records.read"],
+ "work_records.history.read": ["work_records.read"],
+ "work_records.import": ["work_records.update"],
+ "work_records.export": ["work_records.read"],
  "equipment_passports.read": ["wells.read"],
  "equipment_passports.update": ["equipment_passports.read"],
  "equipment_passports.history.read": ["equipment_passports.read"],

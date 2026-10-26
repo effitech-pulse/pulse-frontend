@@ -1,16 +1,15 @@
+import {PassportFullDiff} from './EquipmentPassportDiff';
+import {WorkFullDiff} from '../work-records/WorkRecordPreview';
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Checkbox,Space} from 'antd';
 import {PulseTable} from '../common/PulseTable';
 import {createEmptyTableQuery} from '../../lib/tableQuery';
-import {actionLabel,passportDiffFields,slotLabel} from '../../lib/equipmentPassportDraft';
+import {actionLabel,slotLabel} from '../../lib/equipmentPassportDraft';
 import type {PassportDiff,PassportIssue,PassportMutation,PassportPreview} from '../../api/equipmentPassports';
 
 type PassportPreviewRow=Pick<PassportMutation,'row_key'|'well_id'|'slot'|'action'>&{diff?:PassportDiff;issues:PassportIssue[]};
 
-const statusLabel:Record<string,string>={current:'Текущая',closed:'Закрыта',voided:'Аннулирована'};
-export function PassportFullDiff({diff}:{diff:PassportDiff}){
- return <div className="passport-diff-fields">{passportDiffFields(diff).map(field=><div className="passport-diff-field" key={field.key}><strong>{field.episode} · {field.label}</strong><div><span className="passport-value-label">Было: </span>{field.field==='status'?(statusLabel[field.before]??field.before):field.before}</div><div><span className="passport-value-label">Станет: </span>{field.field==='status'?(statusLabel[field.after]??field.after):field.after}</div></div>)}</div>;
-}
+export {PassportFullDiff} from './EquipmentPassportDiff';
 export function EquipmentPassportPreview({preview,busy,ambiguous,isImport,onCommit,onBack}:{preview:PassportPreview;busy:boolean;ambiguous:boolean;isImport:boolean;onCommit:(ack:boolean)=>void;onBack:()=>void}){
  const heading=useRef<HTMLHeadingElement>(null);const fullHeading=useRef<HTMLHeadingElement>(null);
  const [query,setQuery]=useState(createEmptyTableQuery),[pagination,setPagination]=useState({page:1,pageSize:25});
@@ -30,10 +29,11 @@ export function EquipmentPassportPreview({preview,busy,ambiguous,isImport,onComm
    schema={{fields:[{key:'well_id',label:'ID Pulse',kind:'pulseId',read:row=>row.well_id},{key:'slot',label:'Слот',kind:'enum',read:row=>row.slot},{key:'action',label:'Действие',kind:'enum',read:row=>row.action}],defaultSort:[],rowId:row=>row.row_key}}
    columns={[{key:'well_id',title:'Строка / скважина',render:(_,row)=><span>{row.row_key} · {row.well_id}</span>},{key:'slot',title:'Слот / действие',filterKeys:['slot','action'],render:(_,row)=><span>{slotLabel[row.slot]} · {actionLabel[row.action]}</span>},{key:'result',title:'Изменения',render:(_,row)=><div>{row.issues.some(issue=>issue.severity==='error')?'Ошибка':row.diff?<span>{JSON.stringify(row.diff.before)===JSON.stringify(row.diff.after)?'Без изменений':'Изменится'} · {row.diff.before.length} → {row.diff.after.length} эпизодов</span>:'Diff не подготовлен'}{row.issues.map((issue,index)=><p key={index}>{issue.field?`${issue.field} · `:''}{issue.message}</p>)}</div>}]}/>
   <Button type="link" aria-expanded={expanded} aria-controls="passport-complete-diff" onClick={()=>{setExpanded(previous=>!previous);requestAnimationFrame(()=>fullHeading.current?.focus());}}>{expanded?'Свернуть':`Показать полный diff (${preview.diff.length} строк)`}</Button>
-  {expanded?<section id="passport-complete-diff"><h4 tabIndex={-1} ref={fullHeading}>Полный diff всех строк</h4>{preview.diff.map(diff=><section key={diff.row_key}><h4>{diff.row_key} · ID Pulse {diff.well_id} · {slotLabel[diff.slot]} · {actionLabel[diff.action]}</h4><PassportFullDiff diff={diff}/><p>Документ: {preview.commands.rows.find(row=>row.row_key===diff.row_key)?.source_reference||'Не указан'}</p></section>)}</section>:null}
+  {preview.work_diff?.length?<Alert type="info" message="Одна операция для паспорта и записи работы" description="Производная запись работы сохранится вместе с заменой. Отдельное сохранение не требуется."/>:null}
+  {expanded?<section id="passport-complete-diff"><h4 tabIndex={-1} ref={fullHeading}>Полный diff всех строк</h4>{preview.diff.map(diff=><section key={diff.row_key}><h4>{diff.row_key} · ID Pulse {diff.well_id} · {slotLabel[diff.slot]} · {actionLabel[diff.action]}</h4><PassportFullDiff diff={diff}/><p>Документ: {preview.commands.rows.find(row=>row.row_key===diff.row_key)?.source_reference||'Не указан'}</p></section>)}{preview.work_diff?.map(diff=><WorkFullDiff key={diff.row_key} diff={diff}/>)}</section>:null}
   {errors.length?<Alert type="error" message="Ошибки блокируют весь пакет" description={errors.map(issue=><p key={`${issue.row_key}-${issue.field}-${issue.code}`}>{issue.row_key} · {issue.field} · {issue.message}</p>)}/>:null}
-  {warnings.length?<><Alert type="warning" message="Требуется подтверждение предупреждений" description={warnings.map((issue,index)=><p key={index}>{issue.row_key} · {issue.message}</p>)}/><Checkbox disabled={busy||ambiguous} checked={ack} onChange={event=>setAck(event.target.checked)}>Я ознакомился со всеми предупреждениями</Checkbox></>:null}
-  <Checkbox disabled={busy||ambiguous} checked={confirmed} onChange={event=>setConfirmed(event.target.checked)}>{confirmation}</Checkbox>
+  {warnings.length?<><Alert type="warning" message="Требуется подтверждение предупреждений" description={warnings.map((issue,index)=><p key={index}>{issue.row_key} · {issue.message}</p>)}/><Checkbox disabled={!expanded||busy||ambiguous} checked={ack} onChange={event=>setAck(event.target.checked)}>Я ознакомился со всеми предупреждениями</Checkbox></>:null}
+  <Checkbox disabled={!expanded||busy||ambiguous} checked={confirmed} onChange={event=>setConfirmed(event.target.checked)}>{confirmation}</Checkbox>
   <p>Сохраняются все строки одного неизменного предпросмотра. Сортировка и фильтры меняют только отображение.</p>
   <Space wrap><Button disabled={busy||ambiguous} onClick={onBack}>Вернуться к вводу</Button><Button type="primary" danger={actions.includes('void')} loading={busy} disabled={(expired&&!ambiguous)||!!errors.length||!expanded||!confirmed||(warnings.length>0&&!ack)} onClick={()=>onCommit(ack)}>{errors.length?'Исправьте ошибки':ambiguous?'Повторить тот же commit':validNoOp?'Завершить без изменений':`Сохранить ${preview.changed_count} изменений`}</Button></Space>
   {!expanded?<p>Раскройте полный diff перед подтверждением.</p>:null}
