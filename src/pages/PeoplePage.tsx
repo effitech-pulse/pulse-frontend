@@ -1,3 +1,4 @@
+import { displayWorkplace } from '@/lib/workplace';
 import {Alert,Button,Card,Checkbox,Empty,Input,Skeleton} from 'antd';
 import {useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
@@ -24,10 +25,11 @@ export function PeoplePage(){
  <OrganizationTreeState query={structure} search={normalizedSearch} scope={`${privateEpoch}:${normalizedSearch}:${inactive}`} onList={()=>setView('list')} onReset={()=>setSearch('')}/>
  </>:<Card><ServerEntityTable<EmployeeProfile> tableKey="people" read={(q,s)=>getTablePage('/api/v1/people',q,s)} rowKey="id" initialQuery={{version:1,sort:[],filters:[{field:'active',op:'in',values:[true]}]}} scroll={{x:900}}
  fields={[{key:'name',label:'Сотрудник',kind:'text',read:r=>r.name},{key:'job_title',label:'Должность',kind:'text',read:r=>r.job_title},
- {key:'workplace_organization',label:'Организация',column:'Место работы',primary:true,kind:'text',read:r=>r.workplace.organization},{key:'workplace_division',label:'Подразделение',column:'Место работы',kind:'text',read:r=>r.workplace.division},{key:'workplace_department',label:'Отдел',column:'Место работы',kind:'text',read:r=>r.workplace.department},
+ {key:'workplace_organization',label:'Организация',column:'Место работы',primary:true,kind:'text',read:r=>r.workplace.organization},{key:'workplace_division',label:'Подразделение (текст)',column:'Место работы',kind:'text',read:r=>r.workplace.division},{key:'workplace_department',label:'Отдел (текст)',column:'Место работы',kind:'text',read:r=>r.workplace.department},
+ {key:'workplace_ngdu',label:'НГДУ',column:'Место работы',kind:'text',read:r=>r.workplace.reference!=null?displayWorkplace(r.workplace).division:null},{key:'workplace_cdng',label:'ЦДНГ',column:'Место работы',kind:'text',read:r=>r.workplace.reference?.department_id!=null?displayWorkplace(r.workplace).department:null},
  {key:'manager_name',label:'Руководитель',kind:'text',read:r=>r.manager?.name},{key:'active',label:'Учётная запись',kind:'boolean',read:r=>r.active}]}
  columns={[{title:'Сотрудник',render:(_,p)=><Link className="employee-name-link" to={`/people/${p.id}`}>{p.name}</Link>},{title:'Должность',dataIndex:'job_title',render:v=>v??'Не указана'},
- {title:'Место работы',render:(_,p)=>[p.workplace.organization,p.workplace.division,p.workplace.department].filter(Boolean).join(' → ')||'Не указано'},
+ {title:'Место работы',render:(_,p)=>{const w=displayWorkplace(p.workplace);return <><div>{[w.organization,w.division,w.department].filter(v=>v!==null).join(' → ')||'Не указано'}</div>{w.linked?<div className="access-note">Текстовые сведения: {[p.workplace.division,p.workplace.department].filter(v=>v!==null).join(' → ')||'Не указано'}</div>:<div className="access-note">Не связано со справочником</div>}</>;}},
  {title:'Руководитель',render:(_,p)=>p.manager?<Link className="employee-name-link" to={`/people/${p.manager.id}`}>{p.manager.name}{p.manager.active?'':' · Учётная запись отключена'}</Link>:'Не указан'},
  {title:'Учётная запись',render:(_,p)=>p.active?'Активна':'Отключена'}]}/></Card>}</div>;
 }

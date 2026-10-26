@@ -1,7 +1,8 @@
 import { parseOrganizationTree } from '../lib/organizationTree';
 import { apiClient } from './client';
 import type { Decimal } from './access';
-export interface Workplace { organization: string | null; division: string | null; department: string | null }
+export interface WorkplaceReference { ngdu_id: Decimal; department_id: Decimal | null }
+export interface Workplace { organization: string | null; division: string | null; department: string | null; reference?: WorkplaceReference | null; reference_names?: { ngdu: string; department: string | null } | null }
 export interface ColleagueRef { id: Decimal; name: string; job_title: string | null; active: boolean }
 /** Safe directory projection; never derives from the management Account DTO. */
 export interface EmployeeProfile extends ColleagueRef { workplace: Workplace; manager: ColleagueRef | null }
@@ -15,7 +16,7 @@ export const peopleApi = {
 };
 export interface OrganizationTreeQuery { search?: string; include_inactive?: boolean }
 export interface OrganizationEmployee { id: string; name: string; job_title: string | null; active: boolean }
-export interface DepartmentNode { key: string; value: string | null; employee_count: number; employees: OrganizationEmployee[] }
-export interface DivisionNode { key: string; value: string | null; employee_count: number; departments: DepartmentNode[] }
+export interface DepartmentNode { reference?: WorkplaceReference | null; key: string; value: string | null; employee_count: number; employees: OrganizationEmployee[] }
+export interface DivisionNode { reference?: WorkplaceReference | null; key: string; value: string | null; employee_count: number; departments: DepartmentNode[] }
 export interface OrganizationNode { key: string; value: string | null; employee_count: number; divisions: DivisionNode[] }
 export interface OrganizationTree { complete: true; employee_count: number; organizations: OrganizationNode[] }

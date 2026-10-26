@@ -249,3 +249,12 @@
 .organization-chart-card:focus-visible {outline:2px solid var(--pulse-blue);outline-offset:2px;}
 .organization-chart-card:hover {background:var(--pulse-selected);color:var(--pulse-ink);}
 @media(max-width:600px){.organization-tree-panel {padding:16px;}.organization-chart-toolbar {align-items:flex-start;flex-direction:column;}.organization-tree-viewport {height:520px;}.people-page .access-toolbar > .ant-checkbox-wrapper {min-width:0;white-space:normal;}}
+
+/* ORG-NGDU-CDNG: scoped additions reuse the existing Employee panel. */
+.workplace-reference {display:flex;flex-direction:column;gap:12px;width:100%;max-width:560px;min-width:0;}
+.workplace-reference p {overflow-wrap:anywhere;font-size:14px;line-height:20px;}
+.workplace-reference > .ant-btn {align-self:flex-start;min-height:44px;max-width:100%;white-space:normal;}
+.workplace-reference > [role="status"]:empty {display:none;}
+@media(max-width:600px){.workplace-reference {max-width:100%;}.employee-panel {padding:16px;}}
+
+.workplace-reference:focus-visible {outline:2px solid var(--pulse-blue);outline-offset:4px;}

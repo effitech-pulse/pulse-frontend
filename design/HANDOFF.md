@@ -997,3 +997,19 @@ CORRECT экспортированной voided записи разрешён к
 voided change —409 work_voided. Это не добавляет UI-действие исправления voided.
 Причина Excel-исправления приходит в row issues field=meta.correction_reason,
 в единственном meta ключе книги; unchanged export roundtrip не требует заполнения.
+## Справочная принадлежность · 26.10.2026
+
+Небольшое дополнение прежних create/edit/profile/list/tree: источники и поведение
+описаны в [DESIGN](../DESIGN.md#справочная-принадлежность-сотрудника--26102026).
+Форма сохраняет legacy-поля и добавляет два очищаемых Select по отдельному
+management справочнику. Canonical display применяется также к Preview/readback;
+write DTO не содержит reference_names. Смена рабочего НГДУ не вызывает scope
+pending и не меняет права. Дерево проверяет signed IDs и parent relationship,
+сохраняя layout/camera. Неизвестная новая пара422 и profile409 сохраняют draft.
+
+Проверки кода: `tests/employee-workplaces.test.mjs` — сериализация, signed границы,
+capability нового/старого сервера, пары, pending/error/403, сохранённые подписи,
+field errors и отдельный abortable transport; `organization-tree.test.mjs` —
+metadata/null-ЦДНГ/legacy и прежняя механика. Это source/component-contract QA;
+интегрированный браузерный прогон Light/Dark,390/320, keyboard/reduced motion и
+pan/zoom/collapse выполняется отдельно на изолированном стенде до runtime-приёмки.

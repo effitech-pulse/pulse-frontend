@@ -288,3 +288,32 @@ latest не подставляется. Safe source использует static 
 Прошлая попытка и текущий status независимы; raw error/config/logs не выводятся.
 Read success удерживает focus в списке; automatic polling не перехватывает его.
 Revoke/private epoch очищает F4 данные и игнорирует поздние ответы.
+
+## Справочная принадлежность сотрудника · 26.10.2026
+
+В прежней секции «Сотрудник» после текстовых полей добавлены очищаемые
+«НГДУ места работы» и «ЦДНГ места работы». Source:
+[Light600](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1206-6155),
+[Dark600](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1208-11052),
+[Light390](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1206-6231),
+[Dark390](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1208-11074).
+Существующие Ant Select, токены и секции сохранены. НГДУ без ЦДНГ допустим;
+смена НГДУ очищает только рабочий ЦДНГ, явная очистка сохраняет три текста.
+Место работы не назначает область скважин, роли или группы.
+
+`workplace.reference` сохраняет signed int64 строками, включая0/отрицательные;
+отсутствующий ключ, null и объект различаются. `reference_names` читается для
+отображения и исключается из записи. Новый справочник `/auth/workplace-options`
+имеет отдельный приватный query key/AbortSignal, без зависимости от scope.
+Pending/error сохраняет выбор;403 удаляет варианты и блокирует новые назначения.
+Старый существующий профиль без ключа reference сохраняет текстовый режим;
+для нового аккаунта поддержку подтверждает успешный справочник.
+
+Профиль, список, Preview и uncertain readback используют canonical путь,
+а legacy сведения подписаны отдельно. Фильтры `workplace_ngdu/workplace_cdng`
+отделены от текстовых division/department. Дерево сохраняет прежние три уровня,
+opaque keys, geometry и управление; metadata меняет подписи на НГДУ/ЦДНГ,
+legacy ветви явно не связаны со справочником. Source labels:
+[Light](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1206-6434) /
+[Dark](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1208-11143).
+Браузерная сверка обеих тем и integrated API остаётся отдельной приёмкой.
