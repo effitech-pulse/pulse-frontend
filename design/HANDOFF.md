@@ -983,3 +983,17 @@ redacted equipment, passport-only owner, archived facts, off/writes_paused.
 Source QA и Figma PNG не являются проверкой React/HTTP/PG, keyboard runtime,
 200%zoom или полным WCAG-аудитом. Реализация и независимое frontend ревью
 следуют после semantic check и готового backend/Excel контракта.
+
+Уточнения semantic check26.10: M09 (320) — резюме перед раскрытием, с явной кнопкой
+«Раскрыть полный diff». До просмотра всех work fields и обеих установок, включая
+старые номиналы и нового изготовителя, acknowledgement и commit disabled.
+Полный diff раскрывается в том же workspace; ширина320 не отменяет этот gate.
+В форме12 «Причина исправления» без безусловного required: пустая причина не
+блокирует prepare. Только material CORRECT требует reason; unchanged CORRECT,
+включая неизменённый export→import, даёт no-op без причины. Исправление voided
+по-прежнему не предлагается. Подробнее — в scoped спецификации.
+T3 wire freeze `38c40105c4f882594285218debd9b1e67eb56d1b` уточняет: неизменённый
+CORRECT экспортированной voided записи разрешён как no-op без reason; материальный
+voided change —409 work_voided. Это не добавляет UI-действие исправления voided.
+Причина Excel-исправления приходит в row issues field=meta.correction_reason,
+в единственном meta ключе книги; unchanged export roundtrip не требует заполнения.

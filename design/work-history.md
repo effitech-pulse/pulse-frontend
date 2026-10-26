@@ -168,10 +168,25 @@ Preview показывает все command rows, issues(row_key/field/code/seve
 До просмотра полного diff и acknowledgements всех warnings commit disabled.
 Фильтры/страницы локального preview управляют просмотром всего пакета и не меняют commit.
 
+M09 (320px) показывает сокращённое резюме до раскрытия: кнопка «Раскрыть полный diff»
+доступна, acknowledgement и «Сохранить обе части» disabled. Раскрытие происходит
+в том же workspace и включает все поля работы (вид/описание/начало/окончание/
+длительность/исполнитель/результат/документ) и обе установки с датами,
+изготовителем, моделью/серийным номером и всеми номиналами выбранного слота.
+В частности, старые номиналы и новый изготовитель не пропускаются. Затем доступны
+подтверждения предупреждений; commit включается только после полного просмотра
+и acknowledgements. Ширина320px не сокращает контракт diff или проверки сохранения.
+
 `correct` требует exact work ID и expected_revision; material correction — причину.
+Поле называется «Причина исправления», без безусловной звёздочки. Кнопка «Проверить
+исправление» доступна при пустой причине: её отсутствие не блокирует prepare на
+клиенте. Сервер определяет наличие материального изменения; material CORRECT без
+reason возвращает связанную ошибку, unchanged CORRECT проходит как no-op без reason.
 В форме сохраняются три намерения PATCH: untouched→omitted; «Очистить»→null;
 введённое значение→value. Unchanged correction получает no-op receipt без новой
-revision/provenance. У voided нет correct/«восстановить».
+revision/provenance. В UI у voided нет действий correct/«восстановить»; неизменённый
+records export→import может подтвердить уже voided запись как no-op без reason.
+Материальное изменение voided остаётся конфликтом work_voided.
 Для applied replacement заблокированы kind, started_on/completed_on, slot,
 IDs/link и immutable applied snapshots. Разрешены описание, result, performer,
 source_reference и duration. Паспортные correct/void — отдельные прежние действия
@@ -211,6 +226,9 @@ correct с исходными keys/revision, без повторного физ�
 весь пакет блокируется. No-op без причины остаётся no-op. Шаблон/export оставляют
 meta.correction_reason пустым, последняя историческая причина туда не копируется.
 Ручной reason и паспортный change_reason сохраняют свои формы и семантику.
+T3 transport freeze `38c40105c4f882594285218debd9b1e67eb56d1b`: row issues
+приходят в `detail.issues`, для отсутствующей причины field=`meta.correction_reason`.
+Каждая material CORRECT строка сохраняет свой row_key в ошибке.
 
 UI показывает основные пределы:100 скважин,300 работ,2 МиБ. Правила заполнения
 содержат300 replacements/30000 actual cells/16 МиБ expanded/64 ZIP entries и
@@ -270,7 +288,8 @@ Existing passport preview расширен `work_diff`, receipt — `work_rows`.
 equipment, а не возвращает его поля нулями. Capabilities:
 `mode`, `generation`, `activation_id`, `activated_at`; cutoff описывается этими
 activation-полями, отдельное выдуманное поле cutoff клиент не читает.
-Excel/bootstrap T3 завершаются отдельно; UI не подменяет их локальным parser.
+Excel HTTP-контракт зафиксирован T3 в `38c40105c4f882594285218debd9b1e67eb56d1b`;
+UI использует серверный workbook parser. Полные backend/resource gates проверяет T3.
 
 | Состояние | UI и действие |
 | --- | --- |
