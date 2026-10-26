@@ -1,15 +1,20 @@
 interface PilotSession {
   mode: string;
-  principal: {account_id: number | null; authenticated: boolean; role: string; mechanism?: string} | null;
+  principal: {account_id: number | null; authenticated: boolean; role: string; mechanism?: string; access_model?: string} | null;
   can: (...keys: 'analytics.read'[]) => boolean;
   privateBlocked: boolean;
 }
 
 export function canUseSupersetPilot(session: PilotSession): boolean {
-  return session.mode === 'local' && !session.privateBlocked && session.can('analytics.read') &&
-    session.principal?.authenticated === true && session.principal.mechanism === 'session' && session.principal.account_id != null &&
-    Number.isSafeInteger(session.principal.account_id) && session.principal.account_id > 0 &&
-    ['admin', 'technologist'].includes(session.principal.role);
+  const principal = session.principal;
+  if (session.mode !== 'local' || session.privateBlocked || !session.can('analytics.read') ||
+      principal?.authenticated !== true || principal.mechanism !== 'session' || principal.account_id == null ||
+      !Number.isSafeInteger(principal.account_id) || principal.account_id <= 0) return false;
+  if (principal.access_model === 'rbac_v1') return typeof principal.role === 'string' && principal.role.length > 0;
+  if (principal.access_model === undefined || principal.access_model === 'legacy') {
+    return ['admin', 'technologist'].includes(principal.role);
+  }
+  return false;
 }
 
 // Native system mode reacts to the iframe element’s live color-scheme.

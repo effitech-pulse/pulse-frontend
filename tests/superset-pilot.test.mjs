@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {can} from '../src/auth/authorization.ts';
 import {canUseSupersetPilot, prepareSupersetTheme} from '../src/lib/supersetPilot.ts';
 
 const session = {mode:'local', principal:{account_id:12, authenticated:true, mechanism:'session', role:'technologist'}, can:(...keys)=>keys.every(key=>key==='analytics.read'), privateBlocked:false};
@@ -88,4 +89,45 @@ test('dev metadata accepts only the distinct exact dev tuple and seven UTC days'
     const partial={...dev}; delete partial[key];
     assert.equal(parseSupersetContext(partial).kind,'invalid',key);
   }
+});
+
+
+const modernPrincipal={...session.principal,role:'viewer',access_model:'rbac_v1',permission_keys:['analytics.read']};
+const modernSession=principal=>({...session,principal,can:(...keys)=>can(principal,...keys)});
+test('modern multi-role viewer projection is admitted by actual analytics capability without role translation',()=>{
+  assert.equal(canUseSupersetPilot(modernSession(modernPrincipal)),true);
+  assert.equal(modernPrincipal.role,'viewer');
+  for(const role of ['admin','technologist','custom-projection']) {
+    assert.equal(canUseSupersetPilot(modernSession({...modernPrincipal,role})),true,role);
+    assert.equal(canUseSupersetPilot(modernSession({...modernPrincipal,role,permission_keys:[]})),false,role);
+  }
+});
+test('actual permission parsing denies missing, malformed, unknown or unrelated modern grants',()=>{
+  for(const permission_keys of [undefined,null,'analytics.read',{'analytics.read':true},[],['wells.read'],['analytics.read',42],['analytics.read',null],['analytics.read','unknown.permission']]) {
+    assert.equal(canUseSupersetPilot(modernSession({...modernPrincipal,permission_keys})),false,JSON.stringify(permission_keys));
+  }
+});
+test('model selection fails closed independently of a permissive capability callback',()=>{
+  for(const access_model of [null,'','unknown',false,0,{},[]]) {
+    assert.equal(canUseSupersetPilot({...session,principal:{...modernPrincipal,role:'admin',access_model}}),false,JSON.stringify(access_model));
+  }
+  for(const access_model of [undefined,'legacy']) {
+    assert.equal(canUseSupersetPilot({...session,principal:{...modernPrincipal,role:'admin',access_model}}),true);
+    assert.equal(canUseSupersetPilot({...session,principal:{...modernPrincipal,role:'technologist',access_model}}),true);
+    assert.equal(canUseSupersetPilot({...session,principal:{...modernPrincipal,access_model}}),false);
+  }
+});
+test('modern capabilities cannot bypass personal local session and nonempty identity guards',()=>{
+  const valid=modernSession(modernPrincipal);
+  for(const change of [{mode:'legacy'},{privateBlocked:true},{principal:null},
+    ...[null,0,-1,1.5,Number.MAX_SAFE_INTEGER+1].map(account_id=>({principal:{...modernPrincipal,account_id}})),
+    ...['api_key',undefined].map(mechanism=>({principal:{...modernPrincipal,mechanism}})),
+    ...['',null,false,undefined].map(role=>({principal:{...modernPrincipal,role}})),
+    {principal:{...modernPrincipal,authenticated:false}}]) assert.equal(canUseSupersetPilot({...valid,...change}),false,JSON.stringify(change));
+});
+test('modern viewer gateway session still requires exact account and unchanged role',async()=>{
+  const {matchesSupersetSession}=await import('../src/lib/supersetPilot.ts');
+  assert.equal(matchesSupersetSession({allowed:true,account_id:12,role:'viewer'},modernPrincipal),true);
+  assert.equal(matchesSupersetSession({allowed:true,account_id:12,role:'admin'},modernPrincipal),false);
+  assert.equal(matchesSupersetSession({allowed:true,account_id:13,role:'viewer'},modernPrincipal),false);
 });
