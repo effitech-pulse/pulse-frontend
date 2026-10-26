@@ -52,7 +52,7 @@ function formHarness(){
  let options={isPending:true,isFetching:true,isSuccess:false,isError:false},blocked=false,permission=true,pointer=0;
  const state=[],queries=[],effects=[],removed=[];
  const boundaries={
- 'react':{useState(initial){const i=pointer++;if(!(i in state))state[i]=initial;return[state[i],v=>{state[i]=typeof v==='function'?v(state[i]):v;}];},useEffect:fn=>effects.push(fn)},
+ 'react':{useRef(initial){const i=pointer++;if(!(i in state))state[i]={current:initial};return state[i];},useState(initial){const i=pointer++;if(!(i in state))state[i]=initial;return[state[i],v=>{state[i]=typeof v==='function'?v(state[i]):v;}];},useEffect:fn=>effects.push(fn)},
  'antd':{Alert:'Alert',Button:'Button',Input:'Input',Select:'Select',Space:'Space'},
  '@/auth/AuthProvider':{useAuth:()=>({privateEpoch:7,privateBlocked:blocked,can:()=>permission})},
  '@tanstack/react-query':{useQuery:q=>{queries.push(q);return q.queryKey[1]==='workplace-options'?{...options,refetch:()=>{}}:{data:undefined,isFetching:false};},useQueryClient:()=>({removeQueries:q=>removed.push(q)})},
@@ -102,4 +102,19 @@ test('workplace transport uses its separate endpoint with cancellation and no-st
  const {managementApi}=loadDependency('../src/api/access.ts',fileURLToPath(import.meta.url),boundaries),signal=new AbortController().signal;
  assert.deepEqual(await managementApi.workplaceOptions(signal),{ngdus:[],departments:[],pairs:[]});
  assert.deepEqual(calls,[{url:'/api/v1/auth/workplace-options',config:{signal,headers:{'Cache-Control':'no-store'}}}]);
+});
+
+test('explicit clear focuses enabled NGDU or named block fallback and clears stale reset status; renders never focus',()=>{
+ const h=formHarness(),user=userChange(account,{profile:{...profile,workplace:{...profile.workplace,reference:{ngdu_id:'0',department_id:'-7'}}}}).user;
+ h.setOptions({isSuccess:true,isFetching:false,isError:false,data:{ngdus:[{id:'0',name:'НГДУ'},{id:'-2',name:'Другое'}],departments:[],pairs:[]}});
+ let form=h.render(user),focused=[];
+ assert.ok(form.select('НГДУ места работы').ref);
+ form.select('НГДУ места работы').ref.current={focus:()=>focused.push('ngdu')};
+ form.nodes.find(n=>n.type==='section'&&n.props.className==='workplace-reference').ref.current={focus:()=>focused.push('block')};
+ form.select('НГДУ места работы').props.onChange('-2');const changed={...user,...form.patches.at(-1)};form=h.render(changed);
+ assert.ok(form.nodes.some(n=>n.props.role==='status'&&String(n.props.children).includes('сброшен')));assert.deepEqual(focused,[]);
+ form.nodes.find(n=>n.type==='Button'&&n.props.children==='Очистить привязку').props.onClick();assert.deepEqual(focused,['ngdu']);
+ form=h.render({...changed,...form.patches.at(-1)});assert.equal(form.nodes.some(n=>n.props.role==='status'&&String(n.props.children).includes('сброшен')),false);assert.deepEqual(focused,['ngdu']);
+ h.setOptions({isSuccess:false,isFetching:false,isError:true,error:{isAxiosError:true,response:{status:500}}});form=h.render(user);
+ form.nodes.find(n=>n.type==='Button'&&n.props.children==='Очистить привязку').props.onClick();assert.deepEqual(focused,['ngdu','block']);
 });

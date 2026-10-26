@@ -1,10 +1,10 @@
-import { Alert, Button, Input, Select, Space } from 'antd';
+import { Alert, Button, Input, Select, Space, type RefSelectProps } from 'antd';
 import axios from 'axios';
 import { managementApi } from '@/api/access';
 import type { Workplace } from '@/api/people';
 import { workplaceNgdu, workplaceSupported } from '@/lib/workplace';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { peopleApi } from '@/api/people';
 import type { UserChange } from '@/api/access';
 import { useAuth } from '@/auth/AuthProvider';
@@ -18,6 +18,8 @@ export function EmployeeProfileFields({ value, onChange, disabled, fieldError, s
  const p=value.profile;
  const queryClient=useQueryClient();
  const [announcement,setAnnouncement]=useState('');
+ const workplaceNgduRef=useRef<RefSelectProps>(null);
+ const workplaceBlockRef=useRef<HTMLElement>(null);
  const [forbiddenEpoch,setForbiddenEpoch]=useState<number>();
  const [selection,setSelection]=useState<{epoch:number;ngdu_id:string;department_id:string|null;ngdu:string;department:string|null}>();
  const forbidden=forbiddenEpoch===privateEpoch;
@@ -38,12 +40,18 @@ export function EmployeeProfileFields({ value, onChange, disabled, fieldError, s
  if(ref&&!ngdus.some(n=>n.value===ref.ngdu_id))ngdus.unshift({value:ref.ngdu_id,label:chosen?.ngdu??saved?.reference_names?.ngdu??p?.workplace.reference_names?.ngdu??`ID ${ref.ngdu_id}`});
  if(ref?.department_id!=null&&!departments.some(d=>d.value===ref.department_id))departments.unshift({value:ref.department_id,label:(chosen?.department_id===ref.department_id?chosen.department:null)??(saved?.reference?.department_id===ref.department_id?saved.reference_names?.department:null)??p?.workplace.reference_names?.department??`ID ${ref.department_id}`});
  const updateReference=(reference:Workplace['reference'])=>{
+  setAnnouncement('');
   if(reference){
    const ngdu=data?.ngdus.find(n=>n.id===reference.ngdu_id)?.name??chosen?.ngdu??saved?.reference_names?.ngdu??`ID ${reference.ngdu_id}`;
    const department=reference.department_id===null?null:data?.departments.find(d=>d.id===reference.department_id)?.name??`ID ${reference.department_id}`;
    setSelection({epoch:privateEpoch,...reference,ngdu,department});
   }else setSelection(undefined);
   if(p)onChange({profile:{...p,workplace:{...p.workplace,reference}}});
+ };
+ const clearReference=()=>{
+  updateReference(null);
+  if(ready)workplaceNgduRef.current?.focus();
+  else workplaceBlockRef.current?.focus();
  };
  const selected=useQuery({queryKey:['people','manager',privateEpoch,p?.manager_id],queryFn:()=>peopleApi.get(p!.manager_id!),enabled:!!p?.manager_id&&!privateBlocked,retry:false});
  const page=useQuery({queryKey:['people','manager-options',privateEpoch,search,history.at(-1)],queryFn:()=>peopleApi.list({search,include_inactive:true,limit:25,cursor:history.at(-1)}),enabled:!!p&&!disabled&&!privateBlocked,retry:false});
@@ -54,13 +62,13 @@ export function EmployeeProfileFields({ value, onChange, disabled, fieldError, s
  {p===undefined?<Alert type="info" message="Профиль сотрудника не поддерживается сервером" description="Учётную запись и доступ можно редактировать. Сведения о месте работы недоступны."/>:<>
  <label>Должность<Input aria-label="Должность" {...fieldAttributes('job_title',fieldError)} value={p.job_title??''} disabled={disabled} placeholder="Не указана" onChange={e=>onChange({profile:{...p,job_title:e.target.value}})}/><FieldError field="job_title" error={fieldError}/></label>
  {(['organization','division','department'] as const).map((key,index)=>{const field=`workplace_${key}` as const;return <label key={key}>{['Организация','Подразделение','Отдел'][index]}<Input aria-label={['Организация','Подразделение','Отдел'][index]} {...fieldAttributes(field,fieldError)} value={p.workplace[key]??''} disabled={disabled} placeholder="Не указано" onChange={e=>onChange({profile:{...p,workplace:{...p.workplace,[key]:e.target.value}}})}/><FieldError field={field} error={fieldError}/></label>;})}
- <section className="workplace-reference" aria-label="Принадлежность по справочнику" aria-busy={workplace.isFetching}>
+ <section ref={workplaceBlockRef} tabIndex={-1} className="workplace-reference" aria-label="Принадлежность по справочнику" aria-busy={workplace.isFetching}>
  <h2>Принадлежность по справочнику</h2>
  {unsupported?<Alert type="info" message="Связь со справочником недоступна в этой версии сервера"/>:<>
- <label>НГДУ места работы<Select aria-label="НГДУ места работы" {...fieldAttributes('workplace_ngdu',fieldError)} showSearch optionFilterProp="label" allowClear placeholder={workplace.isFetching?'Загрузка НГДУ…':'Без привязки к справочнику'} value={ref?.ngdu_id} options={ngdus} loading={workplace.isFetching} disabled={!ready} notFoundContent="НГДУ не найдены" onChange={id=>{if(ref?.ngdu_id!==id&&ref?.department_id!=null)setAnnouncement('ЦДНГ места работы сброшен. Выберите ЦДНГ или оставьте без него');updateReference(workplaceNgdu(ref,id));}}/><FieldError field="workplace_ngdu" error={fieldError}/></label>
+ <label>НГДУ места работы<Select ref={workplaceNgduRef} aria-label="НГДУ места работы" {...fieldAttributes('workplace_ngdu',fieldError)} showSearch optionFilterProp="label" allowClear placeholder={workplace.isFetching?'Загрузка НГДУ…':'Без привязки к справочнику'} value={ref?.ngdu_id} options={ngdus} loading={workplace.isFetching} disabled={!ready} notFoundContent="НГДУ не найдены" onChange={id=>{updateReference(workplaceNgdu(ref,id));if(id!==undefined&&ref?.ngdu_id!==id&&ref?.department_id!=null)setAnnouncement('ЦДНГ места работы сброшен. Выберите ЦДНГ или оставьте без него');}}/><FieldError field="workplace_ngdu" error={fieldError}/></label>
  <label>ЦДНГ места работы<Select aria-label="ЦДНГ места работы" {...fieldAttributes('workplace_cdng',fieldError)} aria-describedby={fieldError?.field==='workplace_ngdu'?'access-error-workplace_ngdu':fieldAttributes('workplace_cdng',fieldError)['aria-describedby']} aria-invalid={fieldError?.field==='workplace_ngdu'?true:fieldAttributes('workplace_cdng',fieldError)['aria-invalid']} showSearch optionFilterProp="label" allowClear placeholder={ref==null?'Сначала выберите НГДУ':'Без ЦДНГ'} value={ref?.department_id??undefined} options={departments} loading={workplace.isFetching} disabled={!ready||ref==null} notFoundContent="ЦДНГ не найдены" onChange={id=>{if(ref)updateReference({...ref,department_id:id??null});}}/><FieldError field="workplace_cdng" error={fieldError}/></label>
  <p>ЦДНГ можно не выбирать, например для руководителя НГДУ.</p>
- <Button type="text" disabled={!writable||forbidden||ref==null} onClick={()=>updateReference(null)}>Очистить привязку</Button>
+ <Button type="text" disabled={!writable||forbidden||ref==null} onClick={clearReference}>Очистить привязку</Button>
  {ref==null&&<p className="access-note">Не связано со справочником</p>}
  {workplace.isFetching&&<p role="status">Загрузка НГДУ…</p>}
  {(workplace.isError||forbidden)&&<Alert type="warning" message={status===403?'Доступ к справочнику места работы закрыт':'Не удалось загрузить справочник. Текущие сведения и черновик сохранены'} action={status===403?undefined:<Button onClick={()=>void workplace.refetch()}>Повторить</Button>}/>}
