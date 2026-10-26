@@ -53,7 +53,11 @@ export function toWorkChangeSet(rows:WorkMutation[]):import('../api/workRecords.
   const row={...original};const invalid=(field:string,message:string):never=>{throw new PassportDraftValidationError(row.row_key,field,message);};
   for(const field of ['well_id','work_id','expected_revision','expected_well_revision'] as const){const value=row[field];if(value!==undefined&&(typeof value!=='string'||!/^(0|[1-9]\d*)$/.test(value)||BigInt(value)>9223372036854775807n||(!field.startsWith('expected_')&&value==='0')))invalid(field,'Некорректный точный ID / revision');}
   if(row.duration_hours!==undefined&&row.duration_hours!==null){const value=row.duration_hours.trim().replace(',','.');if(!/^\d+(?:\.\d+)?$/.test(value))invalid('duration_hours','Укажите длительность числом или отметьте неизвестное значение');row.duration_hours=value;}
-  for(const field of ['started_on','completed_on'] as const)if(row[field]!==undefined&&row[field]!==null&&!/^\d{4}-\d{2}-\d{2}$/.test(row[field]))invalid(field,'Укажите дату или отметьте неизвестную дату');
+  // Native date controls report '' during partial typing. It is not explicit unknown.
+  for(const field of ['started_on','completed_on'] as const){
+   if(row.action==='correct'&&row[field]==='')delete row[field];
+   else if(row[field]!==undefined&&row[field]!==null&&!/^\d{4}-\d{2}-\d{2}$/.test(row[field]))invalid(field,'Укажите дату или отметьте неизвестную дату');
+  }
   if(row.action==='create'&&row.source_namespace.startsWith('passport:'))invalid('source_namespace','Источник passport: зарезервирован сервером');
   if(row.replacement){
    const replacement=toPassportChangeSet(createPassportDraft([{...row.replacement,replacement_on:row.completed_on,source_reference:row.source_reference??''}])).rows[0];

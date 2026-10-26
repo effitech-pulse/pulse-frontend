@@ -18,7 +18,7 @@ export function WorkRecordEditor({row,original,passport,canEquipment,busy,blocke
  const field=(key:'description'|'started_on'|'completed_on'|'duration_hours'|'performer'|'result'|'source_reference',label:string,options:{required?:boolean;locked?:boolean}={})=>{
   const value=Object.hasOwn(row,key)?row[key]:original?.[key];const date=key.endsWith('_on');const explicitUnknown=patch||date||key==='duration_hours';const cleared=explicitUnknown&&Object.hasOwn(row,key)&&row[key]===null;const v=validation(key);
   return <Form.Item key={key} label={label} {...v.item}>
-   <Input id={v.id} {...v.control} type={date?'date':'text'} inputMode={key==='duration_hours'?'decimal':undefined} value={value??''} required={options.required} disabled={busy||options.locked||cleared} maxLength={key==='performer'?256:512} onChange={event=>{const next=event.target.value;if(patch&&(next===''||next===String(original?.[key]??'')))restore(key);else change(key,!options.required&&next===''?null:next);}}/>
+   <Input id={v.id} {...v.control} type={date?'date':'text'} inputMode={key==='duration_hours'?'decimal':undefined} value={value??''} required={options.required} disabled={busy||options.locked||cleared} maxLength={key==='performer'?256:512} onChange={event=>{const next=event.target.value;if(patch&&((!date&&next==='')||(next!==''&&next===String(original?.[key]??''))))restore(key);else change(key,!options.required&&!date&&next===''?null:next);}}/>
    {explicitUnknown&&!options.required&&!options.locked?<Checkbox disabled={busy} checked={cleared} onChange={event=>event.target.checked?change(key,null):patch?restore(key):change(key,'')}>{patch?`Очистить: ${label.toLowerCase()}`:date?'Дата неизвестна':'Значение неизвестно'}</Checkbox>:null}
   </Form.Item>;
  };
