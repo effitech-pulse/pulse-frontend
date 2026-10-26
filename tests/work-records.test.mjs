@@ -93,3 +93,9 @@ test('passport entry point includes derived work in the same expanded physical p
  const html=renderToStaticMarkup(React.createElement(EquipmentPassportPreview,{preview:{id:actual.id,digest:actual.digest,expires_at:'2099-01-01T00:00:00Z',commands:{schema_version:'equipment-passport-v1',rows:[actual.commands.rows[0].replacement]},diff:actual.passport_diff,issues:[],changed_count:1,unchanged_count:0,work_diff:actual.work_diff},busy:false,ambiguous:false,isImport:false,onCommit:()=>{},onBack:()=>{}}));
  assert.match(html,/Одна операция для паспорта и записи работы/);assert.match(html,/Описание/);assert.match(html,/Ремонт/);assert.match(html,/Номинальный напор/);assert.match(html,/Изготовитель/);assert.match(html,/1000000000/);
 });
+test('extra archive controls have stable accessible labels and inline targets for all field groups',()=>{
+ const {WorkRecordEditor}=loadDependency('@/components/work-records/WorkRecordEditor',new URL('../src/components/work-records/WorkRecordEditor.tsx',import.meta.url).pathname);const issues=['kind','reason','source_namespace','equipment.old_model'].map(field=>({row_key:'r1',field,severity:'error',code:'invalid',message:`Ошибка ${field}`}));
+ const html=renderToStaticMarkup(React.createElement(WorkRecordEditor,{row:{...row,equipment:{slot:'pump'}},canEquipment:true,busy:false,blocked:false,issues,onChange:()=>{},onCheck:()=>{},onBack:()=>{}}));
+ for(const id of ['work-equipment-old_model','work-equipment-old_serial','work-equipment-new_model','work-equipment-new_serial','work-source_namespace','work-source_record_key','work-equipment-link'])assert.match(html,new RegExp(`id="${id}"`));
+ assert.match(html,/Ошибка kind/);assert.match(html,/Ошибка source_namespace/);assert.match(html,/Ошибка equipment.old_model/);
+});

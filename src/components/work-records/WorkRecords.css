@@ -26,3 +26,4 @@
  .work-list td:nth-child(1)::before {content:'Окончание';}.work-list td:nth-child(2)::before {content:'Вид работы';}.work-list td:nth-child(3)::before {content:'Описание';}.work-list td:nth-child(4)::before {content:'Исполнитель';}.work-list td:nth-child(5)::before {content:'Состояние';}
  .work-list .ant-table-placeholder td::before {content:none;}
 }
+.work-records .work-field-error {color:var(--pulse-danger);}

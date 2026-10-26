@@ -41,3 +41,12 @@ test('scoped403 cancels own shared passport cache and rejects late private reads
  assert.ok(!view.removed.some(options=>options.predicate({queryKey:['equipment-passport',3,'other-well']})));
  await assert.rejects(lateRead({signal:new AbortController().signal}),error=>error.name==='AbortError');
 });
+test('local invalid physical decimal reaches actual editor inline issues and summary control target',async()=>{
+ const view=scenario();view.render();view.click('Добавить работу');view.click('Внести архивный факт');let editor=view.find(node=>node.type.name==='WorkRecordEditor');
+ editor.props.onChange({...editor.props.row,description:'Замена',kind:'replacement',intent:'apply_replacement',completed_on:null,replacement:{row_key:'manual-1',well_id:'9007199254740993',expected_well_revision:'2',expected_passport_revision:'3',slot:'pump',action:'replace',component_id:'6',installation_id:'7',change_reason:'',source_reference:'',pump_nominal_flow_m3_day:'abc'}});
+ editor=view.find(node=>node.type.name==='WorkRecordEditor');editor.props.onCheck();await flush();editor=view.find(node=>node.type.name==='WorkRecordEditor');
+ assert.ok(editor.props.issues.some(issue=>issue.field==='pump_nominal_flow_m3_day'),'typed local validation issues must survive panel normalization');
+ const oldDocument=globalThis.document;let focused=0;const control={parentElement:null,focus:()=>focused++};globalThis.document={getElementById:id=>id==='work-new-pump_nominal_flow_m3_day'?control:null};
+ try{const summary=view.nodes(view.find(node=>node.props.role==='alert').props.children.props.description).find(node=>node.props.onClick&&React.Children.toArray(node.props.children).join('').includes('pump_nominal_flow_m3_day'));assert.ok(summary);assert.equal(summary.props.href,undefined);await summary.props.onClick();assert.equal(focused,1);}finally{globalThis.document=oldDocument;}
+
+});

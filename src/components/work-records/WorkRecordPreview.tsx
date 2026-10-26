@@ -35,7 +35,7 @@ export function WorkRecordReceipt({receipt,onBack}:{receipt:WorkReceipt;onBack:(
  {receipt.passport?<section><h4>Паспорт · та же операция</h4><p>Квитанция {receipt.passport.id}</p>{receipt.passport.wells.map(well=><p key={well.well_id}>ID Pulse {well.well_id} · версия {well.before_revision} → {well.after_revision}</p>)}</section>:null}
  <Button type="primary" onClick={onBack}>К списку работ</Button></Card>;
 }
-export function WorkRecordPreview({preview,busy,unknown,onCommit,onBack,onRecover}:{preview:WorkPreview;busy:boolean;unknown:boolean;onCommit:(ack:boolean)=>void;onBack:()=>void;onRecover?:()=>void}){
+export function WorkRecordPreview({preview,busy,unknown,onCommit,onBack,onRecover,onEditIssue}:{preview:WorkPreview;busy:boolean;unknown:boolean;onCommit:(ack:boolean)=>void;onBack:()=>void;onRecover?:()=>void;onEditIssue?:(issue:import('../../api/equipmentPassports').PassportIssue)=>void}){
  const heading=useRef<HTMLHeadingElement>(null);const fullHeading=useRef<HTMLHeadingElement>(null);
  const [expanded,setExpanded]=useState(false),[ack,setAck]=useState(false),[confirmed,setConfirmed]=useState(false),[query,setQuery]=useState(createEmptyTableQuery),[pagination,setPagination]=useState({page:1,pageSize:25}),[expired,setExpired]=useState(()=>Date.now()>=Date.parse(preview.expires_at));
  useEffect(()=>{heading.current?.focus();const timer=setInterval(()=>setExpired(Date.now()>=Date.parse(preview.expires_at)),1000);return()=>clearInterval(timer);},[preview.id]);
@@ -47,7 +47,11 @@ export function WorkRecordPreview({preview,busy,unknown,onCommit,onBack,onRecove
  <PulseTable mode="local" rows={rows} rowKey="row_key" query={query} onQueryChange={next=>{setQuery(next);setPagination(value=>({...value,page:1}));}} pagination={{...pagination,onPageChange:(page,pageSize)=>setPagination({page,pageSize})}} schema={{fields:[{key:'well_id',label:'ID Pulse',kind:'pulseId',read:row=>row.well_id},{key:'action',label:'Действие',kind:'text',read:row=>row.action}],defaultSort:[],rowId:row=>row.row_key}} columns={[
  {key:'well_id',title:'Строка / скважина',render:(_,row)=><span>{row.row_key} · {row.well_id}</span>},{key:'action',title:'Действие',render:(_,row)=>({create:'Внести',correct:'Исправить',void:'Аннулировать'})[row.action]},
  {key:'result',title:'Результат проверки',render:(_,row)=><div>{row.issues.some(issue=>issue.severity==='error')?'Ошибка':row.diff?'Изменится':noop&&preview.unchanged_count===rows.length?'Без изменений':'Diff не подготовлен'}{row.issues.map((issue,index)=><p key={index}>{issue.field} · {issue.message}</p>)}</div>}]}/>
- {errors.length?<Alert type="error" message="Ошибки блокируют весь пакет" description={errors.map((issue,index)=><p key={index}>{issue.row_key} · {issue.field} · {issue.message}</p>)}/>:null}
+ {errors.length?<Alert type="error" message="Ошибки блокируют весь пакет" description={errors.map((issue,index)=><p key={index}><Button type="link" onClick={()=>{
+  if(onEditIssue){onEditIssue(issue);return;}
+  const index=preview.commands.rows.findIndex(row=>row.row_key===issue.row_key);setQuery(createEmptyTableQuery());setPagination(value=>({...value,page:Math.floor(Math.max(0,index)/value.pageSize)+1}));
+  requestAnimationFrame(()=>{const root=heading.current?.closest('.ant-card');const row=Array.from(root?.querySelectorAll<HTMLTableRowElement>('tr[data-row-key]')??[]).find(row=>row.getAttribute('data-row-key')===issue.row_key);if(row){row.tabIndex=-1;row.focus();}});
+ }}>{issue.row_key} · {issue.field} · {issue.message}</Button></p>)}/>:null}
  <Button aria-expanded={expanded} aria-controls="work-complete-diff" onClick={()=>{setExpanded(value=>!value);requestAnimationFrame(()=>fullHeading.current?.focus());}}>Раскрыть полный diff</Button>
  <p>Все поля работы, обе установки, номиналы и изготовитель. Фильтры меняют только отображение; сохраняется весь пакет.</p>
  {expanded?<section id="work-complete-diff"><h4 tabIndex={-1} ref={fullHeading}>Полный пакет изменений</h4>{preview.work_diff.map(diff=><WorkFullDiff key={diff.row_key} diff={diff}/>)}{preview.passport_diff.map(diff=><section key={diff.row_key}><h4>Паспорт · {slotLabel[diff.slot]}</h4><PassportFullDiff diff={diff}/></section>)}{preview.commands.rows.map(row=><p key={row.row_key}>{row.row_key} · Причина: {row.reason||'Не указана'}</p>)}</section>:null}
