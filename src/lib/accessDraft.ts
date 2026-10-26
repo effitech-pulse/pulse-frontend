@@ -1,3 +1,4 @@
+import { isWorkplaceId } from './workplace.ts';
 import type { AccessChange, AccessApply, AccessPreviewResponse, Account, OrganizationScope, UserChange } from '../api/access';
 export interface AccessDraft {
     change: AccessChange;
@@ -37,7 +38,7 @@ export function completeMembers(pages: {
 }[]): string[] { if (!pages.length || pages.at(-1)?.next_cursor !== null || pages.some(p => p.graph_revision !== pages[0].graph_revision))
     throw new Error('Не загружен полный состав на одной версии'); const ids = pages.flatMap(p => p.items.map(u => { if (u.access_id === undefined)
     throw new Error('Нет access_id'); return u.access_id; })); return [...new Set(ids)]; }
-export type AccessField = 'name'|'login'|'password'|'organization'|'ngdu'|'department'|'job_title'|'workplace_organization'|'workplace_division'|'workplace_department'|'manager_id'|'profile';
+export type AccessField = 'name'|'login'|'password'|'organization'|'ngdu'|'department'|'job_title'|'workplace_organization'|'workplace_division'|'workplace_department'|'workplace_ngdu'|'workplace_cdng'|'manager_id'|'profile';
 export class AccessFieldError extends Error {
  readonly field:AccessField;
  constructor(field:AccessField,message:string){super(message);this.name='AccessFieldError';this.field=field;}
@@ -73,12 +74,17 @@ import type { ManagedProfile } from '../api/people';
 export function normalizeProfile(profile: ManagedProfile): ManagedProfile {
  if (!profile || !profile.workplace) throw new AccessFieldError('profile','Сервер не поддерживает этот профиль.');
  const text = (value: string | null) => { if (value === null) return null; if (typeof value !== 'string') throw new AccessFieldError('profile','Профиль неполон. Перечитайте карточку.'); return value.trim() || null; };
- return { revision: profile.revision, job_title: text(profile.job_title), workplace: { organization: text(profile.workplace.organization), division: text(profile.workplace.division), department: text(profile.workplace.department) }, manager_id: profile.manager_id };
+ return { revision: profile.revision, job_title: text(profile.job_title), workplace: { organization: text(profile.workplace.organization), division: text(profile.workplace.division), department: text(profile.workplace.department), ...(Object.hasOwn(profile.workplace,'reference') ? {reference: profile.workplace.reference === null ? null : {ngdu_id:profile.workplace.reference?.ngdu_id!,department_id:profile.workplace.reference?.department_id!}} : {}) }, manager_id: profile.manager_id };
 }
 export function validateProfile(user: UserChange): void {
  if (user.profile === undefined) return;
  const p = normalizeProfile(user.profile);
  if (!/^(0|[1-9]\d*)$/.test(p.revision) || (user.id !== null && p.revision === '0')) throw new AccessFieldError('profile','Недоступна версия профиля. Перечитайте карточку.');
+ const reference = p.workplace.reference;
+ if(Object.hasOwn(p.workplace,'reference') && reference !== null){
+  if(!reference || !isWorkplaceId(reference.ngdu_id))throw new AccessFieldError('workplace_ngdu','Выберите НГДУ места работы.');
+  if(reference.department_id !== null && !isWorkplaceId(reference.department_id))throw new AccessFieldError('workplace_cdng','Выберите ЦДНГ места работы.');
+ }
  const fields: [AccessField,string|null][] = [['job_title',p.job_title],['workplace_organization',p.workplace.organization],['workplace_division',p.workplace.division],['workplace_department',p.workplace.department]];
  for(const [field,value] of fields) if(value !== null && Array.from(value).length > 200) throw new AccessFieldError(field,'Максимум 200 символов.');
  if(p.manager_id !== null && (!/^[1-9]\d*$/.test(p.manager_id) || BigInt(p.manager_id) > 9223372036854775807n || p.manager_id === user.id)) throw new AccessFieldError('manager_id','Выберите другого существующего руководителя.');
@@ -98,6 +104,8 @@ export function userEditorLocation(id: string | null, params: URLSearchParams): 
 /** Exact existing validation envelopes; generic profile failures are not manager failures. */
 export function serverUserFieldError(status: number, body: {code?:unknown;message?:unknown} | undefined, user: UserChange | undefined): AccessFieldError | null {
  if(status !== 422 || body?.code !== 'validation_error')return null;
+ if(body.message === 'workplace_pair_not_found')return new AccessFieldError('workplace_cdng','ЦДНГ не относится к выбранному НГДУ. Выберите другой ЦДНГ или оставьте без него.');
+ if(body.message === 'workplace_reference_not_found')return new AccessFieldError('workplace_ngdu','Выбранное место работы недоступно. Обновите справочник и проверьте НГДУ и ЦДНГ.');
  if(body.message === 'Цикл руководителей недопустим' || body.message === 'Руководитель не найден')return new AccessFieldError('manager_id',body.message);
  if(body.message === 'Некорректный профиль сотрудника' && user?.id != null && user.profile?.manager_id === user.id)return new AccessFieldError('manager_id','Сотрудник не может быть своим руководителем.');
  return null;

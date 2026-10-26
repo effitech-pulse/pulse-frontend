@@ -181,7 +181,7 @@ export function OrganizationTree({ data }: { data: Snapshot }) {
                                 setActive(row.key); setExpanded(current => { const next = new Set(current); if (next.has(row.key)) next.delete(row.key); else next.add(row.key); return next; });
                                 setIntent({ key: row.key, mode: 'reveal', focus: false });
                             }}>
-                                <span className="organization-chart-level">{row.level}{row.empty ? ' · Не заполнено' : ''}</span><span className="organization-tree-branch-label">{row.label}</span>
+                                <span className="organization-chart-level">{row.level}{row.unlinked ? ' · Не связано со справочником' : ''}{row.empty ? ' · Не заполнено' : ''}</span><span className="organization-tree-branch-label">{row.label}</span>
                                 <span className="organization-chart-footer"><span className="organization-tree-meta">{countLabel(row.count)}</span><span className="organization-chart-disclosure" aria-hidden="true">{expanded.has(row.key) ? 'Скрыть' : 'Показать'}</span></span>
                             </button>}
                         </MeasuredCard>;

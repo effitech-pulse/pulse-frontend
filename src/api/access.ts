@@ -137,6 +137,7 @@ export interface OrganizationOptions {
     }[];
     actor_scope: OrganizationScope | null;
 }
+export type WorkplaceOptions = Pick<OrganizationOptions,'ngdus'|'departments'|'pairs'>;
 export interface UserChange {
     profile?: ManagedProfile;
     id: Decimal | null;
@@ -228,6 +229,7 @@ export const managementApi = {
     groups: async (query: PageQuery = {},signal?:AbortSignal) => (await apiClient.get<AccessPage<AccessGroup>>(`${root}/groups`, { params: query,signal })).data,
     group: async (id: Decimal) => (await apiClient.get<AccessGroup>(`${root}/groups/${encodeURIComponent(id)}`)).data,
     groupMembers: async (id: Decimal, query: PageQuery = {}) => { const p = (await apiClient.get<AccessPage<Account>>(`${root}/groups/${encodeURIComponent(id)}/members`, { params: query })).data; p.items.forEach(parseAccessFields); return p; },
+    workplaceOptions: async (signal?:AbortSignal) => (await apiClient.get<WorkplaceOptions>(`${root}/workplace-options`,{signal,headers:{'Cache-Control':'no-store'}})).data,
     orgOptions: async (signal?:AbortSignal) => (await apiClient.get<OrganizationOptions>(`${root}/organization-options`,{signal})).data,
     permissions: async () => (await apiClient.get<PermissionDefinition[]>(`${root}/permissions`)).data,
     preview: async (change: AccessChange, query: PageQuery = {},signal?:AbortSignal) => (await apiClient.post<AccessPreviewResponse>(`${root}/access/preview`, { access_version: 1, change }, { params: query,signal })).data,

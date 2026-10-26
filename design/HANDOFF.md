@@ -953,3 +953,20 @@ responses, canary raw-error absence, exact tuple/max-int64/opaque-ID tests;
 browser Light/Dark1440/1280/1024/390/320,200%zoom, keyboard/Escape/focusreturn,
 pending/error/retry, buffered head и cursor restart. Source screenshots
 не заменяют эти проверки. Рабочие8088/8018/БД55439 designer не использовал.
+
+## Справочная принадлежность · 26.10.2026
+
+Небольшое дополнение прежних create/edit/profile/list/tree: источники и поведение
+описаны в [DESIGN](../DESIGN.md#справочная-принадлежность-сотрудника--26102026).
+Форма сохраняет legacy-поля и добавляет два очищаемых Select по отдельному
+management справочнику. Canonical display применяется также к Preview/readback;
+write DTO не содержит reference_names. Смена рабочего НГДУ не вызывает scope
+pending и не меняет права. Дерево проверяет signed IDs и parent relationship,
+сохраняя layout/camera. Неизвестная новая пара422 и profile409 сохраняют draft.
+
+Проверки кода: `tests/employee-workplaces.test.mjs` — сериализация, signed границы,
+capability нового/старого сервера, пары, pending/error/403, сохранённые подписи,
+field errors и отдельный abortable transport; `organization-tree.test.mjs` —
+metadata/null-ЦДНГ/legacy и прежняя механика. Это source/component-contract QA;
+интегрированный браузерный прогон Light/Dark,390/320, keyboard/reduced motion и
+pan/zoom/collapse выполняется отдельно на изолированном стенде до runtime-приёмки.

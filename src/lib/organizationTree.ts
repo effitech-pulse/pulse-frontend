@@ -1,3 +1,4 @@
+import { isWorkplaceId } from './workplace.ts';
 import type { OrganizationTree, OrganizationEmployee, DepartmentNode, DivisionNode, OrganizationNode } from '../api/people';
 /** Complete allowlist projection: incomplete/malformed snapshots never become a tree. */
 export function parseOrganizationTree(input: unknown): OrganizationTree {
@@ -7,6 +8,13 @@ export function parseOrganizationTree(input: unknown): OrganizationTree {
     const text = (v: unknown): string => typeof v === 'string' ? v : fail();
     const nullable = (v: unknown): string | null => v === null ? null : text(v);
     const count = (v: unknown): number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 5000 ? v : fail();
+    const reference = (source: Record<string,unknown>) => {
+        if(!Object.hasOwn(source,'reference'))return undefined;
+        if(source.reference === null)return null;
+        const ref=object(source.reference);
+        if(!isWorkplaceId(ref.ngdu_id) || !(ref.department_id === null || isWorkplaceId(ref.department_id)))return fail();
+        return {ngdu_id:ref.ngdu_id,department_id:ref.department_id};
+    };
     const keys = new Set<string>(), employees = new Set<string>();
     const branch = (v: unknown) => {
         const b = object(v), key = text(b.key), employee_count = count(b.employee_count);
@@ -25,14 +33,16 @@ export function parseOrganizationTree(input: unknown): OrganizationTree {
     const organizations: OrganizationNode[] = array(root.organizations).map(org => {
         const o = branch(org);
         const divisions: DivisionNode[] = array(o.source.divisions).map(div => {
-            const d = branch(div);
+            const d = branch(div), divisionRef = reference(d.source);
+            if(divisionRef && divisionRef.department_id !== null)fail();
             const departments: DepartmentNode[] = array(d.source.departments).map(dept => {
-                const n = branch(dept), items = array(n.source.employees).map(leaf);
+                const n = branch(dept), departmentRef = reference(n.source), items = array(n.source.employees).map(leaf);
                 if (items.length !== n.employee_count) fail();
-                return { key: n.key, value: n.value, employee_count: n.employee_count, employees: items };
+                if(divisionRef ? !departmentRef || departmentRef.ngdu_id !== divisionRef.ngdu_id : departmentRef != null)fail();
+                return { key: n.key, value: n.value, employee_count: n.employee_count, employees: items, ...(departmentRef === undefined ? {} : {reference:departmentRef}) };
             });
             if (departments.reduce((sum, n) => sum + n.employee_count, 0) !== d.employee_count) fail();
-            return { key: d.key, value: d.value, employee_count: d.employee_count, departments };
+            return { key: d.key, value: d.value, employee_count: d.employee_count, departments, ...(divisionRef === undefined ? {} : {reference:divisionRef}) };
         });
         if (divisions.reduce((sum, n) => sum + n.employee_count, 0) !== o.employee_count) fail();
         return { key: o.key, value: o.value, employee_count: o.employee_count, divisions };
@@ -43,14 +53,15 @@ export function parseOrganizationTree(input: unknown): OrganizationTree {
 }
 export interface OrganizationTreeRow {
     key: string; parent: string | null; depth: number; position: number; siblings: number;
-    label: string; empty: boolean; count: number; level: string; employee?: OrganizationEmployee;
+    label: string; empty: boolean; unlinked?: boolean; count: number; level: string; employee?: OrganizationEmployee;
 }
 export function flattenOrganizationTree(tree: OrganizationTree, expanded: ReadonlySet<string>): OrganizationTreeRow[] {
     const rows: OrganizationTreeRow[] = [];
     const add = (nodes: (OrganizationNode | DivisionNode | DepartmentNode)[], depth: number, parent: string | null) => {
         nodes.forEach((node, index) => {
-            const level = ['Организация', 'Подразделение', 'Отдел'][depth];
-            rows.push({ key: node.key, parent, depth, position: index + 1, siblings: nodes.length, label: node.value ?? ['Организация не указана', 'Подразделение не указано', 'Отдел не указан'][depth], empty: node.value === null, count: node.employee_count, level });
+            const linked = 'reference' in node && node.reference != null;
+            const level = linked ? (depth === 1 ? 'НГДУ' : 'ЦДНГ') : ['Организация', 'Подразделение', 'Отдел'][depth];
+            rows.push({ key: node.key, parent, depth, position: index + 1, siblings: nodes.length, label: node.value ?? (linked ? (depth === 1 ? 'НГДУ не указано' : 'ЦДНГ не указан') : ['Организация не указана', 'Подразделение не указано', 'Отдел не указан'][depth]), empty: node.value === null, unlinked: depth > 0 && !linked, count: node.employee_count, level });
             if (!expanded.has(node.key)) return;
             if ('divisions' in node) add(node.divisions, depth + 1, node.key);
             else if ('departments' in node) add(node.departments, depth + 1, node.key);
