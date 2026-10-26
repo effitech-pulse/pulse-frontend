@@ -49,7 +49,7 @@ export function restoreNotificationBellFocus(
   (bell ?? document.querySelector<HTMLElement>('h1'))?.focus();
 }
 
-export function AppLayout() {
+export function AppLayout({supersetPilotEnabled = false}: {supersetPilotEnabled?: boolean}) {
   const { principal, mode, capturePrivate } = useAuth();
   const location = useLocation();
   const { dark, toggle } = useTheme();
@@ -86,7 +86,7 @@ export function AppLayout() {
         <NotificationBell buttonRef={bell} count={notifications.count} countError={notifications.countError} open={eventsOpen} onClick={()=>{drawerInvoker.current=document.activeElement;setEventsOpen(true);}}/>
 
       </Space></Header>
-      <Content className={`app-content${location.pathname.startsWith('/analytics')?' app-content-full':''}`}>
+      <Content className={`app-content${location.pathname.startsWith('/analytics')?' app-content-full':''}${supersetPilotEnabled && location.pathname === '/analytics' ? ' app-content-pilot' : ''}`}>
         <Suspense fallback={<div className="app-loading"><Spin size="large" /></div>}>{forbidden?<Result status="403" title="Доступ ограничен" />:<Outlet />}</Suspense>
       </Content>
     </Layout>

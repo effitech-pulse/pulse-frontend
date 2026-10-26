@@ -18,8 +18,10 @@ const StructurePage = lazy(() =>
   import('@/pages/StructurePage').then((m) => ({ default: m.StructurePage })),
 );
 const AuditPage = lazy(() => import('@/pages/AuditPage').then((m) => ({ default: m.AuditPage })));
-const AnalyticsPage = lazy(() =>
-  import('@/pages/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })),
+const supersetPilotEnabled = import.meta.env.VITE_SUPERSET_PILOT_ENABLED === 'true';
+const AnalyticsPage = lazy(() => supersetPilotEnabled
+  ? import('@/pages/SupersetPilotPage').then(m => ({default: m.SupersetPilotPage}))
+  : import('@/pages/AnalyticsPage').then(m => ({default: m.AnalyticsPage})),
 );
 const IntegrationsPage = lazy(() => import('@/pages/IntegrationsPage').then(m => ({ default: m.IntegrationsPage })));
 const TelemetryPage = lazy(() => import('@/pages/TelemetryPage').then(m => ({ default: m.TelemetryPage })));
@@ -33,7 +35,7 @@ const NotificationSourcePage=lazy(()=>import('@/pages/NotificationSourcePage').t
 export const router = createBrowserRouter([
   {
     path: '/',
-    element: <AppLayout />,
+    element: <AppLayout supersetPilotEnabled={supersetPilotEnabled} />,
     children: [
       { index: true, element: <Dashboard /> },
       { path: 'wells', element: <Navigate to="/structure" replace /> },
