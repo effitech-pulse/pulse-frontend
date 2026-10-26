@@ -14,7 +14,7 @@ export interface WorkDiff {row_key:string;before:WorkRecord|null;after:WorkRecor
 export interface WorkPreview {id:string;digest:string;expires_at:string;generation:string;commands:WorkChangeSet;work_diff:WorkDiff[];passport_diff:PassportDiff[];issues:PassportIssue[];changed_count:number;unchanged_count:number}
 export interface WorkReceiptRow {row_key:string;work:WorkRecord;passport_preserved:boolean}
 export interface WorkReceipt {id:string;request_id:string;recorded_at:string;actor:PassportActor;input_channel:'manual'|'excel';changed_count:number;unchanged_count:number;rows:WorkReceiptRow[];passport?:PassportReceipt}
-export interface WorkEvent {id:string;work_id:string;revision:string;recorded_at:string;actor:PassportActor;reason:string;action:string;before:WorkRecord|null;after:WorkRecord;receipt_id?:string;provenance:{source:string;source_file_sha256:string|null;template_version:string|null;source_row:{row_key:string;sheet:string;index:number}|null}}
+export interface WorkEvent {id:string;work_id:string;revision:string;recorded_at:string;actor:PassportActor;reason:string;action:string;before:WorkRecord|null;after:WorkRecord;receipt_id?:string;provenance:{source:string;source_file_sha256:string|null;template_version:string|null;rows:{row_key:string;sheet:string;index:number}[]|null}}
 export interface WorkCapabilities {mode:'off'|'active'|'writes_paused';generation:string;activation_id:string|null;activated_at:string|null}
 export interface WorkExportRequest {well_ids:string[];mode:'archive_facts'|'apply_replacements'|'history';query?:TableQuery}
 const ROOT='/api/v1/work-records';

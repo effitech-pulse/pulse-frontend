@@ -99,3 +99,14 @@ test('extra archive controls have stable accessible labels and inline targets fo
  for(const id of ['work-equipment-old_model','work-equipment-old_serial','work-equipment-new_model','work-equipment-new_serial','work-source_namespace','work-source_record_key','work-equipment-link'])assert.match(html,new RegExp(`id="${id}"`));
  assert.match(html,/Ошибка kind/);assert.match(html,/Ошибка source_namespace/);assert.match(html,/Ошибка equipment.old_model/);
 });
+test('work event history renders actual provenance.rows array from backend contract',()=>{
+ const event=fixture('history')[0];event.provenance.rows=[{row_key:'work:37',sheet:'works',index:38}];
+ const table={state:{query:{version:1,filters:[],sort:[]},setQuery:()=>{}},data:{items:[],next_cursor:null},pagination:{},isFetching:false,isError:false,refreshDisabled:false,refresh:()=>{}};
+ const {WorkRecordHistory}=loadDependency('@/components/work-records/WorkRecordHistory',new URL('../src/components/work-records/WorkRecordHistory.tsx',import.meta.url).pathname,{'react':{...React,useCallback:fn=>fn,useState:()=>[event,()=>{}]},'@/hooks/useServerTable':{useServerTable:()=>table},'@/components/common/PulseTable':{PulseTable:()=>null}});
+ const html=renderToStaticMarkup(React.createElement(WorkRecordHistory,{workId:'1',wellId:'1',canExport:false,busy:false,onExport:()=>{},onBack:()=>{},onFailure:()=>{}}));assert.match(html,/works · 38 · work:37/);
+});
+test('passport receipt consumes actual additive work_rows WorkRecord array without wrapper',()=>{
+ const actual=fixture('apply-receipt');const receipt={...actual.passport,work_rows:[fixture('detail')]};
+ const {EquipmentPassportPanel}=loadDependency('@/components/equipment/EquipmentPassportPanel',new URL('../src/components/equipment/EquipmentPassportPanel.tsx',import.meta.url).pathname,{'react':{...React,useReducer:()=>[{rows:[],version:0,preview:null,receipt,idempotencyKey:null,conflict:false},()=>{}]},'@/auth/AuthProvider':{useAuth:()=>({mode:'local',principal:{mechanism:'session',access_model:'rbac_v1'},privateEpoch:3,privateBlocked:false,can:key=>key==='equipment_passports.read',capturePrivate:()=>({current:()=>true})})},'@tanstack/react-query':{useQueryClient:()=>({}),useQuery:options=>({data:options.queryKey[0]==='equipment-passport'?{slots:[],revision:'1',well_revision:'1',provenance:[]}:{archived_at:null}})}});
+ const html=renderToStaticMarkup(React.createElement(EquipmentPassportPanel,{wellId:'1'}));assert.match(html,/Работы · сохранены той же операцией/);assert.match(html,/Работа 1 · редакция 1/);assert.match(html,/Ремонт/);
+});
