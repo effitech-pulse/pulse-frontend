@@ -36,21 +36,21 @@ type Mode='list'|'choose'|'editor'|'import'|'detail'|'history';
 export function WorkRecordsPanel({wellId}:{wellId:string}){
  const auth=useAuth(),client=useQueryClient(),location=useLocation(),navigate=useNavigate();
  const ticket=useMemo(()=>auth.capturePrivate(),[auth.privateEpoch,wellId]);
- const owner=useMemo(()=>new WorkDraftController(ticket.current),[ticket]);const [state,setState]=useState(owner.state);
+ const revoked=useRef(false);const owner=useMemo(()=>new WorkDraftController(()=>ticket.current()&&!revoked.current),[ticket]);const [state,setState]=useState(owner.state);
  const [mode,setMode]=useState<Mode>('list'),[original,setOriginal]=useState<WorkRecord>(),[selected,setSelected]=useState([wellId]),[importMode,setImportMode]=useState<'archive_facts'|'apply_replacements'>('archive_facts'),[denied,setDenied]=useState(false),[filtersOpen,setFiltersOpen]=useState(false);
  const heading=useRef<HTMLHeadingElement>(null),errorHeading=useRef<HTMLDivElement>(null),trigger=useRef<HTMLButtonElement>(null),urls=useRef(new Set<string>());
  const allowed=auth.mode==='local'&&auth.principal?.mechanism==='session'&&auth.principal.access_model==='rbac_v1'&&auth.can('work_records.read')&&!auth.privateBlocked&&!denied;
- const clearCaches=useCallback(()=>{const owns=(key:readonly unknown[])=>String(key[0]).startsWith('work-record')||key[0]==='table'&&String(key[1]).startsWith('work-record');void client.cancelQueries({predicate:q=>owns(q.queryKey)});client.removeQueries({predicate:q=>owns(q.queryKey)});},[client]);
+ const clearCaches=useCallback(()=>{const owns=(key:readonly unknown[])=>String(key[0]).startsWith('work-record')||key[0]==='table'&&String(key[1]).startsWith('work-record')||key[0]==='equipment-passport'&&key[1]===auth.privateEpoch&&key[2]===wellId;void client.cancelQueries({predicate:q=>owns(q.queryKey)});client.removeQueries({predicate:q=>owns(q.queryKey)});},[client,auth.privateEpoch,wellId]);
  const fail=useCallback((error:unknown)=>{
   if(!ticket.current()||axios.isCancel(error))return;
   const status=axios.isAxiosError(error)?error.response?.status:undefined;
-  if([401,403,404].includes(status??0)){owner.reset();setOriginal(undefined);setSelected([]);setDenied(true);clearCaches();}
+  if([401,403,404].includes(status??0)){revoked.current=true;owner.reset();setOriginal(undefined);setSelected([]);setDenied(true);clearCaches();}
  },[ticket,owner,clearCaches]);
  useEffect(()=>{setState(owner.state);return owner.subscribe(()=>setState(owner.state));},[owner]);
  useEffect(()=>()=>{owner.reset();urls.current.forEach(url=>URL.revokeObjectURL(url));urls.current.clear();},[owner]);
  useEffect(()=>{if(state.error){fail(state.error);requestAnimationFrame(()=>errorHeading.current?.focus());}},[state.error,fail]);
  useEffect(()=>{if(!state.unknown)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[state.unknown]);
- const protectedRead=useCallback(async<T,>(signal:AbortSignal,work:()=>Promise<T>)=>guardTablePage(ticket,async()=>{try{return await work();}catch(error){if(!signal.aborted)fail(error);throw error;}},signal),[ticket,fail]);
+ const protectedRead=useCallback(async<T,>(signal:AbortSignal,work:()=>Promise<T>)=>guardTablePage({current:()=>ticket.current()&&!revoked.current},async()=>{try{return await work();}catch(error){if(!signal.aborted)fail(error);throw error;}},signal),[ticket,fail]);
  const caps=useQuery({queryKey:['work-record-capabilities',auth.privateEpoch],enabled:allowed,retry:false,queryFn:({signal})=>protectedRead(signal,()=>api.readWorkCapabilities(signal))});
  const metadata=useQuery({queryKey:['work-record-well',auth.privateEpoch,wellId],enabled:allowed,retry:false,queryFn:({signal})=>protectedRead(signal,()=>apiClient.get<Well>(`/api/v1/wells/${encodeURIComponent(wellId)}`,{signal,params:{include_archived:true}}).then(r=>r.data))});
  const equipment=useQuery({queryKey:['equipment-passport',auth.privateEpoch,wellId],enabled:allowed&&auth.can('equipment_passports.read')&&(mode==='editor'||mode==='choose'),retry:false,queryFn:({signal})=>protectedRead(signal,()=>readEquipmentPassport(wellId,signal))});
