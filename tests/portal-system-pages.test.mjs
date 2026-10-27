@@ -73,7 +73,7 @@ test('profile uses actual modern role/group summaries including empty groups and
 });
 test('users management list sends name links to safe profiles and keeps configure action separate',()=>{
  const html=usersHtml();
- assert.match(html,/href="\/people\/11"/);
+ assert.match(html,/href="\/users\/11"/);
  assert.match(html,/Настроить/);
 });
 test('profile-only preview uses server none effect and renders metadata even without authority impacts',()=>{
@@ -95,7 +95,7 @@ function profileHtml(auth=directoryAuth()){
  const cache=client();cache.setQueryData(['people','profile',0,'23'],colleague);return render(EmployeeProfilePage,cache);
 }
 test('zero permission colleague profile renders only safe fields and honest inactive manager status',()=>{
- const html=profileHtml();assert.match(html,/Безопасный коллега/);assert.match(html,/Производство/);assert.match(html,/Диагностика/);assert.match(html,/href="\/people\/24"/);assert.match(html,/Учётная запись руководителя отключена/);
+ const html=profileHtml();assert.match(html,/Безопасный коллега/);assert.match(html,/Производство/);assert.match(html,/Диагностика/);assert.match(html,/href="\/users\/24"/);assert.match(html,/Учётная запись руководителя отключена/);
  assert.doesNotMatch(html,/PRIVATE_LOGIN|PRIVATE_LAST_LOGIN|users.update|777|Настроить|Редактировать/);
 });
 test('anonymous and shared-key directory never reveal cached private colleague profile',()=>{
@@ -104,20 +104,20 @@ test('anonymous and shared-key directory never reveal cached private colleague p
 test('safe directory zero-permission list uses safe profile links without administrative fields',()=>{
  const {PeoplePage}=load('../src/pages/PeoplePage.tsx',{'@/api/people':{peopleApi:{list:()=>{throw Error('Unexpected network');}}},'@/auth/AuthProvider':{useAuth:()=>directoryAuth()},'@/components/access/UsersPanel':{AccessError:()=>null}});
  const cache=client();cache.setQueryData(['table','people',0,{version:1,sort:[],filters:[{field:'active',op:'in',values:[true]}]},undefined,undefined],{items:[colleague],next_cursor:null});const html=render(PeoplePage,cache);
- assert.match(html,/href="\/people\/23"/);assert.match(html,/Безопасный коллега/);assert.doesNotMatch(html,/PRIVATE_LOGIN|PRIVATE_LAST_LOGIN|users.update|777|Настроить/);
+ assert.match(html,/href="\/users\/23"/);assert.match(html,/Безопасный коллега/);assert.doesNotMatch(html,/PRIVATE_LOGIN|PRIVATE_LAST_LOGIN|users.update|777|Настроить/);
 });
 
-test('employee profile back navigation is a single semantic link across its whole button-sized target',()=>{
+test('employee profile back navigation is a single labelled link in the profile heading',()=>{
  const html=profileHtml();
  assert.doesNotMatch(html,/<button[^>]*user-back/);
- assert.match(html,/<a[^>]*class="[^"]*user-back[^"]*"[^>]*href="\/people"[^>]*>К сотрудникам<\/a>/);
+ assert.match(html,/<div class="pulse-page-heading"><a[^>]*class="employee-back-link"[^>]*href="\/users"[^>]*><span aria-hidden="true">←<\/span><span>Все сотрудники<\/span><\/a><h1/);
 });
 test('mobile directory preserves safe manager name, link and inactive status',()=>{
  const {PeoplePage}=load('../src/pages/PeoplePage.tsx',{'@/api/people':{peopleApi:{list:()=>{throw Error('Unexpected network');}}},'@/auth/AuthProvider':{useAuth:()=>directoryAuth()},'@/components/access/UsersPanel':{AccessError:()=>null}});
  for(const manager of [colleague.manager,null]){
  const cache=client();cache.setQueryData(['table','people',0,{version:1,sort:[],filters:[{field:'active',op:'in',values:[true]}]},undefined,undefined],{items:[{...colleague,manager}],next_cursor:null});const html=render(PeoplePage,cache);const mobile=html;
  assert.match(mobile,/Руководитель/);
- if(manager){assert.match(mobile,/href="\/people\/24"/);assert.match(mobile,/Учётная запись отключена/);}else assert.match(mobile,/Не указан/);
+ if(manager){assert.match(mobile,/href="\/users\/24"/);assert.match(mobile,/Учётная запись отключена/);}else assert.match(mobile,/Не указан/);
  assert.doesNotMatch(mobile,/PRIVATE_LOGIN|PRIVATE_LAST_LOGIN|users.update|777/);
  }
 });
