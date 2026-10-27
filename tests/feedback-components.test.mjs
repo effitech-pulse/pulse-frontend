@@ -55,11 +55,13 @@ test('overview uses actual scoped outcomes and column filters, ignoring obsolete
  assert.equal(table.props.dataSource.length,2);assert.deepEqual(table.props.dataSource.map(r=>r.risk),[null,null]);assert.deepEqual(table.props.fields.filter(f=>f.kind==='enum').map(f=>f.key),['department','status']);
  const outcome={app_well_id:'3',status:'scored',reason_code:'scored',bounds:null,result:{verdict:'norm',latest_risk:0,n_windows:10,windows_running:10,windows_above_watch:0,timeline:[]}};outcomes.push(outcome);
  for(const [verdict,label,color] of [['norm','Рассчитано',undefined],['watch','Наблюдение','gold'],['alert','Тревога','red']]){
-  outcome.result.verdict=verdict;outcome.result.last_window_data_ok=verdict==='norm'?false:verdict==='watch'?true:undefined;harness.reset();let next=Dashboard();const nextTable=nodes(next).find(n=>n.props.tableKey==='overview-attention'),row=nextTable.props.dataSource.find(r=>r.app_well_id==='3');
+  outcome.result.timeline=verdict==='alert'?[]:[{window_end:'2026-10-28T04:00:00Z',risk:0}];outcome.result.verdict=verdict;outcome.result.last_window_data_ok=verdict==='norm'?false:verdict==='watch'?true:undefined;harness.reset();let next=Dashboard();const nextTable=nodes(next).find(n=>n.props.tableKey==='overview-attention'),row=nextTable.props.dataSource.find(r=>r.app_well_id==='3');
   row.rule_findings=['Потеря связи'];assert.equal(nextTable.props.fields.find(f=>f.key==='reason').read(row),'Потеря связи');assert.ok(nodes(nextTable.props.columns.find(c=>c.key==='reason').render(null,row)).some(n=>n.props.children==='Сработавшие правила'),'rule findings carry an explicit caption independent of risk/tier');
   nodes(nextTable.props.columns.find(c=>c.key==='action').render(null,row)).find(n=>n.props['aria-label']==='Объяснение оценки ID Pulse 3').props.onClick();harness.reset();next=Dashboard();
   const tag=nodes(next).find(n=>Object.hasOwn(n.props,'color')&&n.props.children===label);assert.ok(tag,`modal has honest ${label}`);assert.equal(tag.props.color,color);
   const check=nodes(next).find(n=>n.props.message===(verdict==='norm'?'Обнаружены признаки потери связи в окне':verdict==='watch'?'Признаков потери связи не обнаружено':'Нет результата проверки связи'));assert.ok(check,'explanation retains independent window check');assert.equal(check.props.type,verdict==='norm'?'warning':'info');
+  if(verdict==='alert')assert.equal(check.props.description.props.children[0],'Граница окна не передана');
+  else assert.match(check.props.description.props.children[0],/^Окно заканчивается /,'partial window right edge must be labelled as window boundary rather than check timestamp');
  }
 
 });
