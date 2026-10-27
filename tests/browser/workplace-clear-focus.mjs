@@ -18,7 +18,7 @@ async function editor(t,failOptions=false){
   if(failOptions&&new URL(request.url()).pathname.endsWith('/auth/workplace-options'))return route.fulfill({status:500,contentType:'application/json',body:'{"code":"internal_error","message":"Controlled options failure"}'});
   return route.continue();
  });
- await page.goto(`${base}/system/access/users/${process.env.WORKPLACE_TEST_USER_ID||'2'}/edit?tab=users`);
+ await page.goto(`${base}/users/${process.env.WORKPLACE_TEST_USER_ID||'2'}/edit?tab=users`);
  await page.getByRole('textbox',{name:'Логин',exact:true}).fill(login);
  await page.getByLabel('Пароль',{exact:true}).fill(password);
  await Promise.all([page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/auth/login')),page.getByRole('button',{name:'Войти',exact:true}).click()]);

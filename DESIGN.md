@@ -153,8 +153,8 @@ wrapper/private API. Focus после Add/Remove, Preview heading и возвр�
 
 Источник новых поверхностей в том же Figma: [профиль Light976:3547](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=976-3547), [редактирование Light976:3667](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=976-3667), [создание Light976:3895](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=976-3895).
 
-Пользователь открывается на `/system/access/users/new` либо
-`/system/access/users/:id/edit`. Три последовательные секции: «Сотрудник»,
+Пользователь открывается на `/users/new` либо
+`/users/:id/edit`. Три последовательные секции: «Сотрудник»,
 «Учётная запись», «Доступ». Плоские панели до960px, поля до560px, Roboto,
 существующие semantic tokens, интервалы20/16px и44px controls. Рабочие
 организация/подразделение/отдел независимы от области скважин; multiple roles,
@@ -162,7 +162,7 @@ wrapper/private API. Focus после Add/Remove, Preview heading и возвр�
 AccountsPage. Нулевое влияние на права не скрывает profile diff и не блокирует
 Apply при действующем receipt. Влияние на сеансы определяется сервером.
 
-`/people` и `/people/:id` используют отдельную безопасную проекцию, включая
+`/users` и `/users/:id` используют отдельную безопасную проекцию, включая
 nullable место работы и руководителя. Логин и security-поля туда не переносятся.
 Имя в управленческом списке ведёт в безопасный профиль, «Настроить» — в редактор.
 Новый пункт «Сотрудники» доступен authenticated local-сеансу без management прав.
@@ -199,7 +199,7 @@ edit976:3667/981:3997, create976:3895/981:4203, mobile981:4746/981:4952;
 
 ### Автоматическая структура сотрудников · 24.10.2026
 
-Новый read-only вид «Структура» рядом со «Списком» в `/people`: source file
+Новый read-only вид «Структура» рядом со «Списком» в `/users`: source file
 km4tIbp3LnMTRrV6yi6Qho, desktop Light1022:4253/Dark1022:4481,
 mobile Light1022:4671/Dark1022:4885, row family1022:4226 и long320 proof1022:5099.
 Организация→подразделение→отдел→сотрудники производятся сервером из профилей.
@@ -216,7 +216,7 @@ focused row остаётся смонтированным вне окна. То�
 
 ## Графическая структура сотрудников · 24.10.2026
 
-Актуальный renderer `/people` → «Структура» — карточки с линиями по workplace,
+Актуальный renderer `/users` → «Структура» — карточки с линиями по workplace,
 вместо исторического списка с отступами. Figma file `km4tIbp3LnMTRrV6yi6Qho`,
 wrapper1033:4536: [Light1440](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1034-4566),
 Dark1440 1037:4652; Light390 1037:4821 / Dark390 1037:4994;

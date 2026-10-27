@@ -266,7 +266,7 @@ export function OrganizationTree({ data }: { data: Snapshot }) {
                         const controlRef = (element: HTMLElement | null) => { if (element) controls.current.set(row.key, element); else controls.current.delete(row.key); };
                         return <MeasuredCard key={row.key} card={card} zoom={zoom} measure={measure} handle={placementHandle(card)}>
                             {row.employee ? <div {...attributes} ref={controlRef} className="organization-tree-leaf organization-chart-card">
-                                <span className="organization-chart-level">Сотрудник</span><Link to={`/people/${row.employee.id}`} className="organization-tree-name">{row.employee.name}</Link>
+                                <span className="organization-chart-level">Сотрудник</span><Link to={`/users/${row.employee.id}`} className="organization-tree-name">{row.employee.name}</Link>
                                 <span className="organization-tree-title">{row.employee.job_title ?? 'Должность не указана'}</span>
                                 {!row.employee.active && <span className="organization-tree-title">Учётная запись отключена</span>}
                             </div> : <div {...attributes} ref={controlRef} aria-expanded={expanded.has(row.key)} className="organization-tree-branch organization-chart-card">

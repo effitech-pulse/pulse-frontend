@@ -16,9 +16,9 @@ export function profileAccessSummary(principal: Principal | null) {
 
 /** Never reconstruct a modern int64 ID from a rounded legacy JSON number. */
 export function ownProfileLocation(principal: Pick<Principal,'access_id'|'account_id'> | null): string | null {
-  if(principal?.access_id !== undefined)return typeof principal.access_id === 'string' && /^[1-9]\d*$/.test(principal.access_id) && BigInt(principal.access_id) <= 9223372036854775807n ? `/people/${principal.access_id}` : null;
+  if(principal?.access_id !== undefined)return typeof principal.access_id === 'string' && /^[1-9]\d*$/.test(principal.access_id) && BigInt(principal.access_id) <= 9223372036854775807n ? `/users/${principal.access_id}` : null;
   const id=principal?.account_id;
-  return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? `/people/${id}` : null;
+  return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? `/users/${id}` : null;
 }
 
 /** Name opens the profile; a separate native menu owns logout. */

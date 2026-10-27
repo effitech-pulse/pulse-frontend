@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { Navigate, createBrowserRouter } from 'react-router-dom';
+import { Navigate, createBrowserRouter, useLocation } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
 
 // Lazy pages → каждый экран в своём чанке (antd/charts грузятся по требованию).
@@ -33,6 +33,12 @@ const PeoplePage=lazy(()=>import('@/pages/PeoplePage').then(m=>({default:m.Peopl
 const EmployeeProfilePage=lazy(()=>import('@/pages/EmployeeProfilePage').then(m=>({default:m.EmployeeProfilePage})));
 const NotificationAlertPage=lazy(()=>import('@/pages/NotificationAlertPage').then(m=>({default:m.NotificationAlertPage})));
 const NotificationSourcePage=lazy(()=>import('@/pages/NotificationSourcePage').then(m=>({default:m.NotificationSourcePage})));
+/** Old browser bookmarks keep their full opaque table query, fragment and history state. */
+export function LegacyUsersRedirect(){
+  const location=useLocation();
+  const pathname=location.pathname.replace(/^\/(?:people|system\/access\/users)(?=\/|$)/i,'/users');
+  return <Navigate replace to={{pathname,search:location.search,hash:location.hash}} state={location.state}/>;
+}
 export const router = createBrowserRouter([
   {
     path: '/',
@@ -47,12 +53,14 @@ export const router = createBrowserRouter([
       { path: 'structure', element: <StructurePage /> },
       { path: 'ml-risk', element: <MlRiskPage /> },
       { path: 'upload-check', element: <UploadCheckPage /> },
-      { path:'accounts',element:<Navigate to="/people" replace /> },
+      { path:'accounts',element:<Navigate to="/users" replace /> },
       { path:'system/access',element:<AccountsPage /> },
-      { path:'system/access/users/new',element:<UserEditorPage /> },
-      { path:'system/access/users/:id/edit',element:<UserEditorPage /> },
-      { path:'people',element:<PeoplePage /> },
-      { path:'people/:id',element:<EmployeeProfilePage /> },
+      { path:'users/new',element:<UserEditorPage /> },
+      { path:'users/:id/edit',element:<UserEditorPage /> },
+      { path:'users',element:<PeoplePage /> },
+      { path:'users/:id',element:<EmployeeProfilePage /> },
+      { path:'people/*',element:<LegacyUsersRedirect /> },
+      { path:'system/access/users/*',element:<LegacyUsersRedirect /> },
       { path: 'notifications', element: <NotificationsPage /> },
       { path: 'calculation-runs', element: <CalculationRunsPage /> },
       { path: 'analytics', element: <AnalyticsPage /> },

@@ -47,7 +47,7 @@ test('merged router retains people, access editor, work event and source destina
   '@/components/layout/AppLayout':{AppLayout:()=>null},
  }).router;
  const paths=routes[0].children.map(route=>route.path);
- for(const expected of ['people','people/:id','system/access','system/access/users/new','system/access/users/:id/edit','wells/:wellId','events','events/:eventId','wells/:wellId/alerts/:alertId','integrations/source-overview','analytics']) assert.ok(paths.includes(expected),expected);
+ for(const expected of ['users','users/:id','system/access','users/new','users/:id/edit','wells/:wellId','events','events/:eventId','wells/:wellId/alerts/:alertId','integrations/source-overview','analytics']) assert.ok(paths.includes(expected),expected);
 });
 
 

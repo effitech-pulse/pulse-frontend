@@ -14,11 +14,11 @@ import {ServerEntityTable} from '@/components/common/ServerEntityTable';
 import {getTablePage} from '@/api/table';
 import '@/styles/portal-system.css';
 export function PeoplePage(){
- const {principal,privateEpoch,privateBlocked,can}=useAuth();const allowed=routeAccess(principal,'/people')&&!privateBlocked;
+ const {principal,privateEpoch,privateBlocked,can}=useAuth();const allowed=routeAccess(principal,'/users')&&!privateBlocked;
  const [view,setView]=useState<'list'|'structure'>('list');const [search,setSearch]=useState('');const [inactive,setInactive]=useState(false);const normalizedSearch=search.trim();
  const structure=useQuery({queryKey:['people','organization-tree',privateEpoch,normalizedSearch,inactive],queryFn:({signal})=>peopleApi.organizationTree({search:normalizedSearch,include_inactive:inactive},signal),enabled:allowed&&view==='structure',retry:false});
  if(!allowed)return <Alert type="warning" message="Сотрудники доступны после входа в личную учётную запись"/>;
- return <div className="pulse-stack pulse-system-page people-page"><div className="pulse-page-heading pulse-toolbar"><div><h1>Сотрудники</h1><p>Организация и рабочая принадлежность</p></div>{can?.('users.create')?<Link to="/system/access/users/new"><Button type="primary">Добавить пользователя</Button></Link>:null}</div>
+ return <div className="pulse-stack pulse-system-page people-page"><div className="pulse-page-heading pulse-toolbar"><div><h1>Сотрудники</h1><p>Организация и рабочая принадлежность</p></div>{can?.('users.create')?<Link to="/users/new"><Button type="primary">Добавить пользователя</Button></Link>:null}</div>
  <div className="people-view-switch" role="group" aria-label="Вид сотрудников"><Button aria-pressed={view==='list'} type={view==='list'?'primary':'default'} onClick={()=>setView('list')}>Список</Button><Button aria-pressed={view==='structure'} type={view==='structure'?'primary':'default'} onClick={()=>setView('structure')}>Структура</Button></div>
  {view==='structure'?<>
  <p className="organization-tree-hint">У структуры свой поиск и показ отключённых учётных записей. Фильтры и сортировка списка сохраняются при возврате.</p>
@@ -29,9 +29,9 @@ export function PeoplePage(){
  {key:'workplace_organization',label:'Организация',column:'Место работы',primary:true,kind:'text',read:r=>r.workplace.organization},{key:'workplace_division',label:'Подразделение (текст)',column:'Место работы',kind:'text',read:r=>r.workplace.division},{key:'workplace_department',label:'Отдел (текст)',column:'Место работы',kind:'text',read:r=>r.workplace.department},
  {key:'workplace_ngdu',label:'НГДУ',column:'Место работы',kind:'text',read:r=>r.workplace.reference!=null?displayWorkplace(r.workplace).division:null},{key:'workplace_cdng',label:'ЦДНГ',column:'Место работы',kind:'text',read:r=>r.workplace.reference?.department_id!=null?displayWorkplace(r.workplace).department:null},
  {key:'manager_name',label:'Руководитель',kind:'text',read:r=>r.manager?.name},{key:'active',label:'Учётная запись',kind:'boolean',read:r=>r.active}]}
- columns={[{title:'Сотрудник',render:(_,p)=><Link className="employee-name-link" to={`/people/${p.id}`}>{p.name}</Link>},{title:'Должность',dataIndex:'job_title',render:v=>v??'Не указана'},
+ columns={[{title:'Сотрудник',render:(_,p)=><Link className="employee-name-link" to={`/users/${p.id}`}>{p.name}</Link>},{title:'Должность',dataIndex:'job_title',render:v=>v??'Не указана'},
  {title:'Место работы',render:(_,p)=>{const w=displayWorkplace(p.workplace);return <><div>{[w.organization,w.division,w.department].filter(v=>v!==null).join(' → ')||'Не указано'}</div>{w.linked?<div className="access-note">Текстовые сведения: {[p.workplace.division,p.workplace.department].filter(v=>v!==null).join(' → ')||'Не указано'}</div>:<div className="access-note">Не связано со справочником</div>}</>;}},
- {title:'Руководитель',render:(_,p)=>p.manager?<Link className="employee-name-link" to={`/people/${p.manager.id}`}>{p.manager.name}{p.manager.active?'':' · Учётная запись отключена'}</Link>:'Не указан'},
+ {title:'Руководитель',render:(_,p)=>p.manager?<Link className="employee-name-link" to={`/users/${p.manager.id}`}>{p.manager.name}{p.manager.active?'':' · Учётная запись отключена'}</Link>:'Не указан'},
  {title:'Учётная запись',render:(_,p)=>p.active?'Активна':'Отключена'},{title:'Действия',key:'actions',render:(_,p)=>can?.('users.update')?<Link to={userEditorLocation(p.id,new URLSearchParams())}>Редактировать</Link>:null}]}/></Card>}</div>;
 }
 

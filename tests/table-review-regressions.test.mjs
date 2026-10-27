@@ -28,9 +28,9 @@ test('FE02 table-only group navigation preserves dirty and pending owner; real e
  const snapshot=structuredClone(current);
  for(const pending of [false,true])for(const mode of ['members','candidates'])assert.equal(draft.blockAccessLocationNavigation(true,pending,current,withTable(`table.group-members-32-${mode}`),'32'),false);
  assert.deepEqual(current,snapshot);
- for(const next of [{...current,pathname:'/people'},{...current,search:'?tab=groups'},{...current,search:'?tab=groups&entity=groups&id=33&copy=0'},{...current,search:'?tab=roles&entity=roles&id=32&copy=0'},{...current,search:'?tab=groups&entity=groups&id=32&copy=1'},withTable('table.group-members-33-members'),withTable('table.users'),{...withTable('table.group-members-32-members'),hash:'#other'}])assert.equal(draft.blockAccessLocationNavigation(true,false,current,next,'32'),true);
- assert.equal(draft.blockAccessLocationNavigation(false,true,current,{...current,pathname:'/people'},'32'),true);
- assert.equal(draft.blockAccessLocationNavigation(false,false,current,{...current,pathname:'/people'},'32'),false);
+ for(const next of [{...current,pathname:'/users'},{...current,search:'?tab=groups'},{...current,search:'?tab=groups&entity=groups&id=33&copy=0'},{...current,search:'?tab=roles&entity=roles&id=32&copy=0'},{...current,search:'?tab=groups&entity=groups&id=32&copy=1'},withTable('table.group-members-33-members'),withTable('table.users'),{...withTable('table.group-members-32-members'),hash:'#other'}])assert.equal(draft.blockAccessLocationNavigation(true,false,current,next,'32'),true);
+ assert.equal(draft.blockAccessLocationNavigation(false,true,current,{...current,pathname:'/users'},'32'),true);
+ assert.equal(draft.blockAccessLocationNavigation(false,false,current,{...current,pathname:'/users'},'32'),false);
  const fresh={pathname:'/system/access',search:'?tab=groups&entity=groups&id=new',hash:''};assert.equal(draft.blockAccessLocationNavigation(true,false,fresh,{...fresh,search:fresh.search+'&table.group-members-new-candidates=%7B%7D'},null),false);
  assert.equal(draft.blockAccessLocationNavigation(true,false,current,withTable('table.group-members-32-members'),undefined),true);
 });

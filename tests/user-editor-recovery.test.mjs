@@ -65,7 +65,7 @@ assert.ok(button('Загрузить серверную версию'));
 button('К редактированию').props.onClick();await render();assert.equal(drawer().props.password,'review-only-password');assert.equal(drawer().props.value.id,null);assert.equal(drawer().props.value.name,'Created employee');
 button('Загрузить серверную версию').props.onClick();assert.ok(confirm);
 confirm.onOk();await render();await render();
-assert.equal(drawer().props.value.id,'23');assert.equal(drawer().props.value.name,'Created employee');assert.equal(drawer().props.value.login,'created');assert.equal(drawer().props.value.revision,'9');assert.equal(drawer().props.value.profile.revision,'7');assert.equal(drawer().props.password,'');assert.deepEqual(navigations,['/system/access/users/23/edit?tab=users&search=Created']);assert.equal(writes,1);assert.deepEqual(drawer().props.value.role_ids,['1']);assert.deepEqual(drawer().props.value.group_ids,['8']);
+assert.equal(drawer().props.value.id,'23');assert.equal(drawer().props.value.name,'Created employee');assert.equal(drawer().props.value.login,'created');assert.equal(drawer().props.value.revision,'9');assert.equal(drawer().props.value.profile.revision,'7');assert.equal(drawer().props.password,'');assert.deepEqual(navigations,['/users/23/edit?tab=users&search=Created']);assert.equal(writes,1);assert.deepEqual(drawer().props.value.role_ids,['1']);assert.deepEqual(drawer().props.value.group_ids,['8']);
 }
 test('confirmed found-create readback opens its canonical edit route with committed revisions without replay',()=>recoveryScenario(true));
 test('absent create readback offers an explicit new operation and preserves draft until confirmation',()=>recoveryScenario(false));

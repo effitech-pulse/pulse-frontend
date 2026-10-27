@@ -24,7 +24,7 @@ test('actual graph pointer drag, keyboard cancel and reset move view geometry wi
  assert.ok(nodes(tree).some(n=>n.props['aria-label']==='Перемещение выбранной карточки'));
  nodes(tree).find(n=>n.props.children==='Вправо').props.onClick();tree=render();assert.equal(card(tree).props.card.x,original.x+16);
  nodes(tree).find(n=>n.props.children==='Отменить перемещение').props.onClick();tree=render();assert.equal(card(tree).props.card.x,original.x);
- assert.ok(nodes(card(tree).props.children).some(n=>n.props.to==='/people/23'));assert.deepEqual(input,data);
+ assert.ok(nodes(card(tree).props.children).some(n=>n.props.to==='/users/23'));assert.deepEqual(input,data);
 });
 test('full page notifications keep explicit read separate from opening and preserve unread/all controller filter',async()=>{
  const previousDocument=globalThis.document;globalThis.document={activeElement:null};
@@ -70,7 +70,7 @@ test('users-only manager has a canonical edit path from employee directory, read
  const {PeoplePage}=loadDependency('@/pages/PeoplePage',parent,{'react':harness.react,'@/auth/AuthProvider':{useAuth:()=>({principal:{authenticated:true,mechanism:'session',account_id:1},privateEpoch:1,privateBlocked:false,can:key=>key==='users.update'&&update})},'@tanstack/react-query':{useQuery:()=>({})},'@/components/common/ServerEntityTable':{ServerEntityTable:'Table'}});
  const render=()=>{harness.reset();return PeoplePage();};
  let table=nodes(render()).find(n=>n.props.tableKey==='people');const actions=table.props.columns.find(c=>c.key==='actions');assert.ok(actions,'existing employee must have a visible edit action');
- assert.equal(actions.render(null,{id:'9007199254740993'}).props.to,'/system/access/users/9007199254740993/edit?tab=users');
+ assert.equal(actions.render(null,{id:'9007199254740993'}).props.to,'/users/9007199254740993/edit?tab=users');
  update=false;table=nodes(render()).find(n=>n.props.tableKey==='people');assert.equal(table.props.columns.find(c=>c.key==='actions').render(null,{id:'23'}),null);
 });
 test('history403 hides cached list and selected snapshot, scopes purge and focuses route heading once',async()=>{
@@ -103,7 +103,7 @@ test('whole org-card surface and text drag with zoom, threshold and cancel while
  item(tree).props.children.props.onPointerCancel(event(100,60));tree=render();assert.equal(item(tree).props.card.x,original.x);assert.equal(item(tree).props.card.y,original.y);
  surface=item(tree).props.children;surface.props.onPointerDown(event(20,20));surface.props.onPointerMove(event(100,60));tree=render();item(tree).props.children.props.onKeyDown({key:'Escape',currentTarget:target,preventDefault(){},stopPropagation(){}});tree=render();assert.equal(item(tree).props.card.x,original.x);
  item(tree).props.handle.props.onKeyDown({key:'ArrowRight',shiftKey:true,preventDefault(){},stopPropagation(){}});tree=render();assert.equal(item(tree).props.card.x,original.x+64);item(tree).props.handle.props.onKeyDown({key:'Enter',preventDefault(){},stopPropagation(){}});tree=render();
- nodes(tree).find(n=>n.props.children==='Сбросить размещение').props.onClick();tree=render();assert.equal(item(tree).props.card.x,original.x);assert.ok(nodes(item(tree).props.children).some(n=>n.props.to==='/people/23'));assert.deepEqual(input,data);
+ nodes(tree).find(n=>n.props.children==='Сбросить размещение').props.onClick();tree=render();assert.equal(item(tree).props.card.x,original.x);assert.ok(nodes(item(tree).props.children).some(n=>n.props.to==='/users/23'));assert.deepEqual(input,data);
 });
 test('interactive children keep link/disclosure actions while background pan does not move org cards',()=>{
  const harness=hookHarness(),{OrganizationTree}=loadDependency('@/components/people/OrganizationTree',parent,{'react':harness.react});
@@ -111,7 +111,7 @@ test('interactive children keep link/disclosure actions while background pan doe
  const item=(tree,key)=>nodes(tree).find(n=>n.props.card?.key===key);let tree=render(),original=item(tree,'employee:23').props.card,captured=false;
  const target={focus(){},setPointerCapture(){captured=true;},hasPointerCapture(){return false;},releasePointerCapture(){}};
  for(const tagName of ['A','BUTTON','INPUT']){const event={pointerId:1,pointerType:'mouse',button:0,clientX:0,clientY:0,target:{closest:()=>({tagName})},currentTarget:target,stopPropagation(){},preventDefault(){}};let surface=item(tree,'employee:23').props.children;assert.equal(typeof surface.props.onPointerDown,'function');surface.props.onPointerDown(event);surface.props.onPointerMove({...event,clientX:100});surface.props.onPointerUp({...event,clientX:100});tree=render();assert.equal(item(tree,'employee:23').props.card.x,original.x);assert.equal(captured,false);}
- assert.ok(nodes(item(tree,'employee:23').props.children).some(n=>n.props.to==='/people/23'));
+ assert.ok(nodes(item(tree,'employee:23').props.children).some(n=>n.props.to==='/users/23'));
  const branch=item(tree,'o').props.children,disclosure=nodes(branch).find(n=>n.type==='button'&&n.props.className==='organization-chart-disclosure');assert.ok(disclosure,'branch expansion remains a separate native control');disclosure.props.onClick();tree=render();assert.equal(item(tree,'o').props.children.props['aria-expanded'],false);assert.equal(item(tree,'employee:23'),undefined);nodes(item(tree,'o').props.children).find(n=>n.type==='button').props.onClick();tree=render();
  const host={...target,scrollLeft:100,scrollTop:100},viewport=nodes(tree).find(n=>n.props.role==='tree');const pan={pointerId:3,pointerType:'mouse',button:0,clientX:20,clientY:20,target:{closest:()=>null},currentTarget:host,preventDefault(){}};viewport.props.onPointerDown(pan);viewport.props.onPointerMove({...pan,clientX:70,clientY:50});viewport.props.onPointerUp(pan);assert.equal(host.scrollLeft,50);assert.equal(host.scrollTop,70);tree=render();assert.equal(item(tree,'employee:23').props.card.x,original.x);assert.deepEqual(input,data);
 });

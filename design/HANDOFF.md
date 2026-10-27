@@ -605,7 +605,7 @@ unsupported→new API,320/390 Light/Dark, keyboard, long rows и bounded DOM н�
 
 ## Графическая структура сотрудников · 24.10.2026
 
-Актуальный renderer `/people` → «Структура» — карточки с линиями по workplace,
+Актуальный renderer `/users` → «Структура» — карточки с линиями по workplace,
 вместо исторического списка с отступами. Figma file `km4tIbp3LnMTRrV6yi6Qho`,
 wrapper1033:4536: [Light1440](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1034-4566),
 Dark1440 1037:4652; Light390 1037:4821 / Dark390 1037:4994;
@@ -803,7 +803,7 @@ Figma screenshots и исходные токены не объявляются �
 
 ### Интеграция пользователей с актуальными таблицами · 25.10.2026
 
-Список `/people` сохраняет ServerEntityTable: column filters, multi-sort,
+Список `/users` сохраняет ServerEntityTable: column filters, multi-sort,
 URL query/cursor/revision и AbortSignal. Переключатель «Список / Структура»
 не изменяет URL-состояние списка. Поиск и показ отключённых записей структуры
 независимы; продуктовая подсказка объясняет это рядом с её контролами.
@@ -1041,3 +1041,11 @@ findings других правил. Только bool подтверждает �
 полнота каналов, не текущая связь и не качество модели; риск, ярус и peak explanation
 остаются независимыми. Сводка считает только известные проверки в знаменателе,
 неизвестные результаты показывает отдельно. Нового layout/Figma frame нет.
+
+### Browser routes сотрудников · 28.10.2026
+
+Канонические адреса: `/users`, `/users/:id`, `/users/new`, `/users/:id/edit`.
+Legacy `/people/*` и `/system/access/users/*` содержат только redirect, сохраняющий
+суффикс, query, hash и history state. Приватность списка/профиля и отдельный барьер
+users.read для редактора сохранены; API `/api/v1/people` и private query keys прежние.
+Файлы PeoplePage/peopleApi не переименованы. Макет и Figma-узлы не меняются из-за URL.

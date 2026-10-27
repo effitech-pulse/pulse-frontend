@@ -12,8 +12,8 @@ test('session notice follows server effect instead of assuming every profile cha
 });
 test('canonical editor URLs preserve list search but do not embed draft or password',()=>{
  assert.equal(typeof draft.userEditorLocation,'function');
- assert.equal(draft.userEditorLocation(null,new URLSearchParams('tab=users&search=Anna&entity=users&id=new')), '/system/access/users/new?tab=users&search=Anna');
- assert.equal(draft.userEditorLocation('9007199254740993',new URLSearchParams('tab=roles&search=Anna&copy=1')), '/system/access/users/9007199254740993/edit?tab=users&search=Anna');
+ assert.equal(draft.userEditorLocation(null,new URLSearchParams('tab=users&search=Anna&entity=users&id=new')), '/users/new?tab=users&search=Anna');
+ assert.equal(draft.userEditorLocation('9007199254740993',new URLSearchParams('tab=roles&search=Anna&copy=1')), '/users/9007199254740993/edit?tab=users&search=Anna');
 });
 import {readFileSync} from 'node:fs';
 import {createRequire,Module} from 'node:module';
@@ -25,8 +25,8 @@ function load(file,boundaries){const filename=fileURLToPath(new URL(file,import.
 test('router registers direct create/edit reload targets and independent safe directory targets',()=>{
  const {router}=load('../src/router.tsx',{'@/components/layout/AppLayout':{AppLayout:()=>null},'react-router-dom':{...require('react-router-dom'),createBrowserRouter:routes=>routes}});
  const children=router[0].children;
- for(const expected of ['system/access','system/access/users/new','system/access/users/:id/edit','people','people/:id']) assert.ok(children.some(r=>r.path===expected),expected);
- assert.equal(children.find(r=>r.path==='accounts').element.props.to,'/people');
+ for(const expected of ['system/access','users/new','users/:id/edit','users','users/:id']) assert.ok(children.some(r=>r.path===expected),expected);
+ assert.equal(children.find(r=>r.path==='accounts').element.props.to,'/users');
 });
 test('directory transport only uses safe endpoints and passes literal search plus cursor filters',async()=>{
  const calls=[];const {peopleApi}=load('../src/api/people.ts',{'../lib/organizationTree':organizationTree,'./client':{apiClient:{get:async(url,config)=>{calls.push({url,config});return {data:{items:[],next_cursor:null}};}}}});
@@ -59,8 +59,8 @@ test('route heading focus runs once for a route, waits for its heading and never
 test('own profile URL prefers canonical access ID and only falls back to a positive safe numeric legacy ID',()=>{
  const {ownProfileLocation}=load('../src/components/layout/WorkspaceMenu.tsx',{'@/auth/AuthProvider':{useAuth:()=>({})},'@/api/access':{},'@/lib/mlSnapshot':{},'@/api/ml':{},'@/api/integrations':{},'@/api/client':{}});
  assert.equal(typeof ownProfileLocation,'function');
- assert.equal(ownProfileLocation({access_id:'9007199254740993',account_id:9007199254740992}),'/people/9007199254740993');
- assert.equal(ownProfileLocation({account_id:23}),'/people/23');
+ assert.equal(ownProfileLocation({access_id:'9007199254740993',account_id:9007199254740992}),'/users/9007199254740993');
+ assert.equal(ownProfileLocation({account_id:23}),'/users/23');
  for(const account_id of [0,-1,1.2,9007199254740992,null,undefined])assert.equal(ownProfileLocation({account_id}),null);
  assert.equal(ownProfileLocation({access_id:'not-an-id',account_id:23}),null);
  assert.equal(ownProfileLocation({access_id:9007199254740992,account_id:23}),null);

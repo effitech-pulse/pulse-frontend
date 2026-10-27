@@ -226,7 +226,7 @@ export function AccountsPage({userEditorID}: {userEditorID?:string} = {}) {
         setPassword(''); setDraft(null); setRoleRows(null); setPreviewPage(null);
         const next = new URLSearchParams(params);
         next.delete('entity'); next.delete('id'); next.delete('copy');
-        if(userEditorID) {navigate('/people');} else setParams(next);
+        if(userEditorID) {navigate('/users');} else setParams(next);
         setTimeout(() => {
             if (opener.current?.isConnected) opener.current.focus();
             else if (roleExit) document.querySelector<HTMLInputElement>('#access-panel-roles input')?.focus();

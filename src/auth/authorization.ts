@@ -333,13 +333,20 @@ export function canAny(principal: Principal | null, ...alternatives: PermissionK
 export function queryAccess(principal: Principal | null, resource: PermissionKey): {enabled: boolean} {
  return {enabled: can(principal, resource)};
 }
+function decodeURIPath(path:string):string {try{return decodeURI(path);}catch{return path;}}
 export function routeAccess(principal: Principal | null, path: string): boolean {
  if (path === '/notifications') return principal?.authenticated === true && principal.mechanism === 'session' && principal.account_id != null;
  if (path === '/calculation-runs') return can(principal,'cohort.runs.read') || canFull(principal,'runs.read');
- if (path === '/people' || path.startsWith('/people/')) return principal?.authenticated === true && principal.mechanism === 'session' && principal.account_id != null;
+ // Match decoded static editor segments just as the browser router does.
+ let userPath=decodeURIPath(path);
+ // Legacy people routes mount only a redirect; retain their original private-session barrier.
+ if(/^\/people(?:\/|$)/i.test(userPath))return principal?.authenticated === true && principal.mechanism === 'session' && principal.account_id != null;
+ userPath=userPath.replace(/^\/users(?=\/|$)/i,'/users').replace(/\/+$/,'');
+ if (/^\/users\/(?:new|[^/]+\/edit)$/i.test(userPath)) return can(principal,'users.read');
+ if (userPath === '/users' || userPath.startsWith('/users/')) return principal?.authenticated === true && principal.mechanism === 'session' && principal.account_id != null;
  if (path.startsWith('/events')) return canAny(principal, ['checks.read'], ['alerts.read'], ['wells.history.read']);
  if (path === '/') return canAny(principal, ['wells.read'], ['risks.read'], ['metrics.read']);
- if (path.startsWith('/system/access/users/')) return can(principal,'users.read');
+ if (/^\/system\/access\/users(?:\/|$)/i.test(decodeURIPath(path))) return can(principal,'users.read');
  if (path.startsWith('/accounts')) return can(principal,'users.read');
  if (path.startsWith('/system/access')) return canAny(principal, ['groups.read'], ['roles.read']);
  if (path.startsWith('/upload-check')) return canAny(principal, ['filechecks.read'], ['filechecks.run']) || canFull(principal,'filechecks.legacy.run');

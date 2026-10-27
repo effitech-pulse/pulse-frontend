@@ -11,7 +11,7 @@ test('full page destinations replace notification drawer and audit feature route
  assert.ok(routes.some(r=>r.path==='notifications'));
  assert.ok(routes.some(r=>r.path==='calculation-runs'));
  assert.equal(routes.some(r=>r.path==='audit'),false);
- assert.equal(routes.find(r=>r.path==='accounts').element.props.to,'/people');
+ assert.equal(routes.find(r=>r.path==='accounts').element.props.to,'/users');
 });
 test('notification route needs a private session but no unrelated wells permission; run route respects history grants',()=>{
  const {routeAccess}=loadDependency('@/auth/authorization',parent,{});

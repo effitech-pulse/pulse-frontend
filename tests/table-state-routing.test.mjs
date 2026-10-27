@@ -19,7 +19,7 @@ async function withTable(url,key,run){
  let table;
  function Probe(){table=useTableState(key,fields);return null;}
  const router=createMemoryRouter([{path:'*',element:React.createElement(Probe)}],{
-  initialEntries:[{pathname:url.pathname,search:url.search,hash:url.hash,state:{returnTo:'/people',origin:'audit'}}],
+  initialEntries:[{pathname:url.pathname,search:url.search,hash:url.hash,state:{returnTo:'/users',origin:'audit'}}],
  });
  const render=()=>{renderToStaticMarkup(React.createElement(RouterProvider,{router}));return table;};
  try{await run({router,render});}finally{router.dispose();React.useLayoutEffect=previous;}
@@ -34,7 +34,7 @@ test('every table mutation preserves path, hash, history state and unrelated que
    const location=router.state.location,params=new URLSearchParams(location.search);
    assert.equal(location.pathname,'/structure');
    assert.equal(location.hash,'#saved-anchor');
-   assert.deepEqual(location.state,{returnTo:'/people',origin:'audit'});
+   assert.deepEqual(location.state,{returnTo:'/users',origin:'audit'});
    assert.equal(params.get('run_id'),'7');assert.equal(params.get('check'),'q1_abc');
    assert.deepEqual(params.getAll('tag'),['a','b']);assert.equal(params.get('table.other'),'opaque');
    assert.deepEqual(render().query,query);
@@ -69,7 +69,7 @@ test('dirty group editor accepts its table query with hash intact and still bloc
   assert.equal(router.state.blockers.get('draft')?.state,'blocked');
   assert.equal(new URLSearchParams(router.state.location.search).get('id'),'7');
   router.state.blockers.get('draft').reset();
-  await router.navigate('/people');
+  await router.navigate('/users');
   assert.equal(router.state.blockers.get('draft')?.state,'blocked');
  });
 });

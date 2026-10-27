@@ -17,7 +17,7 @@ const MONITORING = [
   { key: '/ml-risk', icon: <AlertOutlined />, label: <Link to="/ml-risk">Тревоги</Link>, title: 'Тревоги' },
 ];
 const TOOLS = [
-  { key: '/people', icon: <UserOutlined />, label: <Link to="/people">Сотрудники</Link>, title: 'Сотрудники' },
+  { key: '/users', icon: <UserOutlined />, label: <Link to="/users">Сотрудники</Link>, title: 'Сотрудники' },
   { key: '/upload-check', icon: <FileSearchOutlined />, label: <Link to="/upload-check">Проверка файла</Link>, title: 'Проверка файла' },
   { key: '/events', icon: <HistoryOutlined />, label: <Link to="/events">История событий</Link>, title: 'История событий' },
   { key: '/calculation-runs', icon: <HistoryOutlined />, label: <Link to="/calculation-runs">История расчётов</Link>, title: 'История расчётов' },

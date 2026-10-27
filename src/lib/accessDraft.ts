@@ -99,7 +99,7 @@ export function sessionEffectMessage(effect: 'none' | 'revoke_on_apply' | 'revok
 export function userEditorLocation(id: string | null, params: URLSearchParams): string {
  const query = new URLSearchParams({tab:'users'});
  const search = params.get('search'); if(search) query.set('search',search);
- return `/system/access/users/${id === null ? 'new' : `${encodeURIComponent(id)}/edit`}?${query}`;
+ return `/users/${id === null ? 'new' : `${encodeURIComponent(id)}/edit`}?${query}`;
 }
 /** Exact existing validation envelopes; generic profile failures are not manager failures. */
 export function serverUserFieldError(status: number, body: {code?:unknown;message?:unknown} | undefined, user: UserChange | undefined): AccessFieldError | null {
