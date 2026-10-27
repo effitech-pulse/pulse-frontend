@@ -6,6 +6,7 @@ import type { OrganizationTree as Snapshot } from '@/api/people';
 import { flattenOrganizationTree, organizationTreeKey, type OrganizationTreeRow } from '@/lib/organizationTree';
 import { arrangeChart, moveChartCard, anchorChartScroll, centerChartCard, chartWindow, initialChartExpansion, layoutOrganizationChart, revealChartCard, zoomChartCamera, type ChartCard, type ChartPoint } from '@/lib/organizationChart';
 
+function placementTarget(card:ChartCard){return{x:card.x+card.width-44,y:card.y+6,width:44,height:44};}
 function countLabel(count: number) {
     const n = count % 100, last = count % 10;
     return `${count} ${n >= 11 && n <= 14 ? 'сотрудников' : last === 1 ? 'сотрудник' : last >= 2 && last <= 4 ? 'сотрудника' : 'сотрудников'}`;
@@ -23,7 +24,7 @@ function MeasuredCard({ card, zoom, measure, children, handle }: { card: ChartCa
     }, [card.key, zoom, measure]);
     return <div ref={ref} className="organization-chart-position" style={{ left: card.x, top: card.y, width: card.width }}>{children}{handle}</div>;
 }
-interface FocusIntent { key: string; mode: 'initial' | 'reveal' | 'center'; focus: boolean }
+interface FocusIntent { key: string; mode: 'initial' | 'reveal' | 'center' | 'handle'; focus: boolean }
 /** Complete logical forest, bounded HTML cards and clipped decorative SVG in one world space. */
 export function OrganizationTree({ data }: { data: Snapshot }) {
     const container = useRef<HTMLDivElement>(null), controls = useRef(new Map<string, HTMLElement>());
@@ -95,13 +96,19 @@ export function OrganizationTree({ data }: { data: Snapshot }) {
     }, []);
     useLayoutEffect(() => {
         const host = container.current;
-        if (!host || placement.current) return;
+        if (!host) return;
+        if(placement.current){
+            if(placement.current.pointer!==undefined)return;
+            const target=cards.get(placement.current.key);
+            if(target){const next=revealChartCard(placementTarget(target),{x:host.scrollLeft,y:host.scrollTop,width:host.clientWidth,height:host.clientHeight},zoom);host.scrollLeft=next.x;host.scrollTop=next.y;setCamera(current=>current.x===next.x&&current.y===next.y?current:next);}
+            return;
+        }
         let next = { x: host.scrollLeft, y: host.scrollTop };
         const target = intent ? cards.get(intent.key) : undefined;
         if (target && intent) {
             if (intent.mode === 'initial') next = { x: Math.max(0, (target.x + target.width / 2) * zoom - host.clientWidth / 2), y: 0 };
             else if (intent.mode === 'center') next = centerChartCard(target, { width: host.clientWidth, height: host.clientHeight }, zoom);
-            else next = revealChartCard(target, { ...next, width: host.clientWidth, height: host.clientHeight }, zoom);
+            else next = revealChartCard(intent.mode==='handle'?placementTarget(target):target, { ...next, width: host.clientWidth, height: host.clientHeight }, zoom);
         } else if (anchor.current) {
             const updated = cards.get(anchor.current.key);
             if (updated) next = anchorChartScroll(anchor.current, updated, next, zoom);
@@ -161,8 +168,10 @@ export function OrganizationTree({ data }: { data: Snapshot }) {
         if(event){event.currentTarget.focus();event.stopPropagation();event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);}
     }
     function finishPlacement(cancel=false){
+        const key=placement.current?.key;
         if(cancel&&placement.current)setOffsets(placement.current.before);
         placement.current=null;setMoving(null);releaseIntent();
+        if(cancel&&key)setIntent({key,mode:'handle',focus:false});
     }
     function placementHandle(card:ChartCard){
         return <Button className="organization-card-drag" type="text" icon={<HolderOutlined/>} aria-label={`Переместить карточку: ${card.row.employee?.name??card.row.label}`} aria-pressed={moving===card.key} aria-describedby="organization-placement-help"

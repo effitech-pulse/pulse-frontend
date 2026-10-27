@@ -1,6 +1,8 @@
+import {RunHistoryAccess} from '@/lib/runHistoryAccess';
+import {focusRouteHeading} from '@/lib/accessDraft';
 import {Alert,Button,Card,Empty,Tag} from 'antd';
-import {useEffect,useState} from 'react';
-import {useQuery} from '@tanstack/react-query';
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {useQuery,useQueryClient} from '@tanstack/react-query';
 import {Link,useSearchParams} from 'react-router-dom';
 import {useAuth} from '@/auth/AuthProvider';
 import {mlApi,type MlRun,type CohortOutcome} from '@/api/ml';
@@ -11,16 +13,25 @@ import {toApiError} from '@/api/client';
 const date=(value:string|null)=>value?formatSnapshotTime(value):'—';
 const statusOptions=Object.entries(runStateLabels).filter(([value])=>value!=='unknown').map(([value,label])=>({value,label}));
 export function CalculationRunsPage(){
- const {can,canFull,privateEpoch,privateBlocked}=useAuth(),[params]=useSearchParams();
- const allowed=!privateBlocked&&(can('cohort.runs.read')||canFull('runs.read'));
- const runs=useQuery({queryKey:['calculation-runs',privateEpoch],queryFn:({signal})=>mlApi.runs(1000,signal),enabled:allowed,retry:false,refetchInterval:q=>q.state.data?.running?2000:false});
+ const auth=useAuth(),{can,canFull,privateEpoch,privateBlocked}=auth,[params]=useSearchParams();
+ const client=useQueryClient(),latest=useRef(auth);latest.current=auth;
+ const [denied,setDenied]=useState(false),focused=useRef<string>();
+ const guard=useMemo(()=>new RunHistoryAccess(()=>latest.current.capturePrivate(),()=>{
+  setDenied(true);
+  const options={predicate:(query:{queryKey:readonly unknown[]})=>['calculation-runs','calculation-run-snapshot'].includes(String(query.queryKey[0]))&&query.queryKey[1]===privateEpoch};
+  void client.cancelQueries(options);client.removeQueries(options);
+  void latest.current.refreshSessionVerified();
+ }),[client,privateEpoch]);
+ const allowed=!denied&&!guard.blocked&&!privateBlocked&&(can('cohort.runs.read')||canFull('runs.read'));
+ const runs=useQuery({queryKey:['calculation-runs',privateEpoch],queryFn:({signal})=>guard.read(()=>mlApi.runs(1000,signal),signal),enabled:allowed,retry:false,refetchInterval:q=>q.state.data?.running?2000:false});
  const [now,setNow]=useState(Date.now);
  const running=runs.data?.runs.some(run=>runState(run)==='running')??false;
  useEffect(()=>{if(!running)return;const id=window.setInterval(()=>{if(document.visibilityState!=='hidden')setNow(Date.now());},1000);return()=>window.clearInterval(id);},[running]);
  const raw=params.get('run_id'),selected=raw&&/^[1-9]\d*$/.test(raw)&&Number.isSafeInteger(Number(raw))?runs.data?.runs.find(r=>r.id===Number(raw)):undefined;
- const snapshot=useQuery({queryKey:['calculation-run-snapshot',privateEpoch,selected?.id,selected?.snapshot_id],queryFn:({signal})=>mlApi.snapshot(selected!.id,signal),enabled:allowed&&!!selected&&!!runResultLocation(selected),retry:false});
- if(!allowed)return <Alert type="warning" message="Доступ к истории расчётов ограничен"/>;
- return <div className="pulse-stack calculation-runs-page"><div className="pulse-page-heading"><h1>История расчётов</h1><p>Сохранённые запуски в доступной вам выборке</p></div>
+ const snapshot=useQuery({queryKey:['calculation-run-snapshot',privateEpoch,selected?.id,selected?.snapshot_id],queryFn:({signal})=>guard.read(()=>mlApi.snapshot(selected!.id,signal),signal),enabled:allowed&&!!selected&&!!runResultLocation(selected),retry:false});
+ useEffect(()=>{if(allowed)focused.current=focusRouteHeading('calculation-runs',document.getElementById('calculation-runs-heading'),focused.current);else focused.current=undefined;},[allowed]);
+ if(!allowed)return <Alert type="warning" message="Доступ к истории расчётов ограничен" action={denied?<Button onClick={()=>{void latest.current.refreshSessionVerified().then(verified=>{if(verified){guard.reset();setDenied(false);}});}}>Проверить доступ</Button>:undefined}/>;
+ return <div className="pulse-stack calculation-runs-page"><div className="pulse-page-heading"><h1 id="calculation-runs-heading" tabIndex={-1}>История расчётов</h1><p>Сохранённые запуски в доступной вам выборке</p></div>
  {runs.isError?<Alert type="error" message={toApiError(runs.error).message} action={<Button onClick={()=>void runs.refetch()}>Повторить</Button>}/>:null}
  <LocalEntityTable<MlRun> tableKey="calculation-runs" onRefresh={()=>void runs.refetch()} refreshing={runs.isFetching} rowKey="id" loading={runs.isLoading} dataSource={runs.data?.runs??[]} scroll={{x:940}} defaultSort={[{field:'started_at',direction:'desc'}]} fields={[
  {key:'id',label:'Запуск',kind:'number',read:r=>r.id},{key:'state',label:'Статус',kind:'enum',options:statusOptions,read:runState},

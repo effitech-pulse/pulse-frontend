@@ -358,3 +358,7 @@ img.app-brand-mark { width: 28px; height: 28px; flex-shrink: 0; }
  .app-sidebar .ant-menu-title-content a {display:block;width:100%;height:100%;}
  .app-sidebar .ant-menu-item {overflow:hidden;}
 }
+
+/* Native aside must opt into Ant's row layout; mobile deliberately stays in flow. */
+.pulse-app.ant-layout.ant-layout-has-sider {flex-direction:row;}
+@media(max-width:991px){.pulse-app.ant-layout.ant-layout-has-sider {flex-direction:column;}}

@@ -1023,3 +1023,11 @@ React: responsive shell в потоке; отдельная страница у�
 Run DTO additive: state queued/running/success/failed, enqueued_at, execution_started_at, snapshot_id, failure_reason_code. Legacy status сохраняется. Queue wait не прибавляется к execution duration. Серверные counts/null/0 и actual snapshot links сохранены; historical result не читается через latest fallback. `/ml/runs` limit1000 — ограниченная загруженная история, не обещание полной серверной выборки.
 
 Координатор выполняет браузерную проверку через CUA: Light/Dark1440/1200/1024/991/768/390/320,200%zoom, keyboard/menu/logout, notifications read/open/filter/target/back/private boundary, graph drag/keyboard/buttons/pan/zoom/reset без mutation запросов, actual run states/snapshot permissions, People create/System roles/groups, overview TABLE-UX. Unit/component и TypeScript/build сами по себе не являются visual/runtime PASS; результаты проверок передаются отдельным отчётом задачи.
+
+### Уточнённые границы поведения
+
+Desktop/rail оболочка явно сохраняет горизонтальную композицию; mobile override переводит её в поток. Список сотрудников и профиль имеют переход «Редактировать» только при `users.update`, с исходным строковым ID и прежним managed editor. Пользователи без этого права видят профиль без действия записи.
+
+Обычный рассчитанный результат, включая риск0 и tier=null, имеет нейтральную подпись «Рассчитано» в строке и объяснении. Фильтр основания читает тот же основной текст правил, который отображается в строке. История расчётов при подтверждённом401/403 закрывает список и выбранный снимок, отменяет и удаляет только свои scoped reads, перепроверяет сеанс; поздние ответы прежнего разрешения не возвращают данные. Повторная проверка доступа выполняется явно.
+
+Keyboard/tap перемещение оргкарточки раскрывает её handle в пределах canvas на50/100/200%; pointer drag не получает принудительного центрирования. Escape восстанавливает геометрию и видимость handle. Вход в историю расчётов фокусирует h1 однократно; polling и фильтры не переносят фокус.

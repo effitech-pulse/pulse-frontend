@@ -1,3 +1,4 @@
+import {userEditorLocation} from '@/lib/accessDraft';
 import { displayWorkplace } from '@/lib/workplace';
 import {Alert,Button,Card,Checkbox,Empty,Input,Skeleton} from 'antd';
 import {useState} from 'react';
@@ -31,7 +32,7 @@ export function PeoplePage(){
  columns={[{title:'Сотрудник',render:(_,p)=><Link className="employee-name-link" to={`/people/${p.id}`}>{p.name}</Link>},{title:'Должность',dataIndex:'job_title',render:v=>v??'Не указана'},
  {title:'Место работы',render:(_,p)=>{const w=displayWorkplace(p.workplace);return <><div>{[w.organization,w.division,w.department].filter(v=>v!==null).join(' → ')||'Не указано'}</div>{w.linked?<div className="access-note">Текстовые сведения: {[p.workplace.division,p.workplace.department].filter(v=>v!==null).join(' → ')||'Не указано'}</div>:<div className="access-note">Не связано со справочником</div>}</>;}},
  {title:'Руководитель',render:(_,p)=>p.manager?<Link className="employee-name-link" to={`/people/${p.manager.id}`}>{p.manager.name}{p.manager.active?'':' · Учётная запись отключена'}</Link>:'Не указан'},
- {title:'Учётная запись',render:(_,p)=>p.active?'Активна':'Отключена'}]}/></Card>}</div>;
+ {title:'Учётная запись',render:(_,p)=>p.active?'Активна':'Отключена'},{title:'Действия',key:'actions',render:(_,p)=>can?.('users.update')?<Link to={userEditorLocation(p.id,new URLSearchParams())}>Редактировать</Link>:null}]}/></Card>}</div>;
 }
 
 function OrganizationTreeState({query,search,scope,onList,onReset}:{query:{isPending:boolean;isFetching:boolean;isError:boolean;error:unknown;data?:import('@/api/people').OrganizationTree;refetch:()=>unknown};search:string;scope:string;onList:()=>void;onReset:()=>void}){
