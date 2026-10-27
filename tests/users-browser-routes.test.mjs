@@ -17,7 +17,7 @@ test('legacy browser aliases preserve exact suffix, query, hash and history stat
  assert.equal(typeof LegacyUsersRedirect,'function');const routes=router[0].children;
  for(const path of ['users','users/:id','users/new','users/:id/edit'])assert.ok(routes.some(r=>r.path===path),path);
  assert.equal(routes.find(r=>r.path==='users/new').element.type,routes.find(r=>r.path==='users/:id/edit').element.type);
- for(const [pathname,want] of [['/people','/users'],['/people/','/users/'],['/people/9007199254740993','/users/9007199254740993'],['/people/23/edit','/users/23/edit'],['/people/new','/users/new'],['/system/access/users/23/edit','/users/23/edit'],['/system/access/users/new','/users/new']]){
+ for(const [pathname,want] of [['/people','/users'],['/people/','/users/'],['/people/9007199254740993','/users/9007199254740993'],['/people/23/edit','/users/23/edit'],['/people/new','/users/new'],['/system/access/users/23/edit','/users/23/edit'],['/system/access/users/new','/users/new'],['/pe%6fple/23','/users/23'],['/%70eople/23','/users/23'],['/system/access/%75sers/23/edit','/users/23/edit'],['/pe%6fple/%39%30%30%37/edit','/users/%39%30%30%37/edit']]){
   location={pathname,search:'?table.people=%7B%22pageSize%22%3A25%7D&search=%25_%20Цех',hash:'#profile',state:{returnTo:'/users'}};
   const leaf=require('react-router-dom').matchRoutes(router,pathname).at(-1).route;assert.equal(leaf.element.type,LegacyUsersRedirect,pathname);
   const redirect=LegacyUsersRedirect();assert.deepEqual(redirect.props.to,{pathname:want,search:location.search,hash:'#profile'});assert.equal(redirect.props.replace,true);assert.equal(redirect.props.state,location.state);

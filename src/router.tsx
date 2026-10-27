@@ -36,7 +36,12 @@ const NotificationSourcePage=lazy(()=>import('@/pages/NotificationSourcePage').t
 /** Old browser bookmarks keep their full opaque table query, fragment and history state. */
 export function LegacyUsersRedirect(){
   const location=useLocation();
-  const pathname=location.pathname.replace(/^\/(?:people|system\/access\/users)(?=\/|$)/i,'/users');
+  const segments=location.pathname.split('/');
+  const staticSegment=(value:string)=>{try{return decodeURIComponent(value).toLowerCase();}catch{return value.toLowerCase();}};
+  const prefix=[['people'],['system','access','users']].find(parts=>parts.every((part,index)=>staticSegment(segments[index+1]??'')===part));
+  const suffix=prefix?segments.slice(prefix.length+1):[];
+  // Decode only the static match; opaque suffix segments keep their original encoding.
+  const pathname='/users'+(suffix.length?'/'+suffix.join('/'):'');
   return <Navigate replace to={{pathname,search:location.search,hash:location.hash}} state={location.state}/>;
 }
 export const router = createBrowserRouter([
