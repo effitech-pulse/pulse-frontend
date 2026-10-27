@@ -88,7 +88,7 @@ test('navigation toggle exposes correct open/close accessible state and controls
  const {NavigationToggle}=loadComponent('../src/components/layout/AppLayout.tsx',boundaries);
  for(const [collapsed,label,expanded] of [[true,'Открыть навигацию','false'],[false,'Закрыть навигацию','true']]){
   const html=renderToStaticMarkup(React.createElement(NavigationToggle,{collapsed,onToggle:()=>{}}));
-  assert.match(html,/<button/);assert.ok(html.includes(`aria-label="${label}"`));
+  assert.match(html,/<button/);assert.match(html,/ant-btn-text/);assert.match(html,/data-icon="menu"/);assert.doesNotMatch(html,/>Меню</);assert.ok(html.includes(`aria-label="${label}"`));
   assert.ok(html.includes(`aria-expanded="${expanded}"`));assert.match(html,/aria-controls="pulse-main-navigation"/);
  }
 });

@@ -1,6 +1,6 @@
 import { Button, Layout, Menu, Space, Spin, Tooltip, Result } from 'antd';
-import { Suspense, useEffect, useRef, useState } from 'react';
-import { ApartmentOutlined, BarChartOutlined, DashboardOutlined, HistoryOutlined, FileSearchOutlined, AlertOutlined, ApiOutlined, BulbOutlined, MoonOutlined, UserOutlined, SettingOutlined, MenuOutlined } from '@ant-design/icons';
+import { Suspense, useEffect, useRef, useState, type RefObject } from 'react';
+import { ApartmentOutlined, BarChartOutlined, DashboardOutlined, HistoryOutlined, FileSearchOutlined, AlertOutlined, ApiOutlined, BulbOutlined, MoonOutlined, UserOutlined, SettingOutlined, MenuOutlined, CloseOutlined } from '@ant-design/icons';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { WorkspaceProfile } from './WorkspaceMenu';
 import {routeAccess} from '@/auth/authorization';
@@ -28,12 +28,17 @@ const TOOLS = [
 const ITEMS = [...MONITORING, ...TOOLS];
 
 
-/** Existing sidebar, exposed through a native keyboard-operable header control. */
-export function NavigationToggle({collapsed, onToggle, showLabel=false}: {collapsed:boolean; onToggle:()=>void; showLabel?:boolean}) {
-  return <Button className={`app-icon-button app-nav-toggle${showLabel?' app-event-nav-toggle':''}`}
+type NavigationMode = 'desktop' | 'compact' | 'mobile';
+const navigationMode = (): NavigationMode => typeof window === 'undefined' ? 'desktop'
+  : window.matchMedia('(max-width:767px)').matches ? 'mobile'
+  : window.matchMedia('(max-width:1023px)').matches ? 'compact' : 'desktop';
+
+/** The icon-only control keeps an explicit accessible name and a 44px target. */
+export function NavigationToggle({collapsed, onToggle, buttonRef}: {collapsed:boolean; onToggle:()=>void; buttonRef?:RefObject<HTMLButtonElement>}) {
+  return <Button ref={buttonRef} type="text" className="app-icon-button app-nav-toggle"
     aria-label={collapsed ? 'Открыть навигацию' : 'Закрыть навигацию'}
     aria-expanded={!collapsed} aria-controls="pulse-main-navigation"
-    onClick={onToggle} icon={showLabel?undefined:<MenuOutlined />}>{showLabel?'Меню':null}</Button>;
+    onClick={onToggle} icon={<MenuOutlined />} />;
 }
 
 export function AppLayout({supersetPilotEnabled = false}: {supersetPilotEnabled?: boolean}) {
@@ -46,9 +51,36 @@ export function AppLayout({supersetPilotEnabled = false}: {supersetPilotEnabled?
   const sourceBoundary=useRef(notifications.boundary);
   if(sourceBoundary.current!==notifications.boundary){sourceBoundary.current=notifications.boundary;sourceAction.current=null;}
   const returnToNotifications=()=>navigate('/notifications',{state:{notification:sourceAction.current}});
-  const [collapsed, setCollapsed] = useState(true);
-  useEffect(()=>{if(document.querySelector('#pulse-main-navigation')?.contains(document.activeElement)&&window.matchMedia('(max-width:991px)').matches)document.querySelector<HTMLButtonElement>('.app-nav-toggle')?.focus();setCollapsed(true);},[location.pathname]);
-  const toggleNavigation=()=>{setCollapsed(value=>!value);if(collapsed)requestAnimationFrame(()=>document.querySelector<HTMLElement>('#pulse-main-navigation a')?.focus());};
+  const [mode, setMode] = useState<NavigationMode>(navigationMode);
+  const [collapsed, setCollapsed] = useState(()=>navigationMode() !== 'desktop');
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const navigationTrigger = useRef<HTMLButtonElement>(null);
+  const mobile = mode === 'mobile', overlayOpen = mobile && mobileOpen;
+  const closeNavigation = () => {
+    setMobileOpen(false);
+    requestAnimationFrame(()=>navigationTrigger.current?.focus());
+  };
+  useEffect(()=>{
+    const queries = [window.matchMedia('(max-width:767px)'), window.matchMedia('(max-width:1023px)')];
+    const update = () => {
+      const next = navigationMode();
+      setMode(next); setCollapsed(next !== 'desktop'); setMobileOpen(false);
+      if(document.activeElement?.classList.contains('app-nav-close'))requestAnimationFrame(()=>navigationTrigger.current?.focus());
+    };
+    queries.forEach(query=>query.addEventListener('change',update));
+    return ()=>queries.forEach(query=>query.removeEventListener('change',update));
+  },[]);
+  useEffect(()=>{if(mobileOpen)closeNavigation();},[location.pathname]);
+  useEffect(()=>{
+    if(!overlayOpen)return;
+    const main = document.querySelector<HTMLElement>('.app-main');
+    const previousInert = main?.inert ?? false, previousOverflow = document.body.style.overflow;
+    if(main)main.inert = true;
+    document.body.style.overflow = 'hidden';
+    requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>('.app-nav-close')?.focus());
+    return ()=>{if(main)main.inert=previousInert;document.body.style.overflow=previousOverflow;};
+  },[overlayOpen]);
+  const toggleNavigation=()=>{if(mobile)setMobileOpen(value=>!value);else setCollapsed(value=>!value);};
   const eventRoute=location.pathname.startsWith('/events')||(location.pathname.startsWith('/wells/')&&new URLSearchParams(location.search).has('event'));
   const forbidden = !routeAccess(principal, location.pathname);
   useEffect(() => {
@@ -59,16 +91,27 @@ export function AppLayout({supersetPilotEnabled = false}: {supersetPilotEnabled?
     : ITEMS.map(i => i.key).filter(k => k !== '/' && location.pathname.startsWith(k)).sort((a,b) => b.length-a.length)[0] ?? '/';
   const title = eventsOpen ? 'Уведомления' : eventRoute ? 'История событий' : location.pathname.startsWith('/telemetry/') ? 'Телеметрия' : location.pathname.startsWith('/wells/') ? 'Карточка скважины' : ITEMS.find(i => i.key === selectedKey)?.title;
   const group = MONITORING.some(i => i.key === selectedKey) ? 'Мониторинг' : selectedKey==='/events'?'Инструменты':'Система';
-  return <NotificationsPrivateContext.Provider value={{blocked:notifications.blocked,block:notifications.controller.deny,recheck:notifications.controller.refresh}}><NotificationNavigation.Provider value={{back:returnToNotifications,remember:id=>{sourceAction.current=id;},focusTarget:heading=>heading?.focus()}}><Layout hasSider className={`pulse-app${collapsed?'':' app-navigation-open'}`}>
-    <aside className="app-sidebar" aria-label="Навигация" onKeyDown={event=>{if(event.key==='Escape'){setCollapsed(true);document.querySelector<HTMLButtonElement>('.app-nav-toggle')?.focus();}}}>
+  return <NotificationsPrivateContext.Provider value={{blocked:notifications.blocked,block:notifications.controller.deny,recheck:notifications.controller.refresh}}><NotificationNavigation.Provider value={{back:returnToNotifications,remember:id=>{sourceAction.current=id;},focusTarget:heading=>heading?.focus()}}><Layout hasSider className={`pulse-app${!mobile && collapsed?' app-navigation-compact':''}${overlayOpen?' app-mobile-navigation-open':''}`} >
+    {overlayOpen && <button className="app-nav-backdrop" aria-label="Закрыть навигацию" tabIndex={-1} onClick={closeNavigation} />}
+    <aside className="app-sidebar" aria-label="Навигация" role={overlayOpen?'dialog':undefined} aria-modal={overlayOpen||undefined} aria-hidden={mobile&&!overlayOpen?true:undefined} onKeyDown={event=>{
+      if(!overlayOpen)return;
+      if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeNavigation();}
+      if(event.key==='Tab'){
+        const targets=Array.from(event.currentTarget.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex="0"]'));
+        const first=targets[0],last=targets.at(-1);
+        if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
+        else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
+      }
+    }}>
       <div className="app-sidebar-inner">
+        <Button type="text" className="app-nav-close app-icon-button" aria-label="Закрыть навигацию" icon={<CloseOutlined />} onClick={closeNavigation} />
         <Link to="/" className="app-brand" aria-label="Пульс скважины — обзор фонда"><img className="app-brand-mark" src="/figma/pulse-symbol.svg" alt="" aria-hidden="true" /><span><strong>Пульс скважины</strong><small>Мониторинг УЭЦН</small></span></Link>
         <nav id="pulse-main-navigation" aria-label="Основная навигация"><div className="app-nav-label">Мониторинг</div><Menu mode="inline" selectedKeys={[selectedKey]} items={MONITORING.filter(i => routeAccess(principal,i.key))} /><div className="app-nav-label app-nav-label-tools">Инструменты</div><Menu mode="inline" selectedKeys={[selectedKey]} items={TOOLS.filter(i => routeAccess(principal,i.key))} /></nav>
         <div className="app-sidebar-bottom"><WorkspaceProfile /></div>
       </div>
     </aside>
     <Layout className="app-main">
-      <Header className="app-header"><div className="app-header-context"><NavigationToggle collapsed={collapsed} showLabel onToggle={toggleNavigation} /><div className="app-breadcrumb">{group} / {title}</div><span className="app-mobile-brand">Пульс</span></div><Space size={12}>
+      <Header className="app-header"><div className="app-header-context"><NavigationToggle collapsed={mobile?!overlayOpen:collapsed} buttonRef={navigationTrigger} onToggle={toggleNavigation} /><div className="app-breadcrumb">{group} / {title}</div><span className="app-mobile-brand">Пульс</span></div><Space size={12}>
         <Tooltip title={dark?'Светлая тема':'Тёмная тема'}><Button className="app-icon-button" aria-label="Переключить тему" onClick={toggle} icon={dark?<BulbOutlined />:<MoonOutlined />} /></Tooltip>
         <NotificationBell buttonRef={bell} count={notifications.count} countError={notifications.countError} open={eventsOpen} onClick={()=>navigate('/notifications')}/>
         <div className="app-header-account"><WorkspaceProfile compact /></div>
