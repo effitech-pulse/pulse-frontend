@@ -1,3 +1,4 @@
+import {connectionWindowLabel, CONNECTION_WINDOW_HELP} from '@/lib/connectionWindow';
 import {LocalEntityTable} from '@/components/common/LocalEntityTable';
 import type {EntityField} from '@/components/common/LocalEntityTable';
 import { Alert, Button, Card, Collapse, Descriptions, Modal, Space, Tag, Typography } from 'antd';
@@ -54,7 +55,7 @@ export function MlRiskPage() {
     { title: 'Скважина', key: 'well', width: 165, render: (_, row) => row.app_well_id != null ? <Link to={`/wells/${row.app_well_id}${row.run_id != null ? `?run_id=${row.run_id}` : ''}`}>№ {metadata(row)?.well_number ?? '—'}<small className="pulse-cell-meta">ID Pulse {row.app_well_id}</small></Link> : 'Не сопоставлена' },
     { title: 'Модель', key: 'model', width: 150, sorter: (a,b) => (a.risk ?? -1) - (b.risk ?? -1), render: (_,row) => <><span className={row.risk === null ? 'pulse-muted' : row.tier === 'alert' ? 'pulse-danger' : row.tier === 'watch' ? 'pulse-warning' : 'pulse-success'}>{cohortStatusLabel(row)}</span>{row.risk !== null && <small className="pulse-cell-meta">Риск {(row.risk * 100).toFixed(1)}%</small>}</> },
     { title: 'Обработка', key: 'processing', width: 145, render: (_,row) => row.alert_id != null && row.alert_status ? <Tag color={PROCESSING[row.alert_status]?.color ?? 'default'}>{PROCESSING[row.alert_status]?.label ?? 'Статус не передан'}</Tag> : <span className="pulse-muted">Нет записи обработки</span> },
-    { title: 'Основание / окно', key: 'reason', render: (_,row) => <>{row.rule_findings.length ? row.rule_findings.join(' · ') : row.risk === null ? row.reason_code ?? 'Нет оценки' : `${row.windows_fired ?? '—'} из ${row.windows_total ?? '—'} окон сработало`}<small className="pulse-cell-meta">{row.window_end ? formatSnapshotTime(row.window_end) : 'Дата окна не передана'}{row.data_ok === false ? ' · есть пропуски' : row.data_ok === null ? ' · полнота неизвестна' : ''}</small></> },
+    { title: 'Основание / окно', key: 'reason', render: (_,row) => <>{row.rule_findings.length ? row.rule_findings.join(' · ') : row.risk === null ? row.reason_code ?? 'Нет оценки' : `${row.windows_fired ?? '—'} из ${row.windows_total ?? '—'} окон сработало`}<small className="pulse-cell-meta">{row.window_end ? formatSnapshotTime(row.window_end) : 'Дата окна не передана'} · {connectionWindowLabel(row.data_ok)}</small></> },
     { title: 'Ответственный за скважину', key: 'owner', width: 170, render: (_,row) => metadata(row)?.responsible || 'Не назначен' },
     { title: 'Действие', key: 'action', width: 115, render: (_,row) => <Button type="link" onClick={() => setExplainWell(row)}>{row.alert_status === 'new' ? 'Проверить' : row.alert_status === 'acknowledged' ? 'Продолжить' : 'Открыть'}</Button> },
   ];
@@ -82,7 +83,7 @@ export function MlRiskPage() {
         {reviewPath !== null && <ReviewPanel key={reviewPath} path={reviewPath} />}
         <div><Typography.Text strong>{cohortStatusLabel(explainWell)}{explainWell.risk !== null ? ` · риск ${(explainWell.risk*100).toFixed(1)}%` : ''}</Typography.Text><p className="pulse-monitoring-caption">Сохранённый ярус и заключение технолога независимы.</p></div>
         {explainWell.rule_findings.length > 0 && <Space wrap>{explainWell.rule_findings.map(finding=><Tag key={finding}>{finding}</Tag>)}</Space>}
-        {explainWell.data_ok === false && <Alert type="warning" showIcon message="В последнем окне есть пропуски" description="Ярус опирается на историю наблюдения. Полнота последнего окна не подтверждает текущую связь с установкой." />}
+        <Alert type={explainWell.data_ok === false ? "warning" : "info"} showIcon message={connectionWindowLabel(explainWell.data_ok)} description={<>{explainWell.window_end ? formatSnapshotTime(explainWell.window_end) : "Дата окна не передана"}. {CONNECTION_WINDOW_HELP}</>} />
         {explainWell.risk === null ? <Alert type="info" message={cohortStatusLabel(explainWell)} description={explainWell.reason_code} /> : <ExplainBars wellId={explainWell.well_id} contributions={explainWell.contributions} windowKind={explainWell.explanation_window_kind} windowEnd={explainWell.explanation_window_end} />}
         <Typography.Text type="secondary">Зарегистрированный исход по КРС: {explainWell.true_failure_type_name ? FAILURE_TYPE_RU[explainWell.true_failure_type_name] ?? explainWell.true_failure_type_name : 'Не передан'}{explainWell.true_failure_at ? ` · ${formatSnapshotTime(explainWell.true_failure_at)}` : ''}</Typography.Text>
       </div>}

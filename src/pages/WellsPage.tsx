@@ -1,3 +1,4 @@
+import {connectionWindowLabel} from '@/lib/connectionWindow';
 import {LocalEntityTable} from '@/components/common/LocalEntityTable';
 import type {EntityField} from '@/components/common/LocalEntityTable';
 import {applyTableQuery} from '@/lib/tableQuery';
@@ -242,7 +243,7 @@ export function WellsPage({ management = false, assessment = 'all' }: { manageme
     { title: 'Скважина', key: 'well', width: 180, render: (_, well) => <Link to={`/wells/${well.id}${assessments.get(String(well.id))?.run_id != null ? `?run_id=${assessments.get(String(well.id))!.run_id}` : ''}`}>№ {well.well_number ?? '—'}<small className="pulse-cell-meta">ID Pulse {well.id}</small></Link> },
     { title: 'Цех', key: 'department', width: 150, render: (_, well) => <span className="sensitive">{deptLabel(well.department)}</span> },
     { title: 'Оценка модели', key: 'assessment', width: 180, render: (_, well) => { const result = assessments.get(String(well.id)); return <span className={result?.risk == null ? 'pulse-muted' : result.tier === 'alert' ? 'pulse-danger' : result.tier === 'watch' ? 'pulse-warning' : 'pulse-success'}>{result ? cohortStatusLabel(result) : ml.isError ? 'Не удалось загрузить' : ml.isLoading ? 'Загрузка…' : 'Без оценки'}</span>; } },
-    { title: 'Режим / данные', key: 'data', render: (_, well) => { const result = assessments.get(String(well.id)); return <>{well.active ? 'Активна в реестре' : 'Неактивна в реестре'}<small className="pulse-cell-meta">{result?.data_ok === false ? 'В последнем окне есть пропуски' : result?.data_ok === true ? 'Последнее окно полное' : 'Качество окна неизвестно'}</small></>; } },
+    { title: 'Режим / данные', key: 'data', render: (_, well) => { const result = assessments.get(String(well.id)); return <>{well.active ? 'Активна в реестре' : 'Неактивна в реестре'}<small className="pulse-cell-meta">{connectionWindowLabel(result?.data_ok)}</small></>; } },
     { title: 'Период данных', key: 'updated', width: 145, render: (_, well) => { const date = assessments.get(String(well.id))?.window_end; return date ? dayjs(date).format('DD.MM.YYYY') : '—'; } },
     { title: 'Действие', key: 'actions', width: 120, align: 'right', render: (_, well) => <Link to={`/wells/${well.id}${assessments.get(String(well.id))?.run_id != null ? `?run_id=${assessments.get(String(well.id))!.run_id}` : ''}`}>Открыть</Link> },
   ];
@@ -259,7 +260,7 @@ export function WellsPage({ management = false, assessment = 'all' }: { manageme
    ]:[
     {key:'assessment',label:'Оценка модели',kind:'enum' as const,options:[{value:0,label:'Норма'},{value:1,label:'Наблюдение'},{value:2,label:'Тревога'},{value:null,label:'Без оценки'}],read:(r:Well)=>{const v=assessments.get(String(r.id));return v?.risk==null?null:v.tier==='alert'?2:v.tier==='watch'?1:0;}},
     {key:'active',label:'Активность',column:'Режим / данные',primary:true,kind:'boolean' as const,read:(r:Well)=>r.active},
-    {key:'data_ok',label:'Полнота окна',column:'Режим / данные',kind:'boolean' as const,read:(r:Well)=>assessments.get(String(r.id))?.data_ok??null},
+    {key:'data_ok',label:'Проверка связи в последнем окне',column:'Режим / данные',kind:'boolean' as const,read:(r:Well)=>assessments.get(String(r.id))?.data_ok??null},
     {key:'window_end',label:'Период данных',kind:'datetime' as const,read:(r:Well)=>assessments.get(String(r.id))?.window_end??null},
    ]),
   ];

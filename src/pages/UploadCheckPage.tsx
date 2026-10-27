@@ -3,13 +3,14 @@ import { useRef, useState } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
 import { apiClient, toApiError } from '@/api/client';
 import type { MlContribution } from '@/api/ml';
+import type {TelemetryScore} from '@/api/integrations';
 import { RiskHistoryChart } from '@/components/ml/RiskHistoryChart';
 import { ExplainBars } from '@/components/ml/ExplainBars';
 import { formatSnapshotTime } from '@/lib/displayTime';
 import {useFileCapabilities} from '@/hooks/useFileJobs';
 import {FileJobUpload} from '@/components/telemetry/FileJobUpload';
 
-export interface UploadResult {
+export interface UploadResult extends Pick<TelemetryScore, 'last_window_data_ok' | 'last_window_rule_findings'> {
   filename: string;
   verdict: 'alert' | 'watch' | 'norm' | 'insufficient';
   windows_running?: number;
