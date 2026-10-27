@@ -42,6 +42,7 @@ export function OrganizationTree({ data }: { data: Snapshot }) {
     const [offsets,setOffsets]=useState<Map<string,ChartPoint>>(()=>new Map());
     const [moving,setMoving]=useState<string|null>(null);
     const suppressPlacementClick=useRef(false);
+    const surfaceDrag=useRef<{key:string;pointer:number;x:number;y:number;started:boolean}|null>(null);
     const placement=useRef<{key:string;before:Map<string,ChartPoint>;pointer?:number;dragged?:boolean;x:number;y:number}|null>(null);
     if (snapshot !== data) {
         const allKeys = new Set(data.organizations.flatMap(org => [org.key, ...org.divisions.flatMap(div => [div.key, ...div.departments.map(dept => dept.key)])]));
@@ -52,7 +53,7 @@ export function OrganizationTree({ data }: { data: Snapshot }) {
         const parents = new Map(full.map(item => [item.key, item]));
         while (row?.parent) { nextExpanded.add(row.parent); row = parents.get(row.parent); }
         const restore = typeof document !== 'undefined' && !!container.current?.contains(document.activeElement);
-        const survivingKeys=new Set(full.map(row=>row.key));setOffsets(current=>new Map([...current].filter(([key])=>survivingKeys.has(key))));setMoving(null);placement.current=null;
+        const survivingKeys=new Set(full.map(row=>row.key));setOffsets(current=>new Map([...current].filter(([key])=>survivingKeys.has(key))));setMoving(null);placement.current=null;surfaceDrag.current=null;
         setSnapshot(data); setExpanded(nextExpanded); setActive(next); setHeights(new Map());
         setIntent(next ? { key: next, mode: surviving ? 'reveal' : 'initial', focus: restore } : null);
         anchor.current = null; measurements.current.clear();
@@ -170,13 +171,47 @@ export function OrganizationTree({ data }: { data: Snapshot }) {
     function finishPlacement(cancel=false){
         const key=placement.current?.key;
         if(cancel&&placement.current)setOffsets(placement.current.before);
-        placement.current=null;setMoving(null);releaseIntent();
+        placement.current=null;surfaceDrag.current=null;setMoving(null);releaseIntent();
         if(cancel&&key)setIntent({key,mode:'handle',focus:false});
+    }
+    function movePlacement(event:PointerEvent<HTMLElement>){
+        const current=placement.current;
+        if(!current||current.pointer!==event.pointerId)return;
+        if(!current.dragged&&Math.hypot(event.clientX-current.x,event.clientY-current.y)<5)return;
+        current.dragged=true;event.stopPropagation();
+        setOffsets(moveChartCard(baseLayout,current.before,current.key,{x:(event.clientX-current.x)/zoom,y:(event.clientY-current.y)/zoom}));
+    }
+    function surfaceDown(card:ChartCard,event:PointerEvent<HTMLElement>){
+        if(event.button!==0||event.isPrimary===false)return;
+        event.stopPropagation();
+        if(surfaceDrag.current?.started)return;
+        surfaceDrag.current=null;
+        if((event.target as Element).closest('a,button,input,select,textarea,[contenteditable="true"],[role="button"]'))return;
+        surfaceDrag.current={key:card.key,pointer:event.pointerId,x:event.clientX,y:event.clientY,started:false};
+    }
+    function surfaceMove(event:PointerEvent<HTMLElement>){
+        const pending=surfaceDrag.current;
+        if(!pending||pending.pointer!==event.pointerId)return;
+        if(event.buttons===0){if(!pending.started)surfaceDrag.current=null;return;}
+        if(!pending.started){
+            if(Math.hypot(event.clientX-pending.x,event.clientY-pending.y)<5)return;
+            pending.started=true;startPlacement(pending.key,event);
+            if(placement.current){placement.current.x=pending.x;placement.current.y=pending.y;}
+        }
+        event.preventDefault();movePlacement(event);
+    }
+    function surfaceEnd(event:PointerEvent<HTMLElement>,cancel=false){
+        const pending=surfaceDrag.current;
+        if(!pending||pending.pointer!==event.pointerId)return;
+        surfaceDrag.current=null;
+        if(!pending.started)return;
+        event.stopPropagation();event.preventDefault();finishPlacement(cancel);
+        if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);
     }
     function placementHandle(card:ChartCard){
         return <Button className="organization-card-drag" type="text" icon={<HolderOutlined/>} aria-label={`Переместить карточку: ${card.row.employee?.name??card.row.label}`} aria-pressed={moving===card.key} aria-describedby="organization-placement-help"
           onPointerDown={event=>startPlacement(card.key,event)}
-          onPointerMove={event=>{const current=placement.current;if(!current||current.pointer!==event.pointerId)return;if(!current.dragged&&Math.hypot(event.clientX-current.x,event.clientY-current.y)<5)return;current.dragged=true;event.stopPropagation();setOffsets(moveChartCard(baseLayout,current.before,current.key,{x:(event.clientX-current.x)/zoom,y:(event.clientY-current.y)/zoom}));}}
+          onPointerMove={movePlacement}
           onPointerUp={event=>{if(placement.current?.pointer!==event.pointerId)return;event.stopPropagation();suppressPlacementClick.current=true;if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);if(placement.current?.dragged)finishPlacement();else if(placement.current)placement.current.pointer=undefined;}}
           onPointerCancel={()=>finishPlacement(true)}
           onClick={()=>{if(suppressPlacementClick.current){suppressPlacementClick.current=false;return;}if(!placement.current)startPlacement(card.key);}}
@@ -192,7 +227,7 @@ export function OrganizationTree({ data }: { data: Snapshot }) {
                 <Button onClick={center}>По центру</Button><Button onClick={()=>{finishPlacement();setOffsets(new Map());setZoom(1);setIntent(rows[0]?{key:rows[0].key,mode:'initial',focus:false}:null);}}>Сбросить размещение</Button>
             </div>
         </div>
-        <p className="organization-tree-hint">Перемещение меняет только расположение карточек. Рабочая принадлежность сохраняется. Перетаскивайте фон для перемещения схемы.</p>
+        <p className="organization-tree-hint">Перетаскивайте карточку за свободную поверхность или текст. Ссылки и кнопки выполняют свои действия. Рабочая принадлежность сохраняется. Перетаскивайте фон для перемещения схемы.</p>
         {moving?<div className="organization-placement-controls" role="group" aria-label="Перемещение выбранной карточки">
             {([{label:'Влево',x:-16,y:0},{label:'Вправо',x:16,y:0},{label:'Вверх',x:0,y:-16},{label:'Вниз',x:0,y:16}]).map(delta=><Button key={delta.label} onClick={()=>setOffsets(current=>moveChartCard(baseLayout,current,moving,delta))}>{delta.label}</Button>)}
             <Button onClick={()=>finishPlacement()}>Готово</Button><Button onClick={()=>finishPlacement(true)}>Отменить перемещение</Button>
@@ -210,20 +245,37 @@ export function OrganizationTree({ data }: { data: Snapshot }) {
                     </svg>
                     {visible.cards.map(card => {
                         const row = card.row;
-                        const attributes = { role: 'treeitem', tabIndex: active === row.key ? 0 : -1, 'aria-level': row.depth + 1, 'aria-posinset': row.position, 'aria-setsize': row.siblings, onFocus: () => setActive(row.key), onKeyDown: (event: KeyboardEvent<HTMLElement>) => keyboard(event, row) };
+                        const attributes = { role: 'treeitem', tabIndex: active === row.key ? 0 : -1, 'aria-level': row.depth + 1, 'aria-posinset': row.position, 'aria-setsize': row.siblings,
+                            'aria-describedby':'organization-placement-help', 'data-moving':moving===row.key,
+                            onFocus:()=>setActive(row.key),
+                            onPointerDown:(event:PointerEvent<HTMLElement>)=>surfaceDown(card,event),onPointerMove:surfaceMove,
+                            onPointerUp:(event:PointerEvent<HTMLElement>)=>surfaceEnd(event),onPointerCancel:(event:PointerEvent<HTMLElement>)=>surfaceEnd(event,true),
+                            onLostPointerCapture:(event:PointerEvent<HTMLElement>)=>surfaceEnd(event,true),
+                            onPointerLeave:()=>{if(surfaceDrag.current&&!surfaceDrag.current.started)surfaceDrag.current=null;},
+                            onKeyDown:(event:KeyboardEvent<HTMLElement>)=>{
+                                if(event.key==='Escape'&&surfaceDrag.current?.key===row.key){
+                                    event.preventDefault();event.stopPropagation();
+                                    const pointer=surfaceDrag.current.pointer;finishPlacement(true);
+                                    if(event.currentTarget.hasPointerCapture(pointer))event.currentTarget.releasePointerCapture(pointer);
+                                    return;
+                                }
+                                if((event.key==='Enter'||event.key===' ')&&event.target===event.currentTarget){event.preventDefault();event.currentTarget.querySelector<HTMLElement>('a[href],button')?.click();return;}
+                                keyboard(event,row);
+                            }
+                        };
                         const controlRef = (element: HTMLElement | null) => { if (element) controls.current.set(row.key, element); else controls.current.delete(row.key); };
                         return <MeasuredCard key={row.key} card={card} zoom={zoom} measure={measure} handle={placementHandle(card)}>
-                            {row.employee ? <Link {...attributes} ref={controlRef} to={`/people/${row.employee.id}`} className="organization-tree-leaf organization-chart-card">
-                                <span className="organization-chart-level">Сотрудник</span><span className="organization-tree-name">{row.employee.name}</span>
+                            {row.employee ? <div {...attributes} ref={controlRef} className="organization-tree-leaf organization-chart-card">
+                                <span className="organization-chart-level">Сотрудник</span><Link to={`/people/${row.employee.id}`} className="organization-tree-name">{row.employee.name}</Link>
                                 <span className="organization-tree-title">{row.employee.job_title ?? 'Должность не указана'}</span>
                                 {!row.employee.active && <span className="organization-tree-title">Учётная запись отключена</span>}
-                            </Link> : <button {...attributes} ref={controlRef} type="button" aria-expanded={expanded.has(row.key)} className="organization-tree-branch organization-chart-card" onClick={() => {
-                                setActive(row.key); setExpanded(current => { const next = new Set(current); if (next.has(row.key)) next.delete(row.key); else next.add(row.key); return next; });
-                                setIntent({ key: row.key, mode: 'reveal', focus: false });
-                            }}>
+                            </div> : <div {...attributes} ref={controlRef} aria-expanded={expanded.has(row.key)} className="organization-tree-branch organization-chart-card">
                                 <span className="organization-chart-level">{row.level}{row.unlinked ? ' · Не связано со справочником' : ''}{row.empty ? ' · Не заполнено' : ''}</span><span className="organization-tree-branch-label">{row.label}</span>
-                                <span className="organization-chart-footer"><span className="organization-tree-meta">{countLabel(row.count)}</span><span className="organization-chart-disclosure" aria-hidden="true">{expanded.has(row.key) ? 'Скрыть' : 'Показать'}</span></span>
-                            </button>}
+                                <span className="organization-chart-footer"><span className="organization-tree-meta">{countLabel(row.count)}</span><button type="button" className="organization-chart-disclosure" aria-label={`${expanded.has(row.key)?'Скрыть':'Показать'}: ${row.label}`} onClick={()=>{
+                                    setActive(row.key);setExpanded(current=>{const next=new Set(current);if(next.has(row.key))next.delete(row.key);else next.add(row.key);return next;});
+                                    setIntent({key:row.key,mode:'reveal',focus:false});
+                                }}>{expanded.has(row.key)?'Скрыть':'Показать'}</button></span>
+                            </div>}
                         </MeasuredCard>;
                     })}
                 </div>

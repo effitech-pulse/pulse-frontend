@@ -275,3 +275,10 @@
 .organization-chart-card {padding-right:44px;}
 .organization-placement-controls {display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
 .organization-placement-controls .ant-btn {min-height:44px;}
+
+/* The card surface moves the local layout; inner actions remain native controls. */
+.organization-chart-card {cursor:grab;touch-action:none;user-select:none;}
+.organization-chart-card[data-moving="true"] {cursor:grabbing;}
+.organization-chart-card a {cursor:pointer;touch-action:manipulation;}
+.organization-chart-disclosure {appearance:none;border:0;border-radius:4px;background:transparent;padding:0 4px;min-height:44px;font-family:inherit;cursor:pointer;touch-action:manipulation;}
+.organization-chart-card :is(a,button):focus-visible {outline:2px solid var(--pulse-blue);outline-offset:2px;}
