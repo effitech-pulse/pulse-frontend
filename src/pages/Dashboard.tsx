@@ -1,5 +1,5 @@
 import {connectionWindowLabel, CONNECTION_WINDOW_HELP, connectionWindowSummary} from '@/lib/connectionWindow';
-import {overviewResultLabel,overviewResultColor,overviewReason} from '@/lib/overviewPresentation';
+import {overviewResultLabel,overviewResultColor,overviewReason,ruleFindingsCaption} from '@/lib/overviewPresentation';
 import { Alert, Button, Card, Empty, Modal, Space, Tag, Typography } from 'antd';
 import { MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
@@ -42,7 +42,7 @@ export function Dashboard() {
     { title: 'Скважина', key: 'well', width: 160, render: (_,w) => <Link to={`/wells/${w.app_well_id}${w.run_id != null ? `?run_id=${w.run_id}` : ''}`}>№ {wellMap.get(String(w.app_well_id))?.well_number || w.app_well_id}<small className="pulse-cell-meta">ID Pulse {w.app_well_id}</small></Link> },
     { title: 'Цех', key: 'department', width: 140, ellipsis: true, render: (_,w) => {const code=wellMap.get(String(w.app_well_id))?.department;return <span className="sensitive">{departments.data?.find(d=>d.id===code)?.name ?? code ?? '—'}</span>;} },
     { title: 'Результат', key: 'status', width: 180, render: (_,w) => <span>{resultLabel(w)}</span> },
-    { title: 'Основание оценки', key: 'reason', render: (_,w) => <>{reasonLabel(w)}<small className="pulse-cell-meta">Последний риск {w.risk === null ? '—' : (w.risk*100).toFixed(1)}% · {connectionWindowLabel(w.data_ok)}</small></> },
+    { title: 'Основание оценки', key: 'reason', render: (_,w) => <>{ruleFindingsCaption(w) && <small className="pulse-cell-meta">{ruleFindingsCaption(w)}</small>}{reasonLabel(w)}<small className="pulse-cell-meta">Последний риск {w.risk === null ? '—' : (w.risk*100).toFixed(1)}% · {connectionWindowLabel(w.data_ok)}</small></> },
     { title: 'Период данных', dataIndex: 'window_end', width: 125, render: value => value ? dayjs(value).format('DD.MM.YYYY') : '—' },
     { title: '', key: 'action', width: 110, render: (_,w) => <Space><Link to={`/wells/${w.app_well_id}${w.run_id != null ? `?run_id=${w.run_id}` : ''}`}>Открыть</Link>{w.risk!==null?<Button type="text" size="small" aria-label={`Объяснение оценки ID Pulse ${w.app_well_id}`} onClick={()=>setExplainWell(w)} icon={<MoreOutlined />} />:null}</Space> },
   ];

@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import {loadDependency} from './load-dependency.mjs';
 const parent=new URL('../src/index.ts',import.meta.url).pathname;
 test('normal, zero, watch and alert use truthful shared result labels and reason text',()=>{
- const {overviewResultLabel,overviewResultColor,overviewReason}=loadDependency('@/lib/overviewPresentation',parent,{});
+ const {overviewResultLabel,overviewResultColor,overviewReason,ruleFindingsCaption}=loadDependency('@/lib/overviewPresentation',parent,{});
  const row={status:'scored',tier:null,risk:0,rule_findings:[],windows_fired:0,windows_total:10};
+ assert.equal(ruleFindingsCaption(row),null);assert.equal(ruleFindingsCaption({...row,data_ok:true,rule_findings:['Деградация изоляции']}),'Сработавшие правила');
  assert.equal(overviewResultLabel(row),'Рассчитано');assert.equal(overviewResultColor(row),undefined);
  assert.equal(overviewResultLabel({...row,tier:'watch'}),'Наблюдение');assert.equal(overviewResultColor({...row,tier:'watch'}),'gold');
  assert.equal(overviewResultLabel({...row,tier:'alert'}),'Тревога');assert.equal(overviewResultColor({...row,tier:'alert'}),'red');

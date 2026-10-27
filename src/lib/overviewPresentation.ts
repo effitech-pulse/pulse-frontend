@@ -15,3 +15,8 @@ export function overviewReason(row:MlDisplayWell):string {
  if(row.status==='error')return 'Результат не сформирован';
  return row.windows_total!==null?`${row.windows_fired??'—'} из ${row.windows_total} окон выше порога`:row.reason_code??'Сохранённый результат';
 }
+
+/** Findings describe deterministic rules, independently of the model risk. */
+export function ruleFindingsCaption(row: Pick<MlDisplayWell, 'rule_findings'>): string | null {
+ return row.rule_findings.length ? 'Сработавшие правила' : null;
+}
