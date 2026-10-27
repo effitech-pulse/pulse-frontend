@@ -55,32 +55,47 @@ export function AppLayout({supersetPilotEnabled = false}: {supersetPilotEnabled?
   const [collapsed, setCollapsed] = useState(()=>navigationMode() !== 'desktop');
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigationTrigger = useRef<HTMLButtonElement>(null);
-  const mobile = mode === 'mobile', overlayOpen = mobile && mobileOpen;
+  const navigationPanel = useRef<HTMLElement>(null), openedPath = useRef(location.pathname), mobileOverlay = useRef(false);
+  const mobile = mode === 'mobile', overlayOpen = mobile && mobileOpen && openedPath.current === location.pathname;
+  mobileOverlay.current = overlayOpen;
+  const restoreNavigationFocus = (previous: Element | null) => requestAnimationFrame(()=>{
+    const active = document.activeElement;
+    if(active === previous || active === document.body)navigationTrigger.current?.focus();
+  });
   const closeNavigation = () => {
+    const previous = document.activeElement;
     setMobileOpen(false);
-    requestAnimationFrame(()=>navigationTrigger.current?.focus());
+    restoreNavigationFocus(previous);
   };
   useEffect(()=>{
     const queries = [window.matchMedia('(max-width:767px)'), window.matchMedia('(max-width:1023px)')];
     const update = () => {
       const next = navigationMode();
+      const active = document.activeElement;
+      const owned = !!active && navigationPanel.current?.contains(active);
+      const willHideFocus = owned && (next === 'mobile' || mobileOverlay.current || (next === 'compact' && active?.closest('.app-sidebar-bottom')));
       setMode(next); setCollapsed(next !== 'desktop'); setMobileOpen(false);
-      if(document.activeElement?.classList.contains('app-nav-close'))requestAnimationFrame(()=>navigationTrigger.current?.focus());
+      if(willHideFocus)restoreNavigationFocus(active);
     };
     queries.forEach(query=>query.addEventListener('change',update));
     return ()=>queries.forEach(query=>query.removeEventListener('change',update));
   },[]);
-  useEffect(()=>{if(mobileOpen)closeNavigation();},[location.pathname]);
+  useEffect(()=>{
+    if(!mobileOpen)return;
+    setMobileOpen(false);
+    requestAnimationFrame(()=>{
+      const active = document.activeElement;
+      if(navigationPanel.current?.contains(active) || active === document.body)navigationTrigger.current?.focus();
+    });
+  },[location.pathname]);
   useEffect(()=>{
     if(!overlayOpen)return;
-    const main = document.querySelector<HTMLElement>('.app-main');
-    const previousInert = main?.inert ?? false, previousOverflow = document.body.style.overflow;
-    if(main)main.inert = true;
+    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>('.app-nav-close')?.focus());
-    return ()=>{if(main)main.inert=previousInert;document.body.style.overflow=previousOverflow;};
+    requestAnimationFrame(()=>{if(mobileOverlay.current)document.querySelector<HTMLButtonElement>('.app-nav-close')?.focus();});
+    return ()=>{document.body.style.overflow=previousOverflow;};
   },[overlayOpen]);
-  const toggleNavigation=()=>{if(mobile)setMobileOpen(value=>!value);else setCollapsed(value=>!value);};
+  const toggleNavigation=()=>{if(mobile){openedPath.current=location.pathname;setMobileOpen(!overlayOpen);}else setCollapsed(value=>!value);};
   const eventRoute=location.pathname.startsWith('/events')||(location.pathname.startsWith('/wells/')&&new URLSearchParams(location.search).has('event'));
   const forbidden = !routeAccess(principal, location.pathname);
   useEffect(() => {
@@ -93,7 +108,7 @@ export function AppLayout({supersetPilotEnabled = false}: {supersetPilotEnabled?
   const group = MONITORING.some(i => i.key === selectedKey) ? 'Мониторинг' : selectedKey==='/events'?'Инструменты':'Система';
   return <NotificationsPrivateContext.Provider value={{blocked:notifications.blocked,block:notifications.controller.deny,recheck:notifications.controller.refresh}}><NotificationNavigation.Provider value={{back:returnToNotifications,remember:id=>{sourceAction.current=id;},focusTarget:heading=>heading?.focus()}}><Layout hasSider className={`pulse-app${!mobile && collapsed?' app-navigation-compact':''}${overlayOpen?' app-mobile-navigation-open':''}`} >
     {overlayOpen && <button className="app-nav-backdrop" aria-label="Закрыть навигацию" tabIndex={-1} onClick={closeNavigation} />}
-    <aside className="app-sidebar" aria-label="Навигация" role={overlayOpen?'dialog':undefined} aria-modal={overlayOpen||undefined} aria-hidden={mobile&&!overlayOpen?true:undefined} onKeyDown={event=>{
+    <aside ref={navigationPanel} className="app-sidebar" aria-label="Навигация" role={overlayOpen?'dialog':undefined} aria-modal={overlayOpen||undefined} aria-hidden={mobile&&!overlayOpen?true:undefined} onKeyDown={event=>{
       if(!overlayOpen)return;
       if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeNavigation();}
       if(event.key==='Tab'){
@@ -110,7 +125,7 @@ export function AppLayout({supersetPilotEnabled = false}: {supersetPilotEnabled?
         <div className="app-sidebar-bottom"><WorkspaceProfile /></div>
       </div>
     </aside>
-    <Layout className="app-main">
+    <Layout className="app-main" {...(overlayOpen ? {inert: ''} : {})}>
       <Header className="app-header"><div className="app-header-context"><NavigationToggle collapsed={mobile?!overlayOpen:collapsed} buttonRef={navigationTrigger} onToggle={toggleNavigation} /><div className="app-breadcrumb">{group} / {title}</div><span className="app-mobile-brand">Пульс</span></div><Space size={12}>
         <Tooltip title={dark?'Светлая тема':'Тёмная тема'}><Button className="app-icon-button" aria-label="Переключить тему" onClick={toggle} icon={dark?<BulbOutlined />:<MoonOutlined />} /></Tooltip>
         <NotificationBell buttonRef={bell} count={notifications.count} countError={notifications.countError} open={eventsOpen} onClick={()=>navigate('/notifications')}/>
