@@ -6,7 +6,7 @@ import { Alert, App, Button, Drawer, Skeleton, Space } from 'antd';
 import { LoadingOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { useBlocker, useSearchParams, useNavigate } from 'react-router-dom';
+import { useBlocker, useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { managementApi, type Account, type AccessChange, type AccessPreviewResponse, type GroupChange, type RoleChange, type UserChange } from '@/api/access';
 import { useAuth } from '@/auth/AuthProvider';
@@ -29,6 +29,7 @@ const tabs: {
 }[] = [{ key: 'users', label: 'Пользователи', permission: 'users.read' }, { key: 'groups', label: 'Группы пользователей', permission: 'groups.read' }, { key: 'roles', label: 'Роли', permission: 'roles.read' }];
 export function AccountsPage({userEditorID}: {userEditorID?:string} = {}) {
     const navigate = useNavigate();
+    const location = useLocation();
     const auth = useAuth();
     const { can, principal, privateEpoch, capturePrivate, refreshSession } = auth;
     const client = useQueryClient();
@@ -95,8 +96,8 @@ export function AccountsPage({userEditorID}: {userEditorID?:string} = {}) {
     useEffect(() => { if (modern && tab && params.get('tab') !== tab) {
         const p = new URLSearchParams(params);
         p.set('tab', tab);
-        setParams(p, { replace: true });
-    } }, [modern, tab, params, setParams]);
+        navigate({pathname:location.pathname,search:`?${p}`,hash:location.hash}, {replace:true,state:location.state});
+    } }, [modern, tab, params, navigate, location]);
     useEffect(() => {
         if (error instanceof AccessFieldError) {
             const input = document.getElementById(`access-field-${error.field}`);
