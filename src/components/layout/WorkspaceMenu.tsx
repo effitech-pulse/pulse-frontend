@@ -1,4 +1,5 @@
-import { App, Button, Descriptions, Drawer, Space } from 'antd';
+import { App, Button, Dropdown } from 'antd';
+import { MoreOutlined, UserOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { roleLabels, type Principal } from '@/api/access';
@@ -20,23 +21,17 @@ export function ownProfileLocation(principal: Pick<Principal,'access_id'|'accoun
   return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? `/people/${id}` : null;
 }
 
-export function WorkspaceProfile({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { principal, mode, canAny, logout } = useAuth();
+/** Name opens the profile; a separate native menu owns logout. */
+export function WorkspaceProfile({ compact = false }: { compact?: boolean }) {
+  const { principal, mode, logout } = useAuth();
   const { message } = App.useApp();
-  const access=profileAccessSummary(principal);
-  const ownProfile=ownProfileLocation(principal);
-  return <Drawer title="Мой профиль" open={open} onClose={onClose}>
-    <Descriptions column={1} layout="vertical" items={[
-      { key: 'name', label: 'Имя', children: principal?.name },
-      { key: 'role', label: access.label, children: <div><div>{access.roles}</div>{access.groups!==null&&<div>Группы: {access.groups}</div>}</div> },
-      { key: 'mode', label: 'Доступ', children: mode === 'local' ? 'Личная учётная запись' : 'Общее рабочее пространство' },
-      { key: 'ngdu', label: 'НГДУ', children: principal?.scope.ngdus?.join(', ') ?? 'Все разрешённые НГДУ' },
-      { key: 'departments', label: 'Цеха', children: principal?.scope.departments?.join(', ') ?? 'Все разрешённые цеха' },
-    ]} />
-    <Space direction="vertical" size={20}>
-      {mode === 'local' && principal?.mechanism === 'session' && ownProfile && <Link to={ownProfile} onClick={onClose}>Мой профиль сотрудника →</Link>}
-      {canAny(['users.read'],['groups.read'],['roles.read']) && <Link to="/system/access" onClick={onClose}>Управление пользователями и доступом →</Link>}
-      {mode === 'local' && <Button onClick={() => { void logout().then(onClose).catch(error => message.error(toApiError(error).message)); }}>Выйти из аккаунта</Button>}
-    </Space>
-  </Drawer>;
+  const ownProfile = ownProfileLocation(principal);
+  const items = [
+    ...(mode === 'local' && ownProfile ? [{key:'profile',label:<Link to={ownProfile}>Мой профиль</Link>}] : []),
+    ...(mode === 'local' ? [{key:'logout',label:'Выйти',onClick:()=>{void logout().catch(error=>message.error(toApiError(error).message));}}] : []),
+  ];
+  return <div className={`app-profile-card${compact?' app-profile-compact':''}`}>
+    {ownProfile && mode === 'local' ? <Link className="app-profile-link" to={ownProfile} aria-label={`Мой профиль: ${principal?.name ?? ''}`}><UserOutlined className="app-profile-icon"/><span><strong>{principal?.name}</strong><small>Мой профиль</small></span></Link> : <span className="app-profile-link">Рабочее пространство</span>}
+    {items.length ? <Dropdown menu={{items}} trigger={['click']} placement="topRight"><Button type="text" aria-label="Открыть меню учётной записи" icon={compact?<UserOutlined/>:<MoreOutlined/>}/></Dropdown> : null}
+  </div>;
 }

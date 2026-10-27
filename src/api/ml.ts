@@ -123,7 +123,12 @@ export interface MlRun {
   id: number;
   started_at: string;
   finished_at: string | null;
-  status: 'running' | 'done' | 'error';
+  status: 'queued' | 'running' | 'done' | 'error';
+  state?: 'queued' | 'running' | 'success' | 'failed';
+  enqueued_at?: string | null;
+  execution_started_at?: string | null;
+  snapshot_id?: string | null;
+  failure_reason_code?: string | null;
   trigger: 'manual' | 'scheduled';
   wells_scored: number | null;
   alerts_count: number | null;
@@ -214,12 +219,12 @@ export const mlApi = {
     apiClient
       .get<MlWellsResponse>(`${V1}/ml/wells`, { params: { alert_only: alertOnly } })
       .then((r) => r.data),
-  snapshot: (runId: number) =>
-    apiClient.get<CohortWellsResponse>(`${V1}/ml/runs/${runId}/snapshot`).then(r => r.data),
+  snapshot: (runId: number, signal?: AbortSignal) =>
+    apiClient.get<CohortWellsResponse>(`${V1}/ml/runs/${runId}/snapshot`, {signal}).then(r => r.data),
   refresh: () =>
     apiClient.post<{ started: boolean }>(`${V1}/ml/wells/refresh`).then((r) => r.data),
-  runs: (limit = 20) =>
-    apiClient.get<MlRunsResponse>(`${V1}/ml/runs`, { params: { limit } }).then((r) => r.data),
+  runs: (limit = 20, signal?: AbortSignal) =>
+    apiClient.get<MlRunsResponse>(`${V1}/ml/runs`, { params: { limit }, signal }).then((r) => r.data),
   health: () => apiClient.get<MlHealth>(`${V1}/ml/health`).then((r) => r.data),
   history: (wellId: number, limit = 400) =>
     apiClient

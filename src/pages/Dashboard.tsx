@@ -1,5 +1,4 @@
-import { Alert, Button, Card, Collapse, Empty, Modal, Space, Table, Tag, Typography } from 'antd';
-import { Column, Pie } from '@ant-design/charts';
+import { Alert, Button, Card, Empty, Modal, Space, Tag, Typography } from 'antd';
 import { MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
@@ -7,65 +6,69 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/auth/AuthProvider';
-import { useFundFilters } from '@/theme/FundFilters';
 import { mlApi, type MlDisplayWell } from '@/api/ml';
 import { mlRows, mlScopedRows, mlSnapshotNotice } from '@/lib/mlSnapshot';
 import { formatSnapshotTime } from '@/lib/displayTime';
-import { incidentsApi } from '@/api/incidents';
 import { useMlRun } from '@/hooks/useMlRun';
 import { useDepartments, useWells } from '@/hooks/useWells';
-import { failureTypeRu } from '@/lib/labels';
 import { PageSpin } from '@/components/common/PageSpin';
 import { ExplainBars } from '@/components/ml/ExplainBars';
-import { FundFilterBar } from '@/components/layout/FundFilterBar';
+import {LocalEntityTable} from '@/components/common/LocalEntityTable';
 
 export function Dashboard() {
-  const { can,canFull } = useAuth(), { filters } = useFundFilters();
+  const { can,canFull } = useAuth();
   const wells = useWells(), departments = useDepartments();
   const ml = useQuery({ enabled:can('risks.read'), queryKey: ['ml-wells'], queryFn: () => mlApi.wells(false) });
-  const stats = useQuery({ enabled:can('incidents.read'), queryKey: ['incident-stats', filters], queryFn: () => incidentsApi.stats(filters) });
   const { running, lastRun, start } = useMlRun(ml.data ? (ml.data.profile === 'cohort' ? 'cohort' : 'research') : undefined);
   const [explainWell, setExplainWell] = useState<MlDisplayWell>();
   const [confirmRun, setConfirmRun] = useState(false);
-  const rows = mlScopedRows(mlRows(ml.data), wells.data ?? [], filters, ml.data?.profile === 'cohort');
-  const wellMap = useMemo(() => new Map([...(wells.data ?? []), ...mlRows(ml.data).flatMap(w => w.metadata ? [w.metadata] : [])].map(w => [w.id, w])), [wells.data, ml.data]);
+  const rows = mlScopedRows(mlRows(ml.data), wells.data ?? [], {search:'',sort:'id_asc'}, ml.data?.profile === 'cohort');
+  const wellMap = useMemo(() => new Map([...(wells.data ?? []), ...mlRows(ml.data).flatMap(w => w.metadata ? [w.metadata] : [])].map(w => [String(w.id), w])), [wells.data, ml.data]);
   const scored = rows.filter(w => w.risk !== null);
   const notice = mlSnapshotNotice(ml.data, lastRun);
   const readableNotice = ml.data?.profile === 'cohort' && ml.data.as_of ? notice?.replace(ml.data.as_of, formatSnapshotTime(ml.data.as_of)) : notice;
-  const alerts = scored.filter(w => w.tier === 'alert'), watches = scored.filter(w => w.tier === 'watch');
   // Ярус берётся из модели независимо от риска последнего окна и качества данных.
-  const attention = [...alerts, ...watches].sort((a,b) => Number(b.tier === 'alert') - Number(a.tier === 'alert') || (b.risk ?? -1) - (a.risk ?? -1));
+  const attention = rows;
+  const resultLabel=(w:MlDisplayWell)=>w.status==='insufficient'?'Недостаточно данных':w.status==='error'?'Ошибка обработки':w.status==='archived'?'В архиве':w.status==='inactive'?'Неактивна':w.status==='scored'?(w.tier==='alert'?'Тревога':w.tier==='watch'?'Наблюдение':'Рассчитано'):w.tier==='alert'?'Тревога':w.tier==='watch'?'Наблюдение':'Рассчитано';
+  const reasonLabel=(w:MlDisplayWell)=>w.status==='insufficient'?'Недостаточно данных для оценки':w.status==='error'?'Результат не сформирован':w.windows_total!==null?`${w.windows_fired??'—'} из ${w.windows_total} окон выше порога`:w.reason_code??'Сохранённый результат';
   const missing = scored.filter(w => w.data_ok === false).length;
   const unscored = ml.data?.profile === 'cohort' ? rows.length - scored.length : Math.max(0, (wells.data?.length ?? 0) - scored.length);
+  const insufficient = rows.filter(w=>w.status==='insufficient').length, errors=rows.filter(w=>w.status==='error').length;
   const knownQuality = scored.filter(w => w.data_ok !== null).length;
-  const quality = knownQuality ? ((knownQuality - missing) / knownQuality * 100).toFixed(1) : '—';
+  const selectedIDs=new Set(rows.map(w=>String(w.app_well_id)));
+  const outcomes=ml.data?.profile==='cohort'?ml.data.outcomes.filter(o=>selectedIDs.has(String(o.app_well_id))):[];
+  const starts=outcomes.flatMap(o=>o.bounds?[o.bounds.start]:[]).sort(),ends=outcomes.flatMap(o=>o.bounds?[o.bounds.end]:[]).sort();
+  const technical=outcomes.flatMap(o=>o.status==='scored'?[o.result]:[]);
   const columns: ColumnsType<MlDisplayWell> = [
-    { title: 'Скважина', key: 'well', width: 160, render: (_,w) => <Link to={`/wells/${w.app_well_id}${w.run_id != null ? `?run_id=${w.run_id}` : ''}`}>№ {wellMap.get(w.app_well_id!)?.well_number || w.app_well_id}<small className="pulse-cell-meta">ID Pulse {w.app_well_id}</small></Link> },
-    { title: 'Цех', key: 'department', width: 140, ellipsis: true, render: (_,w) => {const code=wellMap.get(w.app_well_id!)?.department;return <span className="sensitive">{departments.data?.find(d=>d.id===code)?.name ?? code ?? '—'}</span>;} },
-    { title: 'Состояние', key: 'tier', width: 150, render: (_,w) => <span className={`pulse-status pulse-status-${w.tier}`}>{w.tier==='alert'?'Тревога':'Наблюдение'}</span> },
-    { title: 'Основание оценки', key: 'reason', render: (_,w) => <>{w.rule_findings.length ? w.rule_findings.join(' · ') : `${w.windows_fired} из ${w.windows_total} окон выше порога`}<small className="pulse-cell-meta">Последний риск {w.risk === null ? '—' : (w.risk*100).toFixed(1)}%{w.data_ok === false?' · есть пропуски данных':w.data_ok === null?' · качество окна неизвестно':''}</small></> },
+    { title: 'Скважина', key: 'well', width: 160, render: (_,w) => <Link to={`/wells/${w.app_well_id}${w.run_id != null ? `?run_id=${w.run_id}` : ''}`}>№ {wellMap.get(String(w.app_well_id))?.well_number || w.app_well_id}<small className="pulse-cell-meta">ID Pulse {w.app_well_id}</small></Link> },
+    { title: 'Цех', key: 'department', width: 140, ellipsis: true, render: (_,w) => {const code=wellMap.get(String(w.app_well_id))?.department;return <span className="sensitive">{departments.data?.find(d=>d.id===code)?.name ?? code ?? '—'}</span>;} },
+    { title: 'Результат', key: 'status', width: 180, render: (_,w) => <span>{resultLabel(w)}</span> },
+    { title: 'Основание оценки', key: 'reason', render: (_,w) => <>{w.rule_findings.length ? w.rule_findings.join(' · ') : reasonLabel(w)}<small className="pulse-cell-meta">Последний риск {w.risk === null ? '—' : (w.risk*100).toFixed(1)}%{w.data_ok === false?' · есть пропуски данных':w.data_ok === null?' · качество окна неизвестно':''}</small></> },
     { title: 'Период данных', dataIndex: 'window_end', width: 125, render: value => value ? dayjs(value).format('DD.MM.YYYY') : '—' },
-    { title: '', key: 'action', width: 110, render: (_,w) => <Space><Link to={`/wells/${w.app_well_id}${w.run_id != null ? `?run_id=${w.run_id}` : ''}`}>Открыть</Link><Button type="text" size="small" aria-label={`Объяснение оценки ID Pulse ${w.app_well_id}`} onClick={()=>setExplainWell(w)} icon={<MoreOutlined />} /></Space> },
+    { title: '', key: 'action', width: 110, render: (_,w) => <Space><Link to={`/wells/${w.app_well_id}${w.run_id != null ? `?run_id=${w.run_id}` : ''}`}>Открыть</Link>{w.risk!==null?<Button type="text" size="small" aria-label={`Объяснение оценки ID Pulse ${w.app_well_id}`} onClick={()=>setExplainWell(w)} icon={<MoreOutlined />} />:null}</Space> },
   ];
   return <div className="pulse-stack pulse-overview">
     <div className="pulse-page-heading pulse-toolbar"><div><h1>Обзор фонда</h1><p title={notice ?? undefined}>{readableNotice ?? (lastRun ? `Последний расчёт ${formatSnapshotTime(lastRun.started_at)}` : 'Сохранённые оценки по доступным скважинам')}</p></div>{canFull('runs.start') && <Button type="primary" loading={running || ml.data?.running || start.isPending} onClick={()=>setConfirmRun(true)}>{running?'Расчёт выполняется':'Запустить расчёт'}</Button>}</div>
-    <div className="pulse-metrics" aria-label="Показатели фонда">
-      <div><span>В мониторинге</span><strong>{ml.data?.profile === 'cohort' ? rows.length : wells.isSuccess?wells.data.length:'—'}</strong><small>{ml.data?.profile === 'cohort' ? 'видимых участников фонда' : 'активных скважин'}</small></div>
-      <div><span>Требуют проверки</span><strong className="pulse-danger">{ml.isSuccess?alerts.length:'—'}</strong><small>тревог модели</small></div>
-      <div><span>Под наблюдением</span><strong className="pulse-warning">{ml.isSuccess?watches.length:'—'}</strong><small>изменение режима</small></div>
-      <div><span>Качество последнего окна</span><strong>{quality}{knownQuality?'%':''}</strong><small>{missing} с пропусками · {unscored} без оценки</small></div>
+    <div className="pulse-metrics" aria-label="Показатели расчёта">
+      <div><span>В выборке</span><strong>{ml.isSuccess?rows.length:'—'}</strong><small>видимых скважин</small></div>
+      <div><span>С результатом</span><strong>{ml.isSuccess?scored.length:'—'}</strong><small>сохранённых оценок</small></div>
+      <div><span>Недостаточно данных</span><strong>{ml.isSuccess?insufficient:'—'}</strong><small>без оценки риска</small></div>
+      <div><span>Ошибки</span><strong>{ml.isSuccess?errors:'—'}</strong><small>ошибок обработки</small></div>
     </div>
     <section className="pulse-attention"><div className="pulse-section-heading"><h2>Скважины, требующие внимания</h2><Link to="/ml-risk">Все тревоги →</Link></div><Card className="pulse-attention-card">
-      <FundFilterBar />
       <PageSpin loading={wells.isLoading || ml.isLoading} error={wells.error || ml.error}>
-        <Table<MlDisplayWell> rowKey={w => w.app_well_id ?? w.well_id!} columns={columns} dataSource={attention} scroll={{x:850}} pagination={{pageSize:5,showSizeChanger:false,showTotal:total=>`${total} скважин · сначала тревоги`}} locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={scored.length ? 'В выбранном фонде нет тревог и наблюдений' : 'Оценок риска нет · нормальное состояние не подтверждено'} />}} />
+        <LocalEntityTable<MlDisplayWell> tableKey="overview-attention" fields={[
+ {key:'well',label:'Скважина',kind:'text',read:w=>`${wellMap.get(String(w.app_well_id))?.well_number??''} ${w.app_well_id}`},
+ {key:'department',label:'Цех',kind:'enum',options:(departments.data??[]).map(d=>({value:String(d.id),label:d.name})),read:w=>{const id=wellMap.get(String(w.app_well_id))?.department;return id==null?null:String(id);}},
+ {key:'status',label:'Результат',kind:'enum',options:[...new Set(rows.map(resultLabel))].map(value=>({value,label:value})),read:resultLabel},
+ {key:'reason',label:'Основание оценки',kind:'text',read:reasonLabel},{key:'window_end',label:'Период данных',kind:'datetime',read:w=>w.window_end}]} defaultSort={[{field:'window_end',direction:'desc'}]} onRefresh={()=>{void ml.refetch();void wells.refetch();}} refreshing={ml.isFetching||wells.isFetching} rowKey={w => w.app_well_id ?? w.well_id!} columns={columns} dataSource={attention} scroll={{x:950}} locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={scored.length ? 'В выбранной выборке нет результатов' : 'Оценок риска нет · нормальное состояние не подтверждено'} />}} />
       </PageSpin>
     </Card></section>
-    <div className="pulse-two-columns">
+    {ml.data?.profile!=='cohort'?<div className="pulse-two-columns">
       <Card title="Качество данных"><p>{knownQuality ? `${missing} скважин с пропусками в последнем окне модели` : scored.length ? 'Качество последнего окна не представлено в результате' : 'Сохранённых оценок пока нет'}</p><Typography.Text type="secondary">{unscored} скважин без оценки. Полнота окна не означает наличие текущей связи.</Typography.Text><div className="pulse-spacing-top"><Link to="/structure">Проверить телеметрию скважин →</Link></div></Card>
-      <Card title={lastRun ? `Последний расчёт · ${formatSnapshotTime(lastRun.started_at)}` : 'Последний расчёт'}><p>{ml.data?.profile === 'cohort' ? (ml.data.snapshot_id === null ? 'Расчёт ещё не запускался' : `${ml.data.coverage.scored_count} скважин с оценкой · ${ml.data.coverage.visible_count - ml.data.coverage.scored_count} без оценки`) : lastRun ? lastRun.status==='done'?`${lastRun.wells_scored ?? '—'} скважин обработано · ${lastRun.alerts_count} тревог`:'Расчёт завершился ошибкой':'Расчёт ещё не запускался'}</p><Typography.Text type="secondary">{lastRun?.drift_verdict==='stable'?'По результатам расчёта дрейф не обнаружен':lastRun?.drift_verdict==='moderate'?'Умеренный дрейф данных':lastRun?.drift_verdict==='severe'?'Существенный дрейф данных':'Оценка дрейфа недоступна'}</Typography.Text><div className="pulse-spacing-top"><Link to="/ml-risk">Открыть результаты расчётов →</Link></div></Card>
-    </div>
-    <Collapse ghost items={[{key:'statistics',label:'Распределение оценок и история отказов',children:<div className="pulse-two-columns"><Card title="Фонд по ярусам"><Column data={[{tier:'Норма',count:scored.filter(w=>w.tier===null).length},{tier:'Наблюдение',count:watches.length},{tier:'Тревога',count:alerts.length}]} xField="tier" yField="count" height={230} /></Card><Card title="Отказы по типам"><PageSpin loading={stats.isLoading} error={stats.error}>{stats.data?.by_type.length?<Pie data={stats.data.by_type.map(t=>({type:failureTypeRu(t.failure_type),count:t.count}))} angleField="count" colorField="type" innerRadius={0.55} height={250} />:<Empty description="Нет зарегистрированных отказов" />}</PageSpin></Card><Card title="Отказы по месяцам"><Column data={stats.data?.by_month??[]} xField="month" yField="count" height={230} /></Card></div>}]} />
+      <Card title={lastRun ? `Последний расчёт · ${formatSnapshotTime(lastRun.started_at)}` : 'Последний расчёт'}><p>{lastRun ? lastRun.status==='done'?`${lastRun.wells_scored ?? '—'} скважин обработано · ${lastRun.alerts_count} тревог`:'Расчёт завершился ошибкой':'Расчёт ещё не запускался'}</p><Typography.Text type="secondary">{lastRun?.drift_verdict==='stable'?'По результатам расчёта дрейф не обнаружен':lastRun?.drift_verdict==='moderate'?'Умеренный дрейф данных':lastRun?.drift_verdict==='severe'?'Существенный дрейф данных':'Оценка дрейфа недоступна'}</Typography.Text><div className="pulse-spacing-top"><Link to="/calculation-runs">История расчётов →</Link></div></Card>
+    </div>:null}
+    {ml.data?.profile==='cohort'?<Card title="Основание расчёта"><p>Данные по {ml.data.as_of?formatSnapshotTime(ml.data.as_of):'—'}. {ml.data.snapshot_id?'Показан сохранённый результат.':'Результат ещё не сформирован.'}</p><p>Окно входных данных: {starts[0]?formatSnapshotTime(starts[0]):'—'} — {ends.at(-1)?formatSnapshotTime(ends.at(-1)!):'—'}. Обработано {technical.length?technical.reduce((sum,r)=>sum+r.n_windows,0):'—'} окон; работающих {technical.length?technical.reduce((sum,r)=>sum+r.windows_running,0):'—'}.</p><p>Качество последнего окна: {knownQuality?`${missing} с пропусками из ${knownQuality}`:'не представлено в результате'}. {unscored} скважин без оценки. Полнота окна не означает наличие текущей связи. Качество модели оценивается отдельно.</p><p>Дрейф: {lastRun?.drift_verdict==='stable'?'не обнаружен':lastRun?.drift_verdict==='moderate'?'умеренный':lastRun?.drift_verdict==='severe'?'существенный':'оценка недоступна'}.</p><p>Происхождение: {ml.data.provenance_status==='partial'?'подтверждено частично':'историческое, не подтверждено'}. <Link to="/calculation-runs">История расчётов →</Link></p></Card>:null}
     <Modal open={confirmRun} title="Запустить расчёт по фонду?" okText="Запустить расчёт" cancelText="Отмена" confirmLoading={start.isPending} onCancel={()=>setConfirmRun(false)} onOk={()=>{start.mutate(undefined,{onSuccess:()=>setConfirmRun(false)});}}><p>Модель пересчитает оценки по доступным скважинам. Фильтры обзора не ограничивают этот расчёт.</p><p>Сбор телеметрии работает независимо. Оценки обновятся после завершения расчёта.</p></Modal>
     <Modal open={!!explainWell} title={explainWell?`Скважина · ID Pulse ${explainWell.app_well_id}`:''} onCancel={()=>setExplainWell(undefined)} width={650} footer={explainWell&&<Link to={`/wells/${explainWell.app_well_id}${explainWell.run_id != null ? `?run_id=${explainWell.run_id}` : ''}`}><Button type="primary">Открыть карточку скважины</Button></Link>}>{explainWell&&<Space direction="vertical" style={{width:'100%'}}><Tag color={explainWell.tier==='alert'?'red':'gold'}>{explainWell.tier==='alert'?'Тревога':'Наблюдение'}</Tag>{explainWell.data_ok === false&&<Alert type="warning" message="В последнем окне есть пропуски данных" />}<ExplainBars wellId={explainWell.well_id} contributions={explainWell.contributions} windowKind={explainWell.explanation_window_kind} windowEnd={explainWell.explanation_window_end} /></Space>}</Modal>
   </div>;

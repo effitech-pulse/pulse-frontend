@@ -334,13 +334,17 @@ export function queryAccess(principal: Principal | null, resource: PermissionKey
  return {enabled: can(principal, resource)};
 }
 export function routeAccess(principal: Principal | null, path: string): boolean {
+ if (path === '/notifications') return principal?.authenticated === true && principal.mechanism === 'session' && principal.account_id != null;
+ if (path === '/calculation-runs') return can(principal,'cohort.runs.read') || canFull(principal,'runs.read');
  if (path === '/people' || path.startsWith('/people/')) return principal?.authenticated === true && principal.mechanism === 'session' && principal.account_id != null;
  if (path.startsWith('/events')) return canAny(principal, ['checks.read'], ['alerts.read'], ['wells.history.read']);
  if (path === '/') return canAny(principal, ['wells.read'], ['risks.read'], ['metrics.read']);
- if (path.startsWith('/accounts') || path.startsWith('/system/access')) return canAny(principal, ['users.read'], ['groups.read'], ['roles.read']);
+ if (path.startsWith('/system/access/users/')) return can(principal,'users.read');
+ if (path.startsWith('/accounts')) return can(principal,'users.read');
+ if (path.startsWith('/system/access')) return canAny(principal, ['groups.read'], ['roles.read']);
  if (path.startsWith('/upload-check')) return canAny(principal, ['filechecks.read'], ['filechecks.run']) || canFull(principal,'filechecks.legacy.run');
  if (path.startsWith('/ml-risk')) return can(principal, 'risks.read');
- if (path.startsWith('/audit')) return canFull(principal, 'audit.read');
+ if (path.startsWith('/audit')) return false;
  if (path.startsWith('/analytics')) return can(principal, 'analytics.read');
  if (path.startsWith('/integrations')) return can(principal, 'integrations.read');
  if(path==='/structure')return canAny(principal,['wells.read'],['references.read']);

@@ -258,3 +258,20 @@
 @media(max-width:600px){.workplace-reference {max-width:100%;}.employee-panel {padding:16px;}}
 
 .workplace-reference:focus-visible {outline:2px solid var(--pulse-blue);outline-offset:4px;}
+/* FEEDBACK27 compact, locally movable cards. */
+.organization-chart-card {width:216px;min-height:90px;border-radius:12px;padding:12px 40px 12px 12px;gap:4px;}
+.organization-chart-footer {min-height:24px;gap:4px;}
+.organization-chart-disclosure {min-height:24px;flex-basis:auto;font-size:12px;}
+.organization-chart-position {border-radius:12px;}
+.organization-card-drag.ant-btn {position:absolute;top:6px;right:0;min-width:36px;width:36px;min-height:44px;height:44px;padding:4px;color:var(--pulse-muted);cursor:grab;touch-action:none;}
+.organization-card-drag[aria-pressed=true] {color:var(--pulse-blue);cursor:grabbing;}
+.organization-chart-camera {width:auto;flex-wrap:wrap;}
+.organization-chart-camera .ant-btn {padding:0 12px;}
+.organization-chart-camera .ant-btn:last-child {width:auto;min-width:180px;}
+.organization-placement-status:empty {display:none;}
+.organization-tree-viewport {height:450px;}
+@media(max-width:600px){.organization-tree-panel{padding:16px}.organization-chart-camera{width:100%;gap:8px}.organization-chart-camera .ant-btn:last-child{width:100%}.organization-tree-viewport{height:450px}.people-page .pulse-toolbar>a{width:100%}.people-page .pulse-toolbar>a>.ant-btn{width:100%}}
+.organization-card-drag.ant-btn {min-width:44px;width:44px;}
+.organization-chart-card {padding-right:44px;}
+.organization-placement-controls {display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+.organization-placement-controls .ant-btn {min-height:44px;}

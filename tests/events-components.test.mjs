@@ -128,7 +128,7 @@ test('GET API and actual infinite query preserve continuation on503 and retry id
  await observer.fetchNextPage();assert.equal(observer.getCurrentResult().isFetchNextPageError,true);assert.equal(observer.getCurrentResult().data.pages[0],before);
  await observer.fetchNextPage();assert.equal(observer.getCurrentResult().data.pages.length,2);assert.equal(calls[1].url,calls[2].url);assert.ok(calls.every(call=>call.method==='get'&&call.signal));unsubscribe();client.clear();
 });
-test('all read roles have events navigation while technical audit remains admin only',()=>{
+test('all read roles retain events navigation and no role sees the removed audit feature',()=>{
  for(const role of ['viewer','technologist','admin']){
   auth.principal.role=role;auth.isAdmin=role==='admin';auth.canOperate=role!=='viewer';
   // Render the real layout, replacing only unrelated popup providers.
@@ -137,7 +137,7 @@ test('all read roles have events navigation while technical audit remains admin 
   const mod=new Module(filename);mod.filename=filename;mod.paths=Module._nodeModulePaths(path.dirname(filename));
   mod.require=id=>id==='@/auth/AuthProvider'?{useAuth:()=>auth}:id==='@/theme/ThemeProvider'?{useTheme:()=>({dark:false,toggle(){}})}:id==='./WorkspaceMenu'?{WorkspaceProfile:()=>null,WorkspaceEvents:()=>null}:loadDependency(id,filename,{ '@/auth/AuthProvider':{useAuth:()=>auth} });mod._compile(source,filename);
   const html=renderToStaticMarkup(React.createElement(routerLib.MemoryRouter,{initialEntries:['/events']},React.createElement(mod.exports.AppLayout)));
-  assert.match(html,/href="\/events"/);assert.equal(html.includes('href="/audit"'),role==='admin');if(role==='admin')assert.match(html,/Технический журнал/);
+  assert.match(html,/href="\/events"/);assert.equal(html.includes('href="/audit"'),false);assert.doesNotMatch(html,/Технический журнал/);
  }
  auth.principal.role='viewer';auth.isAdmin=false;auth.canOperate=false;
 });

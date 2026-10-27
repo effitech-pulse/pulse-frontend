@@ -1,5 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { Badge, Button, Drawer, Tabs } from 'antd';
+import { Badge, Button, Tabs } from 'antd';
 import { designTokens } from '@/theme/designTokens';
 import { BellOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
@@ -26,7 +26,7 @@ export function NotificationBell({ count, countError, onClick, open, buttonRef }
     buttonRef: RefObject<HTMLButtonElement>;
 }) {
     const badge = countError ? '?' : count?.capped ? '99+' : count?.value || null;
-    return <Badge count={badge} color={designTokens.blue}><Button ref={buttonRef} className="app-icon-button f4-bell" type="text" aria-label={`Уведомления${countError ? ', количество недоступно' : count ? `, непрочитанных ${count.capped ? '99+' : count.value}` : ''}`} aria-expanded={open} aria-controls="f4-notifications" icon={<BellOutlined aria-hidden="true"/>} onClick={onClick}/></Badge>;
+    return <Badge count={badge} color={designTokens.blue}><Button ref={buttonRef} className="app-icon-button f4-bell" type="text" aria-label={`Уведомления${countError ? ', количество недоступно' : count ? `, непрочитанных ${count.capped ? '99+' : count.value}` : ''}`} aria-current={open ? 'page' : undefined} icon={<BellOutlined aria-hidden="true"/>} onClick={onClick}/></Badge>;
 }
 export function NotificationRow({ item, mutation, onOpen, onMark }: {
     item: NotificationItem;
@@ -48,14 +48,10 @@ export function NotificationRow({ item, mutation, onOpen, onMark }: {
  </article>;
 }
 type Notifications = ReturnType<typeof useNotifications>;
-export function NotificationsPanel({ open, onClose, notifications, headingRef, onOpen, focusReturn, onEntered }: {
-    open: boolean;
-    onClose: () => void;
+export function NotificationsPanel({ notifications, headingRef, onOpen }: {
     notifications: Notifications;
     headingRef: RefObject<HTMLHeadingElement>;
     onOpen: (id: string) => void;
-    focusReturn: () => void;
-    onEntered: () => void;
 }) {
     const [continued, setContinued] = useState(false);
     const auth = useAuth(), n = notifications, c = n.controller, pendingFocus = useRef<{
@@ -86,21 +82,13 @@ export function NotificationsPanel({ open, onClose, notifications, headingRef, o
      <div role="status" aria-live="polite" aria-atomic="true" className="f4-small f4-muted">{n.items.length ? `Загружено ${n.items.length} · По времени появления` : ''}</div>
      {enabled ? <Button type="text" block onClick={() => explicit(c.refresh)}>Обновить список</Button> : null}
     </div>;
-    return <Drawer aria-label="Уведомления" rootClassName="f4-drawer" width="min(440px, 100vw)" open={open} title={null} closable={false} onClose={onClose} afterOpenChange={visible => { if (visible) {
-        headingRef.current?.focus();
-        onEntered();
-    }
-    else
-        focusReturn(); }} styles={{ body: { padding: 0 } }}>
-  <div className="f4-panel" id="f4-notifications">
-   <div className="f4-panel-header"><h2 ref={headingRef} tabIndex={-1}>Уведомления</h2><Button type="text" onClick={onClose}>Закрыть</Button></div>
-   <p className="f4-small f4-muted">Прочтение сохраняется только для вашего аккаунта.</p>
+    return <section className="f4-panel f4-page" id="f4-notifications" aria-labelledby="notifications-heading">
+   <div className="pulse-page-heading"><h1 id="notifications-heading" ref={headingRef} tabIndex={-1}>Уведомления</h1><p>Персональная лента текущего пользователя</p></div>
    {feedback ? <section className="f4-feedback"><h3>{feedback}</h3>{n.personal ? <Button onClick={() => explicit(c.refresh)}>Проверить доступ</Button> : null}</section> : <>
     <Tabs id="f4-tabs" activeKey={n.state} onChange={key => { void c.setState(key === 'all' ? 'all' : 'unread'); }} items={[
         { key: 'unread', label: 'Непрочитанные', children: n.state === 'unread' ? content : null },
         { key: 'all', label: 'Все', children: n.state === 'all' ? content : null },
     ]}/>
    </>}
-  </div>
- </Drawer>;
+  </section>;
 }

@@ -26,7 +26,7 @@ test('router registers direct create/edit reload targets and independent safe di
  const {router}=load('../src/router.tsx',{'@/components/layout/AppLayout':{AppLayout:()=>null},'react-router-dom':{...require('react-router-dom'),createBrowserRouter:routes=>routes}});
  const children=router[0].children;
  for(const expected of ['system/access','system/access/users/new','system/access/users/:id/edit','people','people/:id']) assert.ok(children.some(r=>r.path===expected),expected);
- assert.equal(children.find(r=>r.path==='accounts').element.props.to,'/system/access?tab=users');
+ assert.equal(children.find(r=>r.path==='accounts').element.props.to,'/people');
 });
 test('directory transport only uses safe endpoints and passes literal search plus cursor filters',async()=>{
  const calls=[];const {peopleApi}=load('../src/api/people.ts',{'../lib/organizationTree':organizationTree,'./client':{apiClient:{get:async(url,config)=>{calls.push({url,config});return {data:{items:[],next_cursor:null}};}}}});

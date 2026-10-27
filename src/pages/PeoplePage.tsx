@@ -13,11 +13,11 @@ import {ServerEntityTable} from '@/components/common/ServerEntityTable';
 import {getTablePage} from '@/api/table';
 import '@/styles/portal-system.css';
 export function PeoplePage(){
- const {principal,privateEpoch,privateBlocked}=useAuth();const allowed=routeAccess(principal,'/people')&&!privateBlocked;
+ const {principal,privateEpoch,privateBlocked,can}=useAuth();const allowed=routeAccess(principal,'/people')&&!privateBlocked;
  const [view,setView]=useState<'list'|'structure'>('list');const [search,setSearch]=useState('');const [inactive,setInactive]=useState(false);const normalizedSearch=search.trim();
  const structure=useQuery({queryKey:['people','organization-tree',privateEpoch,normalizedSearch,inactive],queryFn:({signal})=>peopleApi.organizationTree({search:normalizedSearch,include_inactive:inactive},signal),enabled:allowed&&view==='structure',retry:false});
  if(!allowed)return <Alert type="warning" message="Сотрудники доступны после входа в личную учётную запись"/>;
- return <div className="pulse-stack pulse-system-page people-page"><div className="pulse-page-heading"><h1>Сотрудники</h1><p>Место работы и руководители коллег.</p></div>
+ return <div className="pulse-stack pulse-system-page people-page"><div className="pulse-page-heading pulse-toolbar"><div><h1>Сотрудники</h1><p>Организация и рабочая принадлежность</p></div>{can?.('users.create')?<Link to="/system/access/users/new"><Button type="primary">Добавить пользователя</Button></Link>:null}</div>
  <div className="people-view-switch" role="group" aria-label="Вид сотрудников"><Button aria-pressed={view==='list'} type={view==='list'?'primary':'default'} onClick={()=>setView('list')}>Список</Button><Button aria-pressed={view==='structure'} type={view==='structure'?'primary':'default'} onClick={()=>setView('structure')}>Структура</Button></div>
  {view==='structure'?<>
  <p className="organization-tree-hint">У структуры свой поиск и показ отключённых учётных записей. Фильтры и сортировка списка сохраняются при возврате.</p>

@@ -17,7 +17,8 @@ const UploadCheckPage = lazy(() =>
 const StructurePage = lazy(() =>
   import('@/pages/StructurePage').then((m) => ({ default: m.StructurePage })),
 );
-const AuditPage = lazy(() => import('@/pages/AuditPage').then((m) => ({ default: m.AuditPage })));
+const NotificationsPage=lazy(()=>import('@/pages/NotificationsPage').then(m=>({default:m.NotificationsPage})));
+const CalculationRunsPage=lazy(()=>import('@/pages/CalculationRunsPage').then(m=>({default:m.CalculationRunsPage})));
 const supersetPilotEnabled = import.meta.env.VITE_SUPERSET_PILOT_ENABLED === 'true';
 const AnalyticsPage = lazy(() => supersetPilotEnabled
   ? import('@/pages/SupersetPilotPage').then(m => ({default: m.SupersetPilotPage}))
@@ -46,13 +47,14 @@ export const router = createBrowserRouter([
       { path: 'structure', element: <StructurePage /> },
       { path: 'ml-risk', element: <MlRiskPage /> },
       { path: 'upload-check', element: <UploadCheckPage /> },
-      { path:'accounts',element:<Navigate to="/system/access?tab=users" replace /> },
+      { path:'accounts',element:<Navigate to="/people" replace /> },
       { path:'system/access',element:<AccountsPage /> },
       { path:'system/access/users/new',element:<UserEditorPage /> },
       { path:'system/access/users/:id/edit',element:<UserEditorPage /> },
       { path:'people',element:<PeoplePage /> },
       { path:'people/:id',element:<EmployeeProfilePage /> },
-      { path: 'audit', element: <AuditPage /> },
+      { path: 'notifications', element: <NotificationsPage /> },
+      { path: 'calculation-runs', element: <CalculationRunsPage /> },
       { path: 'analytics', element: <AnalyticsPage /> },
       { path:'integrations/source-overview',element:<NotificationSourcePage/> },
       { path: 'integrations', element: <IntegrationsPage /> },

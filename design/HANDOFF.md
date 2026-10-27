@@ -1013,3 +1013,13 @@ field errors и отдельный abortable transport; `organization-tree.test.
 metadata/null-ЦДНГ/legacy и прежняя механика. Это source/component-contract QA;
 интегрированный браузерный прогон Light/Dark,390/320, keyboard/reduced motion и
 pan/zoom/collapse выполняется отдельно на изолированном стенде до runtime-приёмки.
+
+## FEEDBACK27 · 27.10.2026
+
+Обновлённый source — [DESIGN](../DESIGN.md), раздел «Исправления стенда». Дополнительные responsive источники: [rail1024](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1226-7484), [notifications390](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1226-7681), [320](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1226-8077), [graph390](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1226-7885), [nav768](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1226-8000), [account/interaction states](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1226-8148). Основные Light frames прочитаны через design context со screenshots до реализации. Existing Pulse SVG/Ant icons, tokens и TABLE-UX переиспользованы.
+
+React: responsive shell в потоке; отдельная страница уведомлений с тем же controller, без drawer; footer profile/dropdown; People create → существующий user editor; System roles/groups; локальный graph drag/keyboard/pointer alternative/reset; real run history и explicit snapshot reader; overview typed column filters/multisort. Audit page/route/nav удалены, backend internal audit не изменяется. Connector хранится и настраивается через обычную строку источника, без отдельной вкладки.
+
+Run DTO additive: state queued/running/success/failed, enqueued_at, execution_started_at, snapshot_id, failure_reason_code. Legacy status сохраняется. Queue wait не прибавляется к execution duration. Серверные counts/null/0 и actual snapshot links сохранены; historical result не читается через latest fallback. `/ml/runs` limit1000 — ограниченная загруженная история, не обещание полной серверной выборки.
+
+Координатор выполняет браузерную проверку через CUA: Light/Dark1440/1200/1024/991/768/390/320,200%zoom, keyboard/menu/logout, notifications read/open/filter/target/back/private boundary, graph drag/keyboard/buttons/pan/zoom/reset без mutation запросов, actual run states/snapshot permissions, People create/System roles/groups, overview TABLE-UX. Unit/component и TypeScript/build сами по себе не являются visual/runtime PASS; результаты проверок передаются отдельным отчётом задачи.

@@ -12,7 +12,7 @@ import { managementApi, type Account, type AccessChange, type AccessPreviewRespo
 import { useAuth } from '@/auth/AuthProvider';
 import { toApiError } from '@/api/client';
 import { acceptPreview, applyReceipt, createDraft, previewTicket, rejectApply, updateDraft, userChange, validateUserChange, AccessFieldError, blockAccessNavigation, blockAccessLocationNavigation, type AccessDraft, userEditorLocation, sessionEffectMessage, serverUserFieldError, focusRouteHeading } from '@/lib/accessDraft';
-import { UsersPanel, AccessError } from '@/components/access/UsersPanel';
+import { AccessError } from '@/components/access/UsersPanel';
 import { GroupsPanel } from '@/components/access/GroupsPanel';
 import { RolesPanel } from '@/components/access/RolesPanel';
 import { UserAccessDrawer } from '@/components/access/UserAccessDrawer';
@@ -34,7 +34,8 @@ export function AccountsPage({userEditorID}: {userEditorID?:string} = {}) {
     const client = useQueryClient();
     const { message, modal } = App.useApp();
     const [params, setParams] = useSearchParams();
-    const available = tabs.filter(t => can(t.permission));
+    const permitted = tabs.filter(t => can(t.permission));
+    const available = permitted.filter(t => t.key !== 'users');
     const tab = available.find(t => t.key === params.get('tab'))?.key ?? available[0]?.key;
     const modern = auth.mode === 'local' && principal?.access_model === 'rbac_v1' && !auth.privateBlocked;
     const [draft, setDraft] = useState<AccessDraft | null>(null);
@@ -90,7 +91,7 @@ export function AccountsPage({userEditorID}: {userEditorID?:string} = {}) {
         });
     }, [blocker, modal, busy, message]);
     useEffect(() => { const guard = (event: BeforeUnloadEvent) => { if (blockAccessNavigation(draftRef.current?.dirty === true || !!password,busy)) {event.preventDefault();event.returnValue='';} }; window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard); },[busy,password]);
-    const catalog = useQuery({ queryKey: ['access', 'permissions', privateEpoch], queryFn: managementApi.permissions, enabled: modern && available.length > 0, retry: false });
+    const catalog = useQuery({ queryKey: ['access', 'permissions', privateEpoch], queryFn: managementApi.permissions, enabled: modern && permitted.length > 0, retry: false });
     useEffect(() => { if (modern && tab && params.get('tab') !== tab) {
         const p = new URLSearchParams(params);
         p.set('tab', tab);
@@ -144,7 +145,7 @@ export function AccountsPage({userEditorID}: {userEditorID?:string} = {}) {
             setLoading(false);
             return;
         }
-        if (!['users', 'groups', 'roles'].includes(entity) || !available.some(t => t.key === entity)) {
+        if (!['users', 'groups', 'roles'].includes(entity) || !permitted.some(t => t.key === entity)) {
             sequence.current++;
             setDraft(null);
             setPassword('');
@@ -225,7 +226,7 @@ export function AccountsPage({userEditorID}: {userEditorID?:string} = {}) {
         setPassword(''); setDraft(null); setRoleRows(null); setPreviewPage(null);
         const next = new URLSearchParams(params);
         next.delete('entity'); next.delete('id'); next.delete('copy');
-        if(userEditorID) {next.set('tab','users');navigate(`/system/access?${next}`);} else setParams(next);
+        if(userEditorID) {navigate('/people');} else setParams(next);
         setTimeout(() => {
             if (opener.current?.isConnected) opener.current.focus();
             else if (roleExit) document.querySelector<HTMLInputElement>('#access-panel-roles input')?.focus();
@@ -403,7 +404,7 @@ export function AccountsPage({userEditorID}: {userEditorID?:string} = {}) {
     const deletionWarning = (draft?.change.role ?? draft?.change.group)?.delete && <Alert type="warning" message="Выбрано удаление. Сервер проверит зависимые назначения." />;
     if(entity === 'users' && !userEditorID) return <Skeleton active/>;
     if (userEditorID) return <div className="pulse-stack pulse-system-page access-page user-page">
-        <Button type="text" className="user-back" disabled={busy} onClick={previewMode ? backToEditor : close}>{previewMode ? 'К редактированию' : 'К управлению доступом'}</Button>
+        <Button type="text" className="user-back" disabled={busy} onClick={previewMode ? backToEditor : close}>{previewMode ? 'К редактированию' : 'К сотрудникам'}</Button>
         <div className="pulse-page-heading"><h1 id="user-page-heading" tabIndex={-1}>{previewMode ? 'Проверка изменений пользователя' : entityID === 'new' ? 'Новый пользователь' : 'Редактирование пользователя'}</h1><p>{account?.name ?? 'Сведения о сотруднике, учётная запись и права доступа.'}</p></div>
         {errorBlock}{catalogError}
         {(uncertain || draft?.conflict) && <div className="employee-panel access-form"><Button loading={readingBack} disabled={busy} onClick={()=>void readSavedUser()}>Перечитать сохранённые данные</Button>
@@ -425,12 +426,12 @@ export function AccountsPage({userEditorID}: {userEditorID?:string} = {}) {
         </div>
     </div>;
     return <div className="pulse-stack pulse-system-page access-page">
-        <div className="pulse-page-heading"><h1>Управление доступом</h1><p>Пользователи, группы и роли. Доступ к данным определяется подразделением пользователя.</p></div>
+        <div className="pulse-page-heading"><h1>Управление доступом</h1><p>Роли и группы пользователей. Доступ к данным определяется подразделением пользователя.</p></div>
         {available.length > 1 && <div role="tablist" aria-label="Управление доступом" className="access-tabs">{available.map((t, index) => <Button key={t.key} id={`access-tab-${t.key}`} role="tab" aria-selected={tab === t.key} aria-controls={`access-panel-${t.key}`} tabIndex={tab === t.key ? 0 : -1} type={tab === t.key ? 'primary' : 'default'} onClick={() => { const next = new URLSearchParams(); next.set('tab', t.key); setParams(next); }} onKeyDown={event => {
             const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? available.length - 1 : event.key === 'ArrowRight' ? (index + 1) % available.length : event.key === 'ArrowLeft' ? (index + available.length - 1) % available.length : -1;
             if (nextIndex >= 0) { event.preventDefault(); const next = new URLSearchParams(); next.set('tab', available[nextIndex].key); setParams(next); document.getElementById(`access-tab-${available[nextIndex].key}`)?.focus(); }
         }}>{t.label}</Button>)}</div>}
-        <section role="tabpanel" id={`access-panel-${tab}`} aria-labelledby={available.length > 1 ? `access-tab-${tab}` : undefined}>{tab === 'users' ? <UsersPanel open={id => open('users', id)} /> : tab === 'groups' ? <GroupsPanel open={id => open('groups', id)} /> : tab === 'roles' ? <RolesPanel open={(id, copy) => open('roles', id, copy)} /> : <Alert type="warning" message="Нет доступа к разделу" />}</section>
+        <section role="tabpanel" id={`access-panel-${tab}`} aria-labelledby={available.length > 1 ? `access-tab-${tab}` : undefined}>{tab === 'groups' ? <GroupsPanel open={id => open('groups', id)} /> : tab === 'roles' ? <RolesPanel open={(id, copy) => open('roles', id, copy)} /> : <Alert type="warning" message="Нет доступа к разделу" />}</section>
         <div className="pulse-system-callout"><strong>Роли задают действия. Подразделение задаёт область данных.</strong><p>Группы сохраняют ручной состав.</p></div>
         <Drawer closable={false} rootClassName="pulse-system-overlay access-overlay" title={previewMode ? 'Проверка изменений' : entity === 'users' ? 'Настройка пользователя' : 'Настройка группы'} width={`min(${previewMode ? 960 : entity === 'users' ? 600 : 760}px, 100vw)`} open={!!entity} onClose={close} keyboard={!busy} maskClosable={!busy} destroyOnClose footer={actions}>
             {errorBlock}
