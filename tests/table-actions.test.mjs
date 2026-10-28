@@ -12,10 +12,10 @@ const query={version:1,filters:[{field:'name',op:'contains',value:'A'}],sort:[{f
 const base={mode:'local',schema:{fields:[{key:'name',label:'Имя',kind:'text',read:r=>r.name}],rowId:r=>r.id,defaultSort:[]},rows:[],query,pagination:{page:3,pageSize:25,onPageChange:()=>{}},onQueryChange:()=>{}};
 function rendered(props={}){const tree=PulseTable({...base,columns:[{key:'name',title:'Имя'}],...props});return {tree,columns:nodes(tree).find(n=>n.type===antd.Table).props.columns};}
 function actions(columns){return nodes(columns.at(-1).children[0].title).filter(n=>n.type===antd.Button);}
-test('three stable actions occupy only the second header row, reuse explicit last service column and preserve body controls',()=>{
+test('three stable actions occupy only the second header row, use their own utility column and preserve membership/editor controls',()=>{
  const body=()=> 'OPEN';const {tree,columns}=rendered({columns:[{key:'name',title:'Имя'},{key:'actions',title:'Действия',width:96,render:body}]});
  assert.equal(rendered({columns:[{key:'name',title:'Имя'},{key:'actions',title:'Действия',width:'8%'}]}).columns.at(-1).width,120);
- assert.equal(columns.length,2);assert.equal(columns.at(-1).children[0].render,body);assert.ok(columns.at(-1).width>=120);
+ assert.equal(columns.length,3);assert.equal(columns[1].children[0].render,body);assert.ok(columns.at(-1).width>=120);
  assert.deepEqual(actions(columns).map(n=>n.props['aria-label']),['Обновить','Сбросить сортировку','Сбросить фильтры']);
  assert.equal(nodes(columns.at(-1).title).filter(n=>n.type===antd.Button).length,0);
  assert.equal(nodes(tree).filter(n=>n.type===antd.Button&&n.props.children==='Сбросить фильтры').length,0);

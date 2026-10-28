@@ -1,3 +1,4 @@
+import {loadDependency} from './load-dependency.mjs';
 import * as accessDraft from '../src/lib/accessDraft.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,7 +42,7 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 const require=createRequire(import.meta.url);
 const animationFrames=new Map();let nextFrame=0;globalThis.requestAnimationFrame=fn=>{const id=++nextFrame;animationFrames.set(id,fn);return id;};globalThis.cancelAnimationFrame=id=>animationFrames.delete(id);function flushAnimationFrames(){const frames=[...animationFrames.values()];animationFrames.clear();for(const frame of frames)frame();}
-function load(file,boundaries={}){const filename=fileURLToPath(new URL(file,import.meta.url));const code=ts.transpileModule(readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;const mod=new Module(filename);mod.filename=filename;mod.paths=Module._nodeModulePaths(path.dirname(filename));mod.require=id=>id.endsWith('.css')?{}:id==='@/lib/accessDraft'?accessDraft:id==='@/lib/workplace'?workplace:id==='@/lib/organizationChart'?chart:id==='@/lib/organizationTree'||id==='../lib/organizationTree'?tree:boundaries[id]??require(id);mod._compile(code,filename);return mod.exports;}
+function load(file,boundaries={}){const filename=fileURLToPath(new URL(file,import.meta.url));const code=ts.transpileModule(readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;const mod=new Module(filename);mod.filename=filename;mod.paths=Module._nodeModulePaths(path.dirname(filename));mod.require=id=>id.endsWith('.css')?{}:id==='@/lib/accessDraft'?accessDraft:id==='@/lib/workplace'?workplace:id==='@/lib/organizationChart'?chart:id==='@/lib/organizationTree'||id==='../lib/organizationTree'?tree:boundaries[id]??loadDependency(id,filename,boundaries);mod._compile(code,filename);return mod.exports;}
 test('organization transport is one complete fixed-endpoint request with filters and cancellation, never list cursors',async()=>{
  const calls=[];const {peopleApi}=load('../src/api/people.ts',{'./client':{apiClient:{get:async(url,config)=>{calls.push({url,config});return{data:snapshot};}}}});const controller=new AbortController();const data=await peopleApi.organizationTree({search:'%_ Цех',include_inactive:true},controller.signal);assert.equal(data.complete,true);assert.deepEqual(calls,[{url:'/api/v1/people/organization/tree',config:{params:{search:'%_ Цех',include_inactive:true},signal:controller.signal}}]);
 });

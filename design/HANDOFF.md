@@ -4,7 +4,7 @@
 
 Figma `km4tIbp3LnMTRrV6yi6Qho`, [source1246:6841](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1246-6841), trigger1246:6775/popup1246:6821, component sets1248:6950/1248:6951. Expanded Light1246:6918/Dark1246:7174, header1246:7011/1246:7267, mobile3901246:7064/1246:7320. Изменены только новые scoped source.
 
-Sidebar208/64px сохраняет responsive режимы. Sticky inner100dvh/min-height0, единственный скроллер — nav; бренд и профиль не сжимаются. Плашка56px: аватар32, имя с ellipsis, подпись, chevron вверх. Popup256px, gap8, header64, строки44; фактическая суммарная высота171px согласована вместо nominal169. Header trigger44×44 открывает меню вниз справа. Pulse-токены/Roboto/обе темы сохранены.
+Sidebar208/64px сохраняет responsive режимы. Sticky inner100dvh/min-height0, единственный скроллер — nav; бренд и профиль не сжимаются. Плашка56px: аватар32, имя с ellipsis, подпись. По уточнению пользователя 28.10 стрелка убрана; вся плашка открывает меню. Popup256px, gap8, header64, строки44; фактическая суммарная высота171px согласована вместо nominal169. Header trigger44×44 открывает меню вниз справа. Pulse-токены/Roboto/обе темы сохранены.
 
 Enter/Space открывают, штатные стрелки Ant перемещаются внутри меню, Escape и Tab закрывают с возвратом фокуса; следующий Tab продолжает обычный порядок. Специальное открытие стрелками на закрытом trigger в объём не входит. Popup мобильной панели находится в dialog scope; следующий Tab после возврата на нижнюю плашку замыкает focus trap. Смена маршрута/режима закрывает меню. Shared workspace не получает действия личного профиля; ID и logout используют прежнюю auth boundary.
 

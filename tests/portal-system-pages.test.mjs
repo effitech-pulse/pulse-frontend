@@ -74,7 +74,7 @@ test('profile uses actual modern role/group summaries including empty groups and
 test('users management list sends name links to safe profiles and keeps configure action separate',()=>{
  const html=usersHtml();
  assert.match(html,/href="\/users\/11"/);
- assert.match(html,/Настроить/);
+ assert.match(html,/aria-label="Действия: Артём Ветров"/);
 });
 test('profile-only preview uses server none effect and renders metadata even without authority impacts',()=>{
  const {AccessPreview}=load('../src/components/access/AccessPreview.tsx',{'@/lib/accessDraft':accessDraft,'./UsersPanel':{organizationLabel:()=>''}});

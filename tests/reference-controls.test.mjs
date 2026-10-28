@@ -22,9 +22,9 @@ function renderPanel(name) {
  const mod = new Module(filename); mod.filename=filename; mod.paths=Module._nodeModulePaths(path.dirname(filename)); mod.require=id=>boundaries[id]??loadDependency(id,filename,boundaries); mod._compile(code,filename);
  return renderToStaticMarkup(React.createElement(require('react-router-dom').MemoryRouter,null,React.createElement(mod.exports[`${name}Panel`])));
 }
-for (const [panel,entity] of [['Ngdu','НГДУ'],['Departments','цех']]) test(`${panel} edit/delete buttons have contextual Russian names and decorative icons`,()=>{
+for (const [panel,entity] of [['Ngdu','НГДУ'],['Departments','цех']]) test(`${panel} row menu has a contextual Russian name and preserves the reference code zero`,()=>{
  const html=renderPanel(panel);
- assert(html.includes(`aria-label="Редактировать ${entity} «Справочник» (0)"`));
- assert(html.includes(`aria-label="Удалить ${entity} «Справочник» (0)"`));
+ assert(html.includes(`aria-label="Действия с ${entity} Справочник"`));
+ assert.match(html,/>0</);
  assert.match(html,/aria-hidden="true"/);
 });

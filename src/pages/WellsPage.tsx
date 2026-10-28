@@ -1,14 +1,12 @@
+import {reportColumns,serverReport} from '@/lib/tableReport';
 import {connectionWindowLabel} from '@/lib/connectionWindow';
 import {LocalEntityTable} from '@/components/common/LocalEntityTable';
 import type {EntityField} from '@/components/common/LocalEntityTable';
-import {applyTableQuery} from '@/lib/tableQuery';
-import {readTableState} from '@/lib/tableState';
 import {useAuth} from '@/auth/AuthProvider';
 import {
   App,
   Alert,
   Modal,
-  Dropdown,
   Tag,
   Typography,
   Tooltip,
@@ -21,13 +19,6 @@ import {
   Switch,
 } from 'antd';
 import {
-  CheckOutlined,
-  CloseOutlined,
-  UndoOutlined,
-  DownloadOutlined,
-  EllipsisOutlined,
-  EditOutlined,
-  FileSearchOutlined,
   InboxOutlined,
   PlusOutlined,
   UploadOutlined,
@@ -35,11 +26,10 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import { useState, type DragEvent, type HTMLAttributes, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { mlApi } from '@/api/ml';
 import { cohortStatusLabel, mlRows } from '@/lib/mlSnapshot';
-import { filterWellWorkbook } from '@/lib/wellExport';
 import type { Well } from '@/api/types';
 import { type WellArchive, wellsApi } from '@/api/wells';
 import { toApiError } from '@/api/client';
@@ -86,7 +76,6 @@ export type WellAssessmentFilter = 'all' | 'alert' | 'watch' | 'normal' | 'unsco
 export function WellsPage({ management = false, assessment = 'all' }: { management?: boolean; assessment?: WellAssessmentFilter }) {
   const {can}=useAuth();
   const navigate = useNavigate();
-  const [search] = useSearchParams();
   const ml = useQuery({ enabled:can('risks.read'), queryKey: ['ml-wells'], queryFn: () => mlApi.wells(false) });
   const assessments = new Map(mlRows(ml.data).map(row => [String(row.app_well_id), row]));
 
@@ -121,7 +110,6 @@ export function WellsPage({ management = false, assessment = 'all' }: { manageme
   const [importOpen, setImportOpen] = useState(false);
   const [importFile, setImportFile] = useState<File | null>(null);
   const [addOpen, setAddOpen] = useState(false);
-  const [exporting, setExporting] = useState(false);
   const [dragging, setDragging] = useState(false);
 
   const isEditing = (well: Well) => well.id === editingKey;
@@ -156,27 +144,6 @@ export function WellsPage({ management = false, assessment = 'all' }: { manageme
     setImportOpen(true);
   };
 
-  const handleExport = async () => {
-    if(!can('wells.export'))return;
-    setExporting(true);
-    try {
-      let blob = await wellsApi.exportXlsx(undefined,false,'all');
-      const state=readTableState(search,tableKey,tableFields,initialQuery);
-      const visible=applyTableQuery(data??[],{fields:tableFields,defaultSort:[{field:'id',direction:'asc'}],rowId:r=>String(r.id)},state.query);
-      blob = new Blob([filterWellWorkbook(await blob.arrayBuffer(), visible.map(well => well.id))], { type: blob.type });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `wells-${archive}.xlsx`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (e) {
-      message.error(toApiError(e).message);
-    } finally {
-      setExporting(false);
-    }
-  };
-
   const baseColumns: (ColumnsType<Well>[number] & {
     editable?: boolean;
     inputType?: CellInput;
@@ -203,25 +170,7 @@ export function WellsPage({ management = false, assessment = 'all' }: { manageme
         />
       ),
     },
-    {
-      title: '',
-      key: 'op',
-      width: 140,
-      render: (_: unknown, well: Well) =>
-        isEditing(well) ? (
-          <Space>
-            <Button type="primary" size="small" icon={<CheckOutlined />} loading={updateWell.isPending}
-              onClick={() => save(well.id)} />
-            <Button size="small" icon={<CloseOutlined />} onClick={cancel} />
-          </Space>
-        ) : (
-          <Space>
-            <Button aria-label={`Открыть карточку ID Pulse ${well.id}`} size="small" icon={<FileSearchOutlined />} onClick={() => navigate(`/wells/${well.id}`)} />
-            <Button size="small" icon={<EditOutlined />} disabled={!can('wells.update') || !!well.archived_at || editingKey !== null} onClick={() => edit(well)} />
-            <Button aria-label={`${well.archived_at?'Восстановить':'В архив'} ID Pulse ${well.id}`} disabled={!can(well.archived_at?'wells.restore':'wells.archive') || editingKey!==null} size="small" icon={well.archived_at?<UndoOutlined />:<InboxOutlined />} onClick={()=>{setLifecycle({well,restore:!!well.archived_at});setReason('');setLifecycleError('');setLifecycleConflict(false);}} />
-          </Space>
-        ),
-    },
+
   ];
 
   const columns: ColumnsType<Well> = baseColumns.map((col) => {
@@ -242,7 +191,7 @@ export function WellsPage({ management = false, assessment = 'all' }: { manageme
     catch(e){const problem=toApiError(e);setLifecycleError(problem.message);setLifecycleConflict(problem.code==='conflict');}finally{setChangingLifecycle(false);}
   }
   const monitorColumns: ColumnsType<Well> = [
-    { title: '', key: 'row-actions', width: 48, render: (_, well) => <Dropdown trigger={['click']} menu={{items:[{key:'open',label:<Link to={`/wells/${well.id}${assessments.get(String(well.id))?.run_id != null ? `?run_id=${assessments.get(String(well.id))!.run_id}` : ''}`}>Открыть</Link>}]}}><Button type="text" icon={<EllipsisOutlined />} aria-label={`Действия ID Pulse ${well.id}`} /></Dropdown> },
+
     { title: 'Скважина', key: 'well', width: 180, render: (_, well) => <Link to={`/wells/${well.id}${assessments.get(String(well.id))?.run_id != null ? `?run_id=${assessments.get(String(well.id))!.run_id}` : ''}`}>№ {well.well_number ?? '—'}<small className="pulse-cell-meta">ID Pulse {well.id}</small></Link> },
     { title: 'Цех', key: 'department', width: 150, render: (_, well) => <span className="sensitive">{deptLabel(well.department)}</span> },
     { title: 'Оценка модели', key: 'assessment', width: 180, render: (_, well) => { const result = assessments.get(String(well.id)); return <span className={result?.risk == null ? 'pulse-muted' : result.tier === 'alert' ? 'pulse-danger' : result.tier === 'watch' ? 'pulse-warning' : 'pulse-success'}>{result ? cohortStatusLabel(result) : ml.isError ? 'Не удалось загрузить' : ml.isLoading ? 'Загрузка…' : 'Без оценки'}</span>; } },
@@ -302,14 +251,12 @@ export function WellsPage({ management = false, assessment = 'all' }: { manageme
       >
         <PageSpin loading={isLoading} error={error}>
           <Form form={form} component={false}>
-            <LocalEntityTable<Well> actionsPosition="start" headerActions={<div className="pulse-registry-table-toolbar"><Button disabled={!can('wells.export') || (!management && assessment !== 'all' && (!ml.isSuccess || isLoading || !!error))} icon={<DownloadOutlined />} loading={exporting} onClick={handleExport}>
-              Экспорт в Excel
-            </Button></div>} onRefresh={()=>{void refetch();if(!management&&can('risks.read'))void ml.refetch();if(can('references.read')){void departments.refetch();void ngdus.refetch();}}} refreshing={isFetching||(!management&&ml.isFetching)||departments.isFetching||ngdus.isFetching} refreshDisabled={!can('wells.read')} tableKey={tableKey} fields={tableFields} initialQuery={initialQuery} defaultSort={[{field:'id',direction:'asc'}]}
+            <LocalEntityTable<Well> actionsPosition="start" exportSpec={serverReport('wells',{archive,...(!management&&ml.data?.profile==='cohort'&&ml.data.run_id!=null?{run_id:String(ml.data.run_id)}:{})},can('wells.export')&&(management||ml.isSuccess),management?'management':'fund')} rowActionLabel={well=>`Действия ID Pulse ${well.id}`} rowActions={well=>isEditing(well)?[{key:'save',label:'Сохранить',disabled:updateWell.isPending,onClick:()=>void save(well.id)},{key:'cancel',label:'Отменить',onClick:cancel}]:[{key:'open',label:'Открыть',onClick:()=>navigate(`/wells/${well.id}${assessments.get(String(well.id))?.run_id!=null?`?run_id=${assessments.get(String(well.id))!.run_id}`:''}`)},...(management?[{key:'edit',label:'Редактировать',disabled:!can('wells.update')||!!well.archived_at||editingKey!==null,onClick:()=>edit(well)},{key:'archive',label:well.archived_at?'Восстановить':'В архив',disabled:!can(well.archived_at?'wells.restore':'wells.archive')||editingKey!==null,onClick:()=>{setLifecycle({well,restore:!!well.archived_at});setReason('');setLifecycleError('');setLifecycleConflict(false);}}]:[])]} onRefresh={()=>{void refetch();if(!management&&can('risks.read'))void ml.refetch();if(can('references.read')){void departments.refetch();void ngdus.refetch();}}} refreshing={isFetching||(!management&&ml.isFetching)||departments.isFetching||ngdus.isFetching} refreshDisabled={!can('wells.read')} tableKey={tableKey} fields={tableFields} initialQuery={initialQuery} defaultSort={[{field:'id',direction:'asc'}]}
               rowKey="id"
               loading={!management && ml.isLoading}
               scroll={{x:management ? 1100 : 950}}
               components={{ body: { cell: EditableCell } }}
-              columns={management ? columns : [...monitorColumns.slice(0,2),...monitorExtra,...monitorColumns.slice(2)]}
+              columns={management?reportColumns<Well>(columns,[{key:'id',read:r=>String(r.id)},{key:'well_number',read:r=>r.well_number??'—'},{key:'responsible',read:r=>r.responsible??'—'},{key:'archive',read:r=>r.archived_at?'В архиве':'В фонде'},{key:'ngdu',read:r=>ngduLabel(r.ngdu)},{key:'department',read:r=>deptLabel(r.department)},{key:'active',read:r=>r.active}]):reportColumns<Well>([monitorColumns[0],...monitorExtra,...monitorColumns.slice(1)],[{key:'well',read:r=>`№ ${r.well_number??'—'}\nID Pulse ${r.id}`},{key:'ngdu',read:r=>ngduLabel(r.ngdu)},{key:'archive',read:r=>r.archived_at?'В архиве':'В фонде'},{key:'department',read:r=>deptLabel(r.department)},{key:'assessment',read:r=>{const result=assessments.get(String(r.id));return result?cohortStatusLabel(result):'Без оценки';}},{key:'active',read:r=>r.active?'Активна в реестре':'Неактивна в реестре'},{key:'data_ok',read:r=>connectionWindowLabel(assessments.get(String(r.id))?.data_ok)},{key:'updated',read:r=>{const date=assessments.get(String(r.id))?.window_end;return date?dayjs(date).format('DD.MM.YYYY'):'—';}}])}
               dataSource={data ?? []}
               size="middle"
 

@@ -1,22 +1,29 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import type {CSSProperties, FocusEvent, ReactNode} from 'react';
-import {Alert, Button, Checkbox, Dropdown, Empty, Input, Pagination, Popover, Select, Space, Table, Tag, Tooltip, theme} from 'antd';
+import {Alert, Button, Checkbox, Empty, Input, Pagination, Popover, Select, Space, Table, Tag, Tooltip, theme} from 'antd';
 import type {TableProps} from 'antd';
 import type {ColumnType, ColumnsType} from 'antd/es/table';
 import {applyTableQuery, parseTableNumberBound, cycleSort, resetFilters, resetSort, validateTableFilter} from '../../lib/tableQuery';
 import type {FieldOption, FieldSchema, Scalar, TableFilter, TableQuery, TableSchema} from '../../lib/tableQuery';
-import {ReloadOutlined, SortAscendingOutlined, FilterOutlined, CloseOutlined, MenuOutlined} from '@ant-design/icons';
+import {ReloadOutlined, SortAscendingOutlined, FilterOutlined, CloseOutlined} from '@ant-design/icons';
 import {availableFieldOptions, mergeFieldOptions, optionKey, selectedFieldOptions} from '../../lib/tableOptions';
+import {useAuth} from '../../auth/AuthProvider';
+import {useTableExport} from '../../hooks/useTableExport';
+import {TableExportButton,TableExportFeedback} from './TableExportButton';
+import type {TableExportColumn,TableExportSpec} from '../../lib/tableExport';
+import {TableActionMenu} from './TableActionMenu';
+import type {RowAction} from './TableActionMenu';
 import './PulseTable.css';
 
 export type PulseColumn<T> = Omit<ColumnType<T>, 'sorter' | 'filters' | 'sortOrder' | 'defaultSortOrder' | 'filterDropdown'> & {
-  key: string; filterKeys?: string[]; sortKey?: string;
+  key: string; filterKeys?: string[]; sortKey?: string; export?: TableExportColumn<T> | false;
 };
 type CommonProps<T> = Pick<TableProps<T>, 'rowKey' | 'scroll' | 'size' | 'locale' | 'rowClassName' | 'onRow' | 'components'> & {
   schema: TableSchema<T>; columns: PulseColumn<T>[]; query: TableQuery;
   /** Владелец обновляет query и сбрасывает страницу одним действием. */
   onQueryChange: (query: TableQuery) => void; loading?: boolean; error?: ReactNode;
   actionsPosition?: 'start' | 'end';
+  rowActions?:(row:T)=>RowAction[]; rowActionLabel?:(row:T)=>string; exportSpec?:TableExportSpec<T>;
   headerActions?: ReactNode; emptyText?: ReactNode; variant?: 'alerts';
   onRefresh?:()=>void; refreshing?:boolean; refreshDisabled?:boolean;
 };
@@ -255,6 +262,9 @@ function ColumnFilters<T>({fields, rows, query, onChange, variant}: {fields: Fie
 export function PulseTable<T extends object>(props: PulseTableProps<T>) {
   const {schema, query, onQueryChange, loading, columns} = props;
   const {token} = theme.useToken();
+  const auth=useAuth();
+  const exportSpec=props.exportSpec?{...props.exportSpec,columns:columns.flatMap(column=>column.export?[column.export]:[])}:undefined;
+  const exporter=useTableExport({spec:exportSpec,schema,query});
   const container = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
@@ -289,25 +299,19 @@ export function PulseTable<T extends object>(props: PulseTableProps<T>) {
   const rows = props.mode === 'local' ? props.rows : props.page.items;
   const filtered = useMemo(() => props.mode === 'local' ? applyTableQuery(props.rows, schema, query) : props.page.items, [props.mode, rows, schema, query]);
   const change = onQueryChange;
-  const actionButtons = props.variant === 'alerts' ? <Dropdown trigger={['click']} menu={{items:[
-    {key:'refresh',label:'Обновить',icon:<ReloadOutlined spin={props.refreshing} />,disabled:!props.onRefresh||props.refreshDisabled||props.refreshing,onClick:props.onRefresh},
-    {key:'sort',label:'Сбросить сортировку',disabled:!query.sort.length,onClick:()=>change(resetSort(query))},
-    {key:'filters',label:'Сбросить фильтры',disabled:!query.filters.length,onClick:()=>change(resetFilters(query))},
-  ]}}><Button aria-label="Действия таблицы" icon={<MenuOutlined />} /></Dropdown> : <div className="pulse-table-filter-actions">
+  const actionButtons = <div className="pulse-table-filter-actions">
     <Tooltip title="Обновить"><Button type="text" className="pulse-table-action" aria-label="Обновить" aria-busy={props.refreshing || undefined} disabled={!props.onRefresh || props.refreshDisabled === true || props.refreshing === true} onClick={props.onRefresh} icon={<ReloadOutlined spin={props.refreshing} aria-hidden="true" />} /></Tooltip>
     <Tooltip title="Сбросить сортировку"><Button type="text" className="pulse-table-action" aria-label="Сбросить сортировку" disabled={!query.sort.length} onClick={() => change(resetSort(query))} icon={<span className="pulse-table-reset-icon" aria-hidden="true"><SortAscendingOutlined /><CloseOutlined className="pulse-table-reset-x" /></span>} /></Tooltip>
     <Tooltip title="Сбросить фильтры"><Button type="text" className="pulse-table-action" aria-label="Сбросить фильтры" disabled={!query.filters.length} onClick={() => change(resetFilters(query))} icon={<span className="pulse-table-reset-icon" aria-hidden="true"><FilterOutlined /><CloseOutlined className="pulse-table-reset-x" /></span>} /></Tooltip>
   </div>;
-  const sourceColumns = props.variant === 'alerts' && columns.at(-1) && ['actions', 'action', 'op', 'membership'].includes(columns.at(-1)!.key) ? [columns.at(-1)!, ...columns.slice(0, -1)] : columns;
-  const serviceIndex = actionsAtStart ? 0 : sourceColumns.length - 1;
-  const service = sourceColumns[serviceIndex];
-  const reuseActions = service && ['actions', 'action', 'op', 'membership', ...(actionsAtStart ? ['row-actions'] : [])].includes(service.key)
-    && !(service.filterKeys?.length) && !service.sortKey && !schema.fields.some(field => field.key === service.key);
-  const utility: PulseColumn<T> = {key:'pulse-table-utility',title:'',width:120,render:()=>null};
-  const displayColumns: PulseColumn<T>[] = reuseActions ? sourceColumns.map((column,index) => index === serviceIndex ? {...column,width:typeof column.width==='number'?Math.max(120,column.width):120} : column)
-    : actionsAtStart ? [utility,...sourceColumns] : [...sourceColumns,utility];
+  const sourceColumns=columns;
+  const first:PulseColumn<T>={key:'pulse-table-first',title:props.exportSpec?<TableExportButton controller={exporter} disabled={!props.exportSpec.enabled||auth.privateBlocked||loading||!!props.error||!filtered.length||columns.some(column=>column.export===undefined)}/>:null,width:actionsAtStart?120:60,export:false,render:(_,row)=>props.rowActions?<TableActionMenu label={props.rowActionLabel?.(row)??`Действия со строкой ${schema.rowId(row)}`} actions={props.rowActions(row)}/>:null};
+  const displayColumns:PulseColumn<T>[]=[...(props.exportSpec||props.rowActions||actionsAtStart?[first]:[]),...sourceColumns,...(!actionsAtStart?[{key:'pulse-table-utility',title:'',width:120,export:false as const,render:()=>null}]:[])];
+  const flexibleIndex=displayColumns.reduce((last,column,index)=>column.export?index:last,-1);
   const tableColumns: ColumnsType<T> = displayColumns.map((column,columnIndex) => {
-    const {filterKeys, sortKey, ...base} = column;
+    const {filterKeys, sortKey, export:_export, ...original} = column;
+    const flexible=columnIndex===flexibleIndex&&typeof column.width==='number';
+    const base={...original,...(flexible?{width:undefined,minWidth:column.width}:{} )};
     const fixed = narrow && (column.fixed === 'left' || column.fixed === true) ? undefined : column.fixed;
     const isActions = columnIndex === (actionsAtStart ? 0 : displayColumns.length - 1);
     const fieldKey = sortKey ?? (schema.fields.some(field => field.key === column.key) ? column.key : undefined);
@@ -317,7 +321,7 @@ export function PulseTable<T extends object>(props: PulseTableProps<T>) {
       .map(key => schema.fields.find(field => field.key === key)).filter((field): field is FieldSchema<T> => Boolean(field));
     const sortLabel=typeof column.title==='string'?(fields.length>1?`${column.title}: ${schema.fields.find(field=>field.key===fieldKey)?.label??fieldKey}`:column.title):schema.fields.find(field=>field.key===fieldKey)?.label??fieldKey;
     const description = active ? `${active.direction === 'asc' ? 'По возрастанию' : 'По убыванию'}, приоритет ${index + 1}` : 'Без сортировки';
-    return {key: `heading-${column.key}`, width: column.width, fixed,
+    return {key: `heading-${column.key}`, width: flexible?undefined:column.width, fixed,
       title: fieldKey ? <button className="pulse-table-sort" type="button" aria-label={`${sortLabel}. ${description}`}
         onClick={() => change(cycleSort(query, fieldKey))}><span>{typeof column.title === 'function' ? column.title({}) : column.title}</span>
         {active ? <span className="pulse-table-sort-state"><span className="pulse-table-sort-arrow" aria-hidden="true">{active.direction === 'asc' ? '↑' : '↓'}</span><span aria-hidden="true">{index + 1}</span></span> : null}</button> : column.title,
@@ -338,6 +342,8 @@ export function PulseTable<T extends object>(props: PulseTableProps<T>) {
   return <div ref={container} className={`pulse-table${props.variant === 'alerts' ? ' pulse-table-alerts' : ''}`} style={style} onFocusCapture={revealFocusedFilter}>
     {props.headerActions ? <div className="pulse-table-actions">{props.headerActions}</div> : null}
     <span className="pulse-table-sr-only" role="status">{query.sort.length ? query.sort.map((sort, index) => `${schema.fields.find(field => field.key === sort.field)?.label ?? sort.field}: ${sort.direction === 'asc' ? 'по возрастанию' : 'по убыванию'}, приоритет ${index + 1}`).join('; ') : 'Исходный порядок'}</span>
+    {props.exportSpec&&columns.some(column=>column.export===undefined)?<Alert type="error" message="Не все колонки отчёта описаны для экспорта"/>:null}
+    <TableExportFeedback controller={exporter}/>
     {props.error ? <Alert type="error" showIcon message={props.error} /> : null}
     <Table<T> columns={tableColumns} dataSource={pagedRows} rowKey={props.rowKey ?? schema.rowId} pagination={false} loading={loading}
       scroll={props.scroll ?? {x: 'max-content'}} size={props.size ?? 'small'} rowClassName={props.rowClassName} onRow={props.onRow} components={props.components}

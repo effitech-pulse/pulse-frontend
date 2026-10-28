@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {readFileSync,mkdirSync} from 'node:fs';
+const require=createRequire(import.meta.url),{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const base=process.env.TABLE_EXPORT_TEST_URL||'http://127.0.0.1:5188',artifacts=process.env.TABLE_EXPORT_ARTIFACTS||'/tmp/pulse-table-export-browser';mkdirSync(artifacts,{recursive:true});
+const browser=await chromium.launch({headless:true,...(process.env.CHROME_EXECUTABLE?{executablePath:process.env.CHROME_EXECUTABLE}:{})});
+try{
+ for(const color of ['light','dark'])for(const position of ['start','end'])for(const width of ['640','318']){
+  const context=await browser.newContext({viewport:{width:1100,height:800},reducedMotion:'reduce'}),page=await context.newPage();const errors=[];page.on('pageerror',error=>errors.push(String(error)));
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({contentType:'application/json',body:JSON.stringify({mode:'local',principal:{account_id:11,name:'QA',role:'admin',scope:{funds:['operational','presentation'],ngdus:null,departments:null},authenticated:true,mechanism:'local'}})}));
+  await page.goto(`${base}/tests/browser/table-export-harness.html?theme=${color}&position=${position}&width=${width}`);await page.waitForLoadState('networkidle');
+  const exportButton=page.getByRole('button',{name:'Экспорт текущей выборки',exact:true});await exportButton.waitFor();
+  const exportBox=await exportButton.boundingBox();assert.equal(Math.round(exportBox.width),32);assert.equal(Math.round(exportBox.height),32);
+  const firstHeader=page.locator('thead tr').first().locator('th').first();assert.ok(Math.abs((await firstHeader.boundingBox()).width-(position==='start'?120:60))<=1,'service width including table border');
+  const rowButton=page.getByRole('button',{name:'Действия с НГДУ 0',exact:true});const rowBox=await rowButton.boundingBox();assert.equal(Math.round(rowBox.height),44);assert.equal(Math.round(rowBox.width),44);
+  await rowButton.click();await page.getByRole('menuitem',{name:'Открыть 0',exact:true}).waitFor();await page.keyboard.press('Escape');assert.equal(await rowButton.evaluate(el=>el===document.activeElement),true);
+  await rowButton.click();await page.getByRole('menuitem',{name:'Открыть 0',exact:true}).click();await page.getByRole('menuitem',{name:'Открыть 0',exact:true}).waitFor({state:'hidden'});assert.equal(await page.locator('[data-row-clicks]').getAttribute('data-row-clicks'),'0');assert.equal(await page.locator('[data-actions]').getAttribute('data-actions'),'1');
+  await exportButton.click();await page.getByRole('menuitem',{name:'CSV (.csv)',exact:true}).waitFor();await page.locator('.pulse-table-export-menu:not(.ant-dropdown-hidden)').evaluate(el=>Promise.all(el.getAnimations({subtree:true}).map(animation=>animation.finished.catch(()=>{}))));assert.equal(Math.round((await page.locator('.pulse-table-export-menu:not(.ant-dropdown-hidden)').boundingBox()).width),220);assert.ok((await page.getByRole('menuitem',{name:'CSV (.csv)',exact:true}).boundingBox()).height>=44);
+  await page.screenshot({path:`${artifacts}/${color}-${position}-${width}-export.png`,fullPage:false,animations:'disabled'});
+  const downloadPromise=page.waitForEvent('download');await page.getByRole('menuitem',{name:'CSV (.csv)',exact:true}).click();const download=await downloadPromise,path=await download.path(),bytes=readFileSync(path);assert.deepEqual([...bytes.subarray(0,3)],[239,187,191]);assert.ok(bytes.toString('utf8').includes("0;\"' =SUM(A1);\"\"Тест\"\"\""));assert.equal(bytes.toString('utf8').split('\r\n').length,62,'header + all60 rows + trailing CRLF');
+  assert.deepEqual(errors,[]);await context.close();
+ }
+ const context=await browser.newContext(),page=await context.newPage();await page.route('**/api/v1/auth/me',route=>route.fulfill({contentType:'application/json',body:JSON.stringify({mode:'local',principal:{account_id:11,name:'QA',role:'admin',scope:{funds:[],ngdus:null,departments:null},authenticated:true,mechanism:'local'}})}));await page.goto(`${base}/tests/browser/table-export-harness.html?rows=none&position=end`);await page.waitForLoadState('networkidle');assert.equal(await page.getByRole('button',{name:/Действия с НГДУ/}).count(),0);assert.equal(await page.getByRole('button',{name:'Экспорт текущей выборки',exact:true}).count(),1);await context.close();
+ console.log('PASS: 8 Light/Dark × start/end × width variants; focus, row isolation,60-row CSV and export-only');
+}finally{await browser.close();}

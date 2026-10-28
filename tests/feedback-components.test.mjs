@@ -57,7 +57,7 @@ test('overview uses actual scoped outcomes and column filters, ignoring obsolete
  for(const [verdict,label,color] of [['norm','Рассчитано',undefined],['watch','Наблюдение','gold'],['alert','Тревога','red']]){
   outcome.result.timeline=verdict==='alert'?[]:[{window_end:'2026-10-28T04:00:00Z',risk:0}];outcome.result.verdict=verdict;outcome.result.last_window_data_ok=verdict==='norm'?false:verdict==='watch'?true:undefined;harness.reset();let next=Dashboard();const nextTable=nodes(next).find(n=>n.props.tableKey==='overview-attention'),row=nextTable.props.dataSource.find(r=>r.app_well_id==='3');
   row.rule_findings=['Потеря связи'];assert.equal(nextTable.props.fields.find(f=>f.key==='reason').read(row),'Потеря связи');assert.ok(nodes(nextTable.props.columns.find(c=>c.key==='reason').render(null,row)).some(n=>n.props.children==='Сработавшие правила'),'rule findings carry an explicit caption independent of risk/tier');
-  nodes(nextTable.props.columns.find(c=>c.key==='action').render(null,row)).find(n=>n.props['aria-label']==='Объяснение оценки ID Pulse 3').props.onClick();harness.reset();next=Dashboard();
+  nextTable.props.rowActions(row).find(action=>action.key==='explain').onClick();harness.reset();next=Dashboard();
   const tag=nodes(next).find(n=>Object.hasOwn(n.props,'color')&&n.props.children===label);assert.ok(tag,`modal has honest ${label}`);assert.equal(tag.props.color,color);
   const check=nodes(next).find(n=>n.props.message===(verdict==='norm'?'Обнаружены признаки потери связи в окне':verdict==='watch'?'Признаков потери связи не обнаружено':'Нет результата проверки связи'));assert.ok(check,'explanation retains independent window check');assert.equal(check.props.type,verdict==='norm'?'warning':'info');
   if(verdict==='alert')assert.equal(check.props.description.props.children[0],'Граница окна не передана');
@@ -69,9 +69,9 @@ test('users-only manager has a canonical edit path from employee directory, read
  const harness=hookHarness();let update=true;
  const {PeoplePage}=loadDependency('@/pages/PeoplePage',parent,{'react':harness.react,'@/auth/AuthProvider':{useAuth:()=>({principal:{authenticated:true,mechanism:'session',account_id:1},privateEpoch:1,privateBlocked:false,can:key=>key==='users.update'&&update})},'@tanstack/react-query':{useQuery:()=>({})},'@/components/common/ServerEntityTable':{ServerEntityTable:'Table'}});
  const render=()=>{harness.reset();return PeoplePage();};
- let table=nodes(render()).find(n=>n.props.tableKey==='people');const actions=table.props.columns.find(c=>c.key==='actions');assert.ok(actions,'existing employee must have a visible edit action');
- assert.equal(actions.render(null,{id:'9007199254740993'}).props.to,'/users/9007199254740993/edit?tab=users');
- update=false;table=nodes(render()).find(n=>n.props.tableKey==='people');assert.equal(table.props.columns.find(c=>c.key==='actions').render(null,{id:'23'}),null);
+ let table=nodes(render()).find(n=>n.props.tableKey==='people');const actions=table.props.rowActions({id:'9007199254740993'});assert.ok(actions.some(action=>action.key==='edit'),'existing employee must have an edit menu action');
+ assert.equal(actions.find(action=>action.key==='edit').href,'/users/9007199254740993/edit?tab=users');
+ update=false;table=nodes(render()).find(n=>n.props.tableKey==='people');assert.equal(table.props.rowActions({id:'23'}).some(action=>action.key==='edit'),false);
 });
 test('history403 hides cached list and selected snapshot, scopes purge and focuses route heading once',async()=>{
  const harness=hookHarness(),queries=[],purges=[],deps=[],heading={focus(){focuses++;}};let effects=[],effectIndex=0,focuses=0,rechecks=0;

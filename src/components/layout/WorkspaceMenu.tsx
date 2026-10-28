@@ -1,5 +1,5 @@
 import { App, Button, Dropdown, type MenuRef } from 'antd';
-import { UpOutlined, LogoutOutlined, UserOutlined } from '@ant-design/icons';
+import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
 import { cloneElement, forwardRef, isValidElement, useId, useImperativeHandle, useRef, useState, type ReactNode, type RefAttributes } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
@@ -60,7 +60,7 @@ export function WorkspaceProfile({ compact = false }: { compact?: boolean }) {
       popupRender={menu=><AccountMenuPopup header={<>{avatar}{identity}</>}>{menu}</AccountMenuPopup>}>
       <Button type="text" className="app-profile-trigger" data-account-trigger="true"
         aria-haspopup="menu" aria-expanded={open} aria-controls={open?menuId:undefined} aria-label={`Открыть меню учётной записи: ${name}`}>
-        {avatar}{identity}<UpOutlined className="app-profile-chevron" aria-hidden="true" />
+        {avatar}{identity}
       </Button>
     </Dropdown> : <span className="app-profile-link">{avatar}<span>Рабочее пространство</span></span>}
   </div>;

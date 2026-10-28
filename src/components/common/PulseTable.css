@@ -71,3 +71,13 @@
 .pulse-table-selected-options { width: min(320px, calc(100vw - 48px)); }
 .pulse-table-selected-options > .ant-btn { height: auto; min-height: 44px; white-space: normal; text-align: left; }
 .pulse-table-selected-options > .ant-btn > span { overflow-wrap: anywhere; min-width: 0; }
+.pulse-table-menu-owner { display: flex; justify-content: center; align-items: center; }
+.pulse-table .pulse-table-export-trigger.ant-btn { width:32px; min-width:32px; height:32px; padding:0; color:var(--pulse-table-muted); }
+.pulse-table .pulse-table-row-trigger.ant-btn { width:44px; min-width:44px; height:44px; padding:0; color:var(--pulse-table-muted); }
+.pulse-table-menu-owner .anticon { font-size:16px; }
+.pulse-table-menu-owner .ant-btn:not(:disabled):hover { background:var(--pulse-table-canvas); }
+.pulse-table-menu-owner .ant-btn[aria-expanded="true"] { background:var(--pulse-table-selected); }
+.pulse-table-export-menu { width:220px; max-width:calc(100vw - 32px); }
+.pulse-table-row-menu { min-width:220px; max-width:min(341px, calc(100vw - 32px)); }
+.pulse-table-export-menu .ant-dropdown-menu-item,.pulse-table-row-menu .ant-dropdown-menu-item { min-height:44px; white-space:normal; }
+@media (prefers-reduced-motion: reduce) { .pulse-table-export-menu, .pulse-table-row-menu, .pulse-table-export-menu *, .pulse-table-row-menu * { transition: none !important; animation: none !important; } }

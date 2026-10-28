@@ -1,7 +1,7 @@
+import {serverColumns,serverReport} from '@/lib/tableReport';
 import {connectionWindowLabel, CONNECTION_WINDOW_HELP, connectionWindowSummary} from '@/lib/connectionWindow';
 import {overviewResultLabel,overviewResultColor,overviewReason,ruleFindingsCaption} from '@/lib/overviewPresentation';
 import { Alert, Button, Card, Empty, Modal, Space, Tag, Typography } from 'antd';
-import { MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { useMemo, useState } from 'react';
@@ -44,7 +44,7 @@ export function Dashboard() {
     { title: 'Результат', key: 'status', width: 180, render: (_,w) => <span>{resultLabel(w)}</span> },
     { title: 'Основание оценки', key: 'reason', render: (_,w) => <>{ruleFindingsCaption(w) && <small className="pulse-cell-meta">{ruleFindingsCaption(w)}</small>}{reasonLabel(w)}<small className="pulse-cell-meta">Последний риск {w.risk === null ? '—' : (w.risk*100).toFixed(1)}% · {connectionWindowLabel(w.data_ok)}</small></> },
     { title: 'Период данных', dataIndex: 'window_end', width: 125, render: value => value ? dayjs(value).format('DD.MM.YYYY') : '—' },
-    { title: '', key: 'action', width: 110, render: (_,w) => <Space><Link to={`/wells/${w.app_well_id}${w.run_id != null ? `?run_id=${w.run_id}` : ''}`}>Открыть</Link>{w.risk!==null?<Button type="text" size="small" aria-label={`Объяснение оценки ID Pulse ${w.app_well_id}`} onClick={()=>setExplainWell(w)} icon={<MoreOutlined />} />:null}</Space> },
+
   ];
   return <div className="pulse-stack pulse-overview">
     <div className="pulse-page-heading pulse-toolbar"><div><h1>Обзор фонда</h1><p title={notice ?? undefined}>{readableNotice ?? (lastRun ? `Последний расчёт ${formatSnapshotTime(lastRun.started_at)}` : 'Сохранённые оценки по доступным скважинам')}</p></div>{canFull('runs.start') && <Button type="primary" loading={running || ml.data?.running || start.isPending} onClick={()=>setConfirmRun(true)}>{running?'Расчёт выполняется':'Запустить расчёт'}</Button>}</div>
@@ -56,11 +56,11 @@ export function Dashboard() {
     </div>
     <section className="pulse-attention"><div className="pulse-section-heading"><h2>Скважины, требующие внимания</h2><Link to="/ml-risk">Все тревоги →</Link></div><Card className="pulse-attention-card">
       <PageSpin loading={wells.isLoading || ml.isLoading} error={wells.error || ml.error}>
-        <LocalEntityTable<MlDisplayWell> tableKey="overview-attention" fields={[
+        <LocalEntityTable<MlDisplayWell> tableKey="overview-attention" exportSpec={serverReport('overview-attention',{...(ml.data?.profile==='cohort'&&ml.data.run_id!=null?{run_id:String(ml.data.run_id)}:{})},can('risks.export'))} rowActionLabel={w=>`Действия ID Pulse ${w.app_well_id}`} rowActions={w=>[{key:'open',label:'Открыть',href:`/wells/${w.app_well_id}${w.run_id!=null?`?run_id=${w.run_id}`:''}`},...(w.risk!==null?[{key:'explain',label:'Объяснение оценки',onClick:()=>setExplainWell(w)}]:[])]} fields={[
  {key:'well',label:'Скважина',kind:'text',read:w=>`${wellMap.get(String(w.app_well_id))?.well_number??''} ${w.app_well_id}`},
  {key:'department',label:'Цех',kind:'enum',options:(departments.data??[]).map(d=>({value:String(d.id),label:d.name})),read:w=>{const id=wellMap.get(String(w.app_well_id))?.department;return id==null?null:String(id);}},
  {key:'status',label:'Результат',kind:'enum',options:[...new Set(rows.map(resultLabel))].map(value=>({value,label:value})),read:resultLabel},
- {key:'reason',label:'Основание оценки',kind:'text',read:reasonLabel},{key:'window_end',label:'Период данных',kind:'datetime',read:w=>w.window_end}]} defaultSort={[{field:'window_end',direction:'desc'}]} onRefresh={()=>{void ml.refetch();void wells.refetch();}} refreshing={ml.isFetching||wells.isFetching} rowKey={w => w.app_well_id ?? w.well_id!} columns={columns} dataSource={attention} scroll={{x:950}} locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={scored.length ? 'В выбранной выборке нет результатов' : 'Оценок риска нет · нормальное состояние не подтверждено'} />}} />
+ {key:'reason',label:'Основание оценки',kind:'text',read:reasonLabel},{key:'window_end',label:'Период данных',kind:'datetime',read:w=>w.window_end}]} defaultSort={[{field:'window_end',direction:'desc'}]} onRefresh={()=>{void ml.refetch();void wells.refetch();}} refreshing={ml.isFetching||wells.isFetching} rowKey={w => w.app_well_id ?? w.well_id!} columns={serverColumns<MlDisplayWell>(columns,['well','department','status','reason','window_end'])} dataSource={attention} scroll={{x:950}} locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={scored.length ? 'В выбранной выборке нет результатов' : 'Оценок риска нет · нормальное состояние не подтверждено'} />}} />
       </PageSpin>
     </Card></section>
     {ml.data?.profile!=='cohort'?<div className="pulse-two-columns">

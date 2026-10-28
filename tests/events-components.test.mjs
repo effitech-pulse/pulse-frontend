@@ -103,7 +103,7 @@ test('saved result renders all typed metrics, timeline false/null/zero and prove
 test('list cards retain source order, default25 controls and loaded count without total or raw detail',async()=>{
  const page=structuredClone(fixture.responses.list_all_types.body);page.items[0].comment='PRIVATE_COMMENT';
  const client=queryClient();putList(client,page);const html=await renderRoute('/events',client);
- assert.match(html,/История событий/);assert.match(html,/Фильтр: Тип события/);assert.match(html,/Тип события/);assert.match(html,/Открыть событие/);assert.match(html,/не полный аудит/);
+ assert.match(html,/История событий/);assert.match(html,/Фильтр: Тип события/);assert.match(html,/Тип события/);assert.match(html,/aria-label="Действия с событием /);assert.match(html,/не полный аудит/);
  assert.ok(html.indexOf('Скважина восстановлена')<html.indexOf('Скважина архивирована'));assert.doesNotMatch(html,/PRIVATE_COMMENT|Всего событий|Всего 6/);client.clear();
 });
 test('list empty, loading and detail HTTP errors render honest feedback',async()=>{
@@ -149,12 +149,12 @@ test('epoch change never renders prior cached details or event links',async()=>{
  const client=queryClient();putList(client,fixture.responses.list_all_types.body);putDetail(client,body[0]);auth.privateEpoch=1;
  try{
   const list=await renderRoute('/events',client),detail=await renderRoute(logic.buildEventURL(body[0].event.event_id,'spa'),client);
-  assert.doesNotMatch(list,/Открыть событие/);assert.doesNotMatch(detail,/Текущая карточка|q1_исторический/);
+  assert.doesNotMatch(list,/aria-label="Действия с событием /);assert.doesNotMatch(detail,/Текущая карточка|q1_исторический/);
  }finally{auth.privateEpoch=0;client.clear();}
 });
 
 test('pending server page keeps current rows and disables continuation to prevent duplicate requests',async()=>{
- const client=queryClient();putList(client,fixture.responses.list_continuation_example.body);client.getQueryCache().find({queryKey:tableListKey(),exact:true}).setState({status:'success',fetchStatus:'fetching'});const html=await renderRoute('/events',client);assert.match(html,/Открыть событие/);assert.match(html,/disabled/);client.clear();
+ const client=queryClient();putList(client,fixture.responses.list_continuation_example.body);client.getQueryCache().find({queryKey:tableListKey(),exact:true}).setState({status:'success',fetchStatus:'fetching'});const html=await renderRoute('/events',client);assert.match(html,/aria-label="Действия с событием /);assert.match(html,/disabled/);client.clear();
 });
 test('terminal append focus snapshot selects only a newly appended available link and respects ownership/session',()=>{
  const {EventAppendFocusBoundary}=harness('/events').load('pages/EventsPage.tsx');

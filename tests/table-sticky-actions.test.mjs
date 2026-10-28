@@ -17,10 +17,10 @@ test('only final filter leaf is sticky, caller header attributes/events compose,
  for(const key of ['actions','membership']){
   let clicked=0,received;const body=()=> 'row control';
   const columns=[{key:'name',title:'Имя'},{key,title:'Действие',width:180,render:body,onHeaderCell:column=>{received=column;return {className:'caller-header',style:{padding:7},'data-owner':'caller',onClick:()=>clicked++};}}];
-  const result=harness().render({...base,columns});const last=result.columns.at(-1),leaf=last.children[0],header=leaf.onHeaderCell(leaf);
-  assert.equal(received,leaf);assert.match(header.className,/caller-header/);assert.match(header.className,/pulse-table-actions-sticky/);assert.deepEqual(header.style,{padding:7});assert.equal(header['data-owner'],'caller');header.onClick();assert.equal(clicked,1);
+  const result=harness().render({...base,columns});const last=result.columns[1],leaf=last.children[0],header=leaf.onHeaderCell(leaf);
+  assert.equal(received,leaf);assert.match(header.className,/caller-header/);assert.doesNotMatch(header.className,/pulse-table-actions-sticky/);assert.deepEqual(header.style,{padding:7});assert.equal(header['data-owner'],'caller');header.onClick();assert.equal(clicked,1);
   assert.equal(last.width,180);assert.equal(last.fixed,undefined);assert.equal(leaf.fixed,undefined);assert.equal(leaf.render,body);assert.doesNotMatch(last.onHeaderCell(last).className??'',/pulse-table-actions-sticky/);
-  assert.equal(nodes(leaf.title).filter(n=>n.props.className==='pulse-table-filter-actions').length,1);
+  assert.equal(nodes(result.columns.at(-1).children[0].title).filter(n=>n.props.className==='pulse-table-filter-actions').length,1);
   assert.equal(columns[1].onHeaderCell(columns[1]).className,'caller-header');
  }
  const result=harness().render({...base,columns:[{key:'name',title:'Имя'}]});assert.match(result.columns.at(-1).children[0].onHeaderCell({}).className,/pulse-table-actions-sticky/);assert.equal(result.columns.at(-1).children[0].render({}),null);
@@ -34,7 +34,7 @@ test('local container resize releases left fixation below480 and restores it at4
   const cleanups=run.effects.map(effect=>effect()).filter(fn=>typeof fn==='function');assert.equal(observed,element);
   callback([{target:element,contentRect:{width:479}}]);result=run.render(props);
   for(const column of result.columns.slice(0,2)){assert.equal(column.fixed,undefined);assert.equal(column.children[0].fixed,undefined);}
-  assert.equal(result.columns[0].width,190);assert.equal(result.columns.at(-1).width,170);assert.equal(result.columns.at(-1).children[0].render,columns.at(-1).render);assert.match(result.columns.at(-1).children[0].onHeaderCell({}).className,/pulse-table-actions-sticky/);
+  assert.equal(result.columns[0].width,190);assert.equal(result.columns[2].width,170);assert.equal(result.columns[2].children[0].render,columns.at(-1).render);assert.match(result.columns.at(-1).children[0].onHeaderCell({}).className,/pulse-table-actions-sticky/);
   callback([{target:element,contentRect:{width:480}}]);result=run.render(props);assert.equal(result.columns[0].fixed,'left');assert.equal(result.columns[0].children[0].fixed,'left');assert.equal(result.columns[1].fixed,true);assert.equal(result.columns[1].children[0].fixed,true);
   assert.equal(columns[0].fixed,'left');assert.equal(columns[1].fixed,true);for(const cleanup of cleanups)cleanup();assert.equal(disconnected,1);
  }finally{globalThis.ResizeObserver=previous;}
@@ -53,10 +53,10 @@ test('focused filters scroll into the unobscured area measured from real sticky 
  for(const kind of ['body','actions','fixed-left']){scroll=300;sticky.contains=()=>kind==='actions';target.closest=selector=>selector==='.pulse-table-filter-cell'?(kind==='body'?null:{}):selector==='.ant-table-cell-fix-left'?(kind==='fixed-left'?leftCell:null):port;tree.props.onFocusCapture({target});assert.equal(scroll,300,kind);}
 });
 
-test('start actions reuse the first row service column without adding an end utility or pinning body cells',()=>{
+test('start actions use the first utility column without adding an end utility or pinning body cells',()=>{
  const rowAction=()=> 'OPEN';
- const {columns}=harness().render({...base,actionsPosition:'start',columns:[{key:'row-actions',title:'',width:48,render:rowAction},{key:'name',title:'Имя'}]});
- assert.equal(columns.length,2);assert.equal(columns[0].width,120);assert.equal(columns[0].children[0].render,rowAction);
+ const {columns}=harness().render({...base,actionsPosition:'start',rowActions:()=>[{key:'open',label:'Открыть',onClick:rowAction}],columns:[{key:'name',title:'Имя'}]});
+ assert.equal(columns.length,2);assert.equal(columns[0].width,120);assert.equal(typeof columns[0].children[0].render,'function');
  assert.equal(columns[0].fixed,undefined);assert.equal(columns[0].children[0].fixed,undefined);
  assert.match(columns[0].children[0].onHeaderCell({}).className,/pulse-table-actions-sticky-start/);
  assert.equal(nodes(columns[0].children[0].title).filter(n=>n.props.className==='pulse-table-filter-actions').length,1);

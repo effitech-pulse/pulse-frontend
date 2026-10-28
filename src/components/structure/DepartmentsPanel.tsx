@@ -1,7 +1,8 @@
+import {reportColumns,localReport} from '@/lib/tableReport';
 import {LocalEntityTable} from '@/components/common/LocalEntityTable';
 import {useAuth} from '@/auth/AuthProvider';
-import { Button, Popconfirm, Space, Typography } from 'antd';
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
+import { Button, Typography } from 'antd';
+import { PlusOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import type { Department } from '@/api/types';
@@ -19,27 +20,7 @@ export function DepartmentsPanel() {
   const columns: ColumnsType<Department> = [
     { title: 'Код цеха (CEX)', dataIndex: 'id', key: 'id', width: 180 },
     { title: 'Название', dataIndex: 'name', key: 'name' },
-    {
-      title: '',
-      key: 'op',
-      width: 96,
-      render: (_: unknown, dep: Department) => (
-        <Space>
-          <Button
-            size="small" aria-label={`Редактировать цех «${dep.name}» (${dep.id})`}
-            disabled={!canFull('references.update')} icon={<EditOutlined aria-hidden="true" />}
-            onClick={() => {
-              setEditing(dep);
-              setOpen(true);
-            }}
-          />
-          <Popconfirm title="Удалить цех?" okText="Да" cancelText="Нет"
-            onConfirm={() => del.mutate(dep.id)}>
-            <Button size="small" aria-label={`Удалить цех «${dep.name}» (${dep.id})`} danger disabled={!canFull('references.delete')} icon={<DeleteOutlined aria-hidden="true" />} />
-          </Popconfirm>
-        </Space>
-      ),
-    },
+
   ];
 
   return (
@@ -54,7 +35,7 @@ export function DepartmentsPanel() {
         скважины: заведите запись с этим кодом, и название будет подтягиваться в таблице скважин.
       </Typography.Paragraph>
       <PageSpin loading={isLoading} error={error}>
-        <LocalEntityTable onRefresh={()=>void refetch()} refreshing={isFetching} refreshDisabled={!can('references.read')} tableKey="DepartmentsPanel" fields={[{key:'id',label:'Код цеха (CEX)',kind:'number',read:r=>r.id},{key:'name',label:'Название',kind:'text',read:r=>r.name}]} defaultSort={[{field:'id',direction:'asc'}]} rowKey="id" columns={columns} dataSource={data ?? []} pagination={false} size="middle" />
+        <LocalEntityTable onRefresh={()=>void refetch()} refreshing={isFetching} refreshDisabled={!can('references.read')} tableKey="DepartmentsPanel" exportSpec={localReport('departments',data??[],can('references.read'))} rowActionLabel={r=>`Действия с цех ${r.name}`} rowActions={r=>[{key:'edit',label:'Редактировать',disabled:!canFull('references.update'),onClick:()=>{setEditing(r);setOpen(true);}},{key:'delete',label:'Удалить',danger:true,disabled:!canFull('references.delete'),confirmation:{title:'Удалить цех?'},onClick:()=>del.mutate(r.id)}]} fields={[{key:'id',label:'Код цеха (CEX)',kind:'number',read:r=>r.id},{key:'name',label:'Название',kind:'text',read:r=>r.name}]} defaultSort={[{field:'id',direction:'asc'}]} rowKey="id" columns={reportColumns<Department>(columns,[{key:'id',read:r=>r.id},{key:'name',read:r=>r.name}])} dataSource={data ?? []} pagination={false} size="middle" />
       </PageSpin>
       <DepartmentModal open={open} dept={editing} onClose={() => setOpen(false)} />
     </>

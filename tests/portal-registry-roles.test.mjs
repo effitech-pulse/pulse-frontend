@@ -42,7 +42,7 @@ for (const role of ['viewer', 'technologist', 'admin']) {
     const html = renderRegistry(role);
     assert.match(html, /Фильтр: Архив/);
     assert.match(html, /Архив/);
-    assert.match(html, /Экспорт в Excel/);
+    assert.match(html, /Экспорт текущей выборки/);
     assert.match(html, /Фильтр: Активность/);
     assert.match(html, /Фильтр: Проверка связи в последнем окне/);
     assert.match(html, /Режим\. Без сортировки/);
@@ -53,14 +53,14 @@ for (const role of ['viewer', 'technologist', 'admin']) {
 }
 test('admin management preserves create and import alongside read actions', () => {
   const html = renderRegistry('admin', true);
-  assert.match(html, /Экспорт в Excel/);
+  assert.match(html, /Экспорт текущей выборки/);
   assert.match(html, /Импорт из Excel/);
   assert.match(html, />Добавить</);
 });
 
 test('assessment export remains disabled when the registry request failed after ML succeeded', () => {
   const html = renderRegistry('viewer', false, new Error('Registry unavailable'), 'alert');
-  const label = html.indexOf('Экспорт в Excel');
+  const label = html.indexOf('Экспорт текущей выборки');
   const start = html.lastIndexOf('<button', label);
   assert.ok(label > start && start >= 0);
   assert.match(html.slice(start, html.indexOf('>', start)), /disabled/);

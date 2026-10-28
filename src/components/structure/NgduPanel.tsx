@@ -1,7 +1,8 @@
+import {reportColumns,localReport} from '@/lib/tableReport';
 import {LocalEntityTable} from '@/components/common/LocalEntityTable';
 import {useAuth} from '@/auth/AuthProvider';
-import { Button, Popconfirm, Space, Typography } from 'antd';
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
+import { Button, Typography } from 'antd';
+import { PlusOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import type { Ngdu } from '@/api/types';
@@ -19,27 +20,7 @@ export function NgduPanel() {
   const columns: ColumnsType<Ngdu> = [
     { title: 'Код НГДУ', dataIndex: 'id', key: 'id', width: 180 },
     { title: 'Название', dataIndex: 'name', key: 'name' },
-    {
-      title: '',
-      key: 'op',
-      width: 96,
-      render: (_: unknown, item: Ngdu) => (
-        <Space>
-          <Button
-            size="small" aria-label={`Редактировать НГДУ «${item.name}» (${item.id})`}
-            disabled={!canFull('references.update')} icon={<EditOutlined aria-hidden="true" />}
-            onClick={() => {
-              setEditing(item);
-              setOpen(true);
-            }}
-          />
-          <Popconfirm title="Удалить НГДУ?" okText="Да" cancelText="Нет"
-            onConfirm={() => del.mutate(item.id)}>
-            <Button size="small" aria-label={`Удалить НГДУ «${item.name}» (${item.id})`} danger disabled={!canFull('references.delete')} icon={<DeleteOutlined aria-hidden="true" />} />
-          </Popconfirm>
-        </Space>
-      ),
-    },
+
   ];
 
   return (
@@ -55,7 +36,7 @@ export function NgduPanel() {
         таблице скважин.
       </Typography.Paragraph>
       <PageSpin loading={isLoading} error={error}>
-        <LocalEntityTable onRefresh={()=>void refetch()} refreshing={isFetching} refreshDisabled={!can('references.read')} tableKey="NgduPanel" fields={[{key:'id',label:'Код НГДУ',kind:'number',read:r=>r.id},{key:'name',label:'Название',kind:'text',read:r=>r.name}]} defaultSort={[{field:'id',direction:'asc'}]} rowKey="id" columns={columns} dataSource={data ?? []} pagination={false} size="middle" />
+        <LocalEntityTable onRefresh={()=>void refetch()} refreshing={isFetching} refreshDisabled={!can('references.read')} tableKey="NgduPanel" exportSpec={localReport('ngdu',data??[],can('references.read'))} rowActionLabel={r=>`Действия с НГДУ ${r.name}`} rowActions={r=>[{key:'edit',label:'Редактировать',disabled:!canFull('references.update'),onClick:()=>{setEditing(r);setOpen(true);}},{key:'delete',label:'Удалить',danger:true,disabled:!canFull('references.delete'),confirmation:{title:'Удалить НГДУ?'},onClick:()=>del.mutate(r.id)}]} fields={[{key:'id',label:'Код НГДУ',kind:'number',read:r=>r.id},{key:'name',label:'Название',kind:'text',read:r=>r.name}]} defaultSort={[{field:'id',direction:'asc'}]} rowKey="id" columns={reportColumns<Ngdu>(columns,[{key:'id',read:r=>r.id},{key:'name',read:r=>r.name}])} dataSource={data ?? []} pagination={false} size="middle" />
       </PageSpin>
       <NgduModal open={open} ngdu={editing} onClose={() => setOpen(false)} />
     </>

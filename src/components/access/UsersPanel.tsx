@@ -1,3 +1,4 @@
+import {serverColumns,serverReport} from '@/lib/tableReport';
 import {ServerEntityTable} from '@/components/common/ServerEntityTable';
 import {getTablePage} from '@/api/table';
 import {accountFields} from './tableFields';
@@ -67,13 +68,11 @@ export function UsersPanel({ open }: {
     open: (id: string | null) => void;
 }) {
     const { can, principal } = useAuth();
-    return <><div className="access-toolbar">{can('users.create')?<Button type="primary" onClick={()=>open(null)}>Добавить пользователя</Button>:null}</div><Card className="access-list-card"><ServerEntityTable<Account> tableKey="users" fields={accountFields()} enabled={can('users.read')} rowKey={u=>u.access_id!} scroll={{x:900}} read={(q,signal)=>getTablePage('/api/v1/auth/users',q,signal,{access_version:1})} columns={[
+    return <><div className="access-toolbar">{can('users.create')?<Button type="primary" onClick={()=>open(null)}>Добавить пользователя</Button>:null}</div><Card className="access-list-card"><ServerEntityTable<Account> tableKey="users" exportSpec={serverReport('access-users')} rowActionLabel={u=>`Действия: ${u.name}`} rowActions={u=>can('users.update')?[{key:'configure',label:'Настроить',onClick:()=>open(u.access_id!)}]:[]} fields={accountFields()} enabled={can('users.read')} rowKey={u=>u.access_id!} scroll={{x:900}} read={(q,signal)=>getTablePage('/api/v1/auth/users',q,signal,{access_version:1})} columns={serverColumns<Account>([
                 { title: 'Пользователь', width: '26%', render: (_, u) => <div><Link className="employee-name-link" to={`/users/${encodeURIComponent(u.access_id!)}`}><span>{u.name}{u.access_id === principal?.access_id ? ' · вы' : ''}<span className="pulse-cell-meta">{u.login}</span></span></Link></div> },
                 { title: 'Роли и группы', width: '23%', render: (_, u) => <>{u.roles?.map(r => r.name).join(', ') || 'Роли не назначены'}<span className="pulse-cell-meta">{u.groups?.map(g => `Группа «${g.name}»`).join(', ') || (u.direct_roles?.length ? 'Назначены напрямую' : '')}</span></> },
                 { title: 'Подразделение', width: '23%', render: (_, u) => organizationLabel(u.organization_scope, u.legacy_scope) },
-                { title: 'Статус', width: '12%', render: (_, u) => u.active ? 'Активен' : 'Отключён' },
-                { title: 'Действие', key:'actions', render: (_, u) => can('users.update') ? <Button type="link" onClick={() => open(u.access_id!)}>Настроить</Button> : null }
-            ]}/></Card></>;
+                { title: 'Статус', width: '12%', render: (_, u) => u.active ? 'Активен' : 'Отключён' }],['user', 'roles', 'organization', 'status'])}/></Card></>;
 }
 /** Paginated selectors preserve selected values absent from the currently searched page. */
 export function AssignmentSelector({ kind, value, onChange, disabled, labels = {} }: {
