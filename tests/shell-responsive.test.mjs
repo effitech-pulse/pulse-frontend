@@ -38,3 +38,16 @@ test('breakpoint changes restore any hidden sidebar focus and route close preser
  h.resize(390);tree=h.render();h.toggle(tree);h.render();h.route('/notifications');h.render(()=>h.outside.focus());h.render();assert.equal(h.active,h.outside,'destination route heading wins over modal invoker restoration');assert.equal(h.main.inert,false);
  }finally{h.restore();}
 });
+
+test('mobile account popup keeps Escape and Tab available to the dropdown before closing the drawer',()=>{
+ const h=shell(390);try{
+  let tree=h.render();h.toggle(tree);tree=h.render();
+  const dialog=nodes(tree).find(n=>n.props['aria-modal']);
+  for(const key of ['Escape','Tab']){
+   let prevented=false,stopped=false;
+   dialog.props.onKeyDown({key,target:{closest:selector=>selector.includes('data-account-menu')?{}:null},currentTarget:{querySelectorAll(){throw Error('account popup must own its keyboard events');}},preventDefault(){prevented=true;},stopPropagation(){stopped=true;}});
+   tree=h.render();assert.equal(prevented,false);assert.equal(stopped,false);
+   assert.equal(nodes(tree).some(n=>n.props['aria-modal']),true,'popup Escape does not close its parent navigation');
+  }
+ }finally{h.restore();}
+});

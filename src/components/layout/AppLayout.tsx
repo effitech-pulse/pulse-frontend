@@ -57,6 +57,8 @@ export function AppLayout({supersetPilotEnabled = false}: {supersetPilotEnabled?
   const navigationTrigger = useRef<HTMLButtonElement>(null);
   const navigationPanel = useRef<HTMLElement>(null), openedPath = useRef(location.pathname), mobileOverlay = useRef(false);
   const mobile = mode === 'mobile', overlayOpen = mobile && mobileOpen && openedPath.current === location.pathname;
+  // Account popups cannot survive a route change or a hidden trigger.
+  const profileKey = `${location.key}:${mode}:${collapsed}:${overlayOpen}`;
   mobileOverlay.current = overlayOpen;
   const restoreNavigationFocus = (previous: Element | null) => requestAnimationFrame(()=>{
     const active = document.activeElement;
@@ -110,6 +112,8 @@ export function AppLayout({supersetPilotEnabled = false}: {supersetPilotEnabled?
     {overlayOpen && <button className="app-nav-backdrop" aria-label="Закрыть навигацию" tabIndex={-1} onClick={closeNavigation} />}
     <aside ref={navigationPanel} className="app-sidebar" aria-label="Навигация" role={overlayOpen?'dialog':undefined} aria-modal={overlayOpen||undefined} aria-hidden={mobile&&!overlayOpen?true:undefined} onKeyDown={event=>{
       if(!overlayOpen)return;
+      // rc-dropdown handles Escape/Tab on window and returns focus to its trigger.
+      if((event.target as HTMLElement | null)?.closest?.('[data-account-menu], [data-account-trigger][aria-expanded="true"]'))return;
       if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeNavigation();}
       if(event.key==='Tab'){
         const targets=Array.from(event.currentTarget.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex="0"]'));
@@ -122,14 +126,14 @@ export function AppLayout({supersetPilotEnabled = false}: {supersetPilotEnabled?
         <Button type="text" className="app-nav-close app-icon-button" aria-label="Закрыть навигацию" icon={<CloseOutlined />} onClick={closeNavigation} />
         <Link to="/" className="app-brand" aria-label="Пульс скважины — обзор фонда"><img className="app-brand-mark" src="/figma/pulse-symbol.svg" alt="" aria-hidden="true" /><span><strong>Пульс скважины</strong><small>Мониторинг УЭЦН</small></span></Link>
         <nav id="pulse-main-navigation" aria-label="Основная навигация"><div className="app-nav-label">Мониторинг</div><Menu mode="inline" selectedKeys={[selectedKey]} items={MONITORING.filter(i => routeAccess(principal,i.key))} /><div className="app-nav-label app-nav-label-tools">Инструменты</div><Menu mode="inline" selectedKeys={[selectedKey]} items={TOOLS.filter(i => routeAccess(principal,i.key))} /></nav>
-        <div className="app-sidebar-bottom"><WorkspaceProfile /></div>
+        <div className="app-sidebar-bottom"><WorkspaceProfile key={profileKey} /></div>
       </div>
     </aside>
     <Layout className="app-main" {...(overlayOpen ? {inert: ''} : {})}>
       <Header className="app-header"><div className="app-header-context"><NavigationToggle collapsed={mobile?!overlayOpen:collapsed} buttonRef={navigationTrigger} onToggle={toggleNavigation} /><div className="app-breadcrumb">{group} / {title}</div><span className="app-mobile-brand">Пульс</span></div><Space size={12}>
         <Tooltip title={dark?'Светлая тема':'Тёмная тема'}><Button className="app-icon-button" aria-label="Переключить тему" onClick={toggle} icon={dark?<BulbOutlined />:<MoonOutlined />} /></Tooltip>
         <NotificationBell buttonRef={bell} count={notifications.count} countError={notifications.countError} open={eventsOpen} onClick={()=>navigate('/notifications')}/>
-        <div className="app-header-account"><WorkspaceProfile compact /></div>
+        <div className="app-header-account"><WorkspaceProfile key={profileKey} compact /></div>
       </Space></Header>
       <Content className={`app-content${location.pathname.startsWith('/analytics')?' app-content-full':''}${supersetPilotEnabled && location.pathname === '/analytics' ? ' app-content-pilot' : ''}`}>
         <Suspense fallback={<div className="app-loading"><Spin size="large" /></div>}>{forbidden?<Result status="403" title="Доступ ограничен" />:<Outlet context={{notifications}} />}</Suspense>
