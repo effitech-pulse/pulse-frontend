@@ -50,3 +50,12 @@ test('local invalid physical decimal reaches actual editor inline issues and sum
  try{const summary=view.nodes(view.find(node=>node.props.role==='alert').props.children.props.description).find(node=>node.props.onClick&&React.Children.toArray(node.props.children).join('').includes('pump_nominal_flow_m3_day'));assert.ok(summary);assert.equal(summary.props.href,undefined);await summary.props.onClick();assert.equal(focused,1);}finally{globalThis.document=oldDocument;}
 
 });
+
+test('read-only work records preserve the list but require the existing export grant for table export',()=>{
+ for(const allowed of [false,true]){
+  const view=scenario({permissions:['wells.read','work_records.read',...(allowed?['work_records.export']:[])]});
+  const table=view.find(node=>node.props.exportSpec?.reportKey==='workrecords');
+  assert.ok(table);assert.equal(table.props.exportSpec.enabled,allowed);assert.equal(view.requests.at(-1).enabled,true);
+  assert.equal(table.props.rowActions({id:'7'})[0].label,'Открыть');
+ }
+});

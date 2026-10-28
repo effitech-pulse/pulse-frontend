@@ -44,3 +44,7 @@ test('local codecs enforce the shared64MiB payload and20MiB file budgets and hon
  await assert.rejects(()=>encodeTableExport({...document,rows:document.rows.slice(0,641)},'csv'),/20 МиБ/);
  const controller=new AbortController();controller.abort();await assert.rejects(()=>encodeTableExport({columns:[columns[3]],rows:[['text']],metadata:{}},'xlsx',controller.signal),error=>error.name==='AbortError');
 });
+test('CSV keeps the canonical minimum int64 unchanged while guarding formula text',async()=>{
+ const {encodeTableExport}=exported();const file=await encodeTableExport({columns:[columns[0],columns[3]],rows:[['-9223372036854775808','-SUM(A1)']],metadata:{}},'csv');
+ assert.ok((await file.text()).includes("\r\n-9223372036854775808;'-SUM(A1)\r\n"));
+});

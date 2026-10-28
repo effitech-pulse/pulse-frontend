@@ -19,3 +19,13 @@ test('late server completion cannot download after a new export or private denia
  pending[0].resolve({blob:new Blob(['old']),filename:'old.xlsx'});await old;assert.equal(pending[0].signal.aborted,true);assert.deepEqual(downloads,[]);
  current=false;pending[1].resolve({blob:new Blob(['new']),filename:'new.xlsx'});await next;assert.deepEqual(downloads,[]);
 });
+test('server wrapper captures the graph revision of the displayed access page for export',async()=>{
+ const React=await import('react'),{renderToStaticMarkup}=await import('react-dom/server');let captured;
+ const table={data:{items:[],next_cursor:null,graph_revision:'9223372036854775807'},state:{query:{version:1,filters:[],sort:[]},setQuery:()=>{}},pagination:{canPrevious:false,onPrevious:()=>{},onNext:()=>{}},refresh:()=>{},refreshDisabled:false,isFetching:false};
+ const {ServerEntityTable}=loadDependency('@/components/common/ServerEntityTable',parent,{'../../hooks/useServerTable':{useServerTable:()=>table},'./PulseTable':{PulseTable:props=>{captured=props;return null;}}});
+ const spec={reportKey:'access-users',view:'default',schemaVersion:1,enabled:true,columns:[],source:{kind:'server',context:{}}};
+ renderToStaticMarkup(React.createElement(ServerEntityTable,{tableKey:'users',fields:[],read:async()=>table.data,columns:[],exportSpec:spec}));
+ assert.equal(captured.exportSpec.source.graphRevision,'9223372036854775807');
+ let body;await createTableExportController({server:async(_,request)=>{body=request;return null;}}).start({...options(),spec:captured.exportSpec});
+ assert.equal(body.context.graph_revision,'9223372036854775807');assert.deepEqual(spec.source.context,{});
+});

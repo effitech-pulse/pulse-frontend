@@ -10,7 +10,7 @@ export function useTableExport<T>({spec,schema,query,scopeKey=''}:{spec?:TableEx
  const auth=useAuth(),[busy,setBusy]=useState(false),[error,setError]=useState<string>(),[status,setStatus]=useState('');
  const running=useRef(false);const generation=useRef(0);
  const controller=useMemo(()=>createTableExportController({server:requestTableExport}),[]);
- const context=JSON.stringify([spec?.reportKey,spec?.view,scopeKey,spec?.source.context??{}]);
+ const context=JSON.stringify([spec?.reportKey,spec?.view,scopeKey,spec?.source.context??{},spec?.source.kind==='server'?spec.source.graphRevision:undefined]);
  useEffect(()=>{setBusy(false);setStatus('');return()=>{generation.current++;running.current=false;controller.cancel();};},[controller,auth.privateEpoch,context]);
  const cancel=()=>{generation.current++;running.current=false;controller.cancel();setBusy(false);setStatus('Экспорт отменён');};
  const start=async(format:ExportFormat)=>{

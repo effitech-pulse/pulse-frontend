@@ -20,3 +20,15 @@ export function formatSnapshotTime(raw: string | null | undefined): string {
   const date = new Date(raw);
   return Number.isNaN(date.getTime()) ? raw : `${snapshotTime.format(date).replace(', ', ' ')} МСК`;
 }
+
+const recordTime = new Intl.DateTimeFormat('ru-RU', {timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+/** Время документальной записи: МСК для явного instant, naive не получает выдуманную зону. */
+export function formatRecordTime(raw:string|null|undefined):string {
+ if(!raw)return '—';
+ if(/^\d{4}-\d{2}-\d{2}$/.test(raw))return formatSnapshotTime(raw);
+ if(!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)){
+  const seconds=/T\d{2}:\d{2}:(\d{2})(?:\.\d+)?$/.exec(raw),display=formatSnapshotTime(raw);
+  return seconds&&display!==raw?`${display}:${seconds[1]} · пояс не задан`:raw;
+ }
+ const instant=new Date(raw);return Number.isNaN(instant.getTime())?raw:recordTime.format(instant).replace(', ',' ');
+}

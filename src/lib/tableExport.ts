@@ -27,8 +27,8 @@ export async function encodeTableExport(document:ExportDocument,format:ExportFor
  let payload=0;const bytes=new TextEncoder();
  const values=document.rows.map(row=>{signal?.throwIfAborted();if(row.length!==document.columns.length)throw new Error('Неполная строка экспорта');return row.map((value,i)=>{const cell=cellValue(value,document.columns[i]);payload+=cell===null?0:bytes.encode(String(cell)).byteLength;if(payload>64*1024*1024)throw new Error('Объём данных превышает 64 МиБ');return cell;});});
  if(format==='csv'){
-  const quote=(value:ExportValue,isNumber=false)=>{let text=value===null?'':String(value);if(isNumber)text=text.replace('.',',');else if(/^[\t\r\n]/.test(text)||/^[\s\x00-\x1f]*[=+\-@]/.test(text))text=`'${text}`;return /[;"\r\n]/.test(text)?`"${text.replaceAll('"','""')}"`:text;};
-  const lines=[document.columns.map(column=>quote(column.header)).join(';'),...values.map(row=>row.map((value,i)=>quote(value,document.columns[i].kind==='number')).join(';'))];
+  const quote=(value:ExportValue,kind:ExportKind='text')=>{let text=value===null?'':String(value);if(kind==='number')text=text.replace('.',',');else if(kind!=='int64'&&(/^[\t\r\n]/.test(text)||/^[\s\x00-\x1f]*[=+\-@]/.test(text)))text=`'${text}`;return /[;"\r\n]/.test(text)?`"${text.replaceAll('"','""')}"`:text;};
+  const lines=[document.columns.map(column=>quote(column.header)).join(';'),...values.map(row=>row.map((value,i)=>quote(value,document.columns[i].kind)).join(';'))];
   const blob=new Blob(['\ufeff',lines.join('\r\n'),'\r\n'],{type:'text/csv;charset=utf-8'});if(blob.size>20*1024*1024)throw new Error('Файл превышает 20 МиБ');return blob;
  }
  const XLSX=await import('xlsx');signal?.throwIfAborted();const workbook=XLSX.utils.book_new();

@@ -1,3 +1,4 @@
+import {formatRecordTime} from '@/lib/displayTime';
 import {serverColumns,serverReport} from '@/lib/tableReport';
 import {useCallback,useState} from 'react';
 import {Button,Card,Space} from 'antd';
@@ -28,11 +29,11 @@ export function EquipmentPassportHistory({wellId,canUpdate,canExport,busy,onBack
  const table=useServerTable(`equipmenthistory-${wellId}`,fields,read,auth.can('equipment_passports.history.read'),initialQuery);
  return <><Card className="passport-surface" title="История оборудования">
   <Space wrap><Button onClick={onBack}>Текущий состав</Button>{canExport?<Button disabled={busy} onClick={()=>onExport(table.state.query)}>Экспорт истории</Button>:null}</Space>
-  <p>Фильтры выполняются сервером по всей доступной истории. Редакция — справочное значение. Экспорт: не более 1000 событий.</p>
+  <p>Время записи — МСК (UTC+03:00). Фильтры выполняются сервером по всей доступной истории. Редакция — справочное значение. Экспорт: не более 1000 событий.</p>
   {table.notice?<p role="status">{table.notice}</p>:null}
   <PulseTable<PassportEvent> exportSpec={serverReport('equipmenthistory',{well_id:wellId},canExport)} rowActions={r=>[{key:'open',label:'Открыть',onClick:()=>setSelected(r)}]} mode="server" schema={{fields,defaultSort:initialQuery.sort,rowId:event=>event.id}} query={table.state.query} onQueryChange={table.state.setQuery} page={table.data??{items:[],next_cursor:null}} pagination={table.pagination} onRefresh={table.refresh} refreshing={table.isFetching} refreshDisabled={table.refreshDisabled} loading={table.isFetching} error={table.isError?'Не удалось загрузить историю':undefined}
    columns={entityColumns<PassportEvent>(serverColumns<PassportEvent>([
-    {key:'time',title:'Время / автор',render:(_,event)=><span>{event.recorded_at}<br/>{event.actor.name} · {event.source}</span>},
+    {key:'time',title:'Время / автор',render:(_,event)=><span>{formatRecordTime(event.recorded_at)}<br/>{event.actor.name} · {event.source}</span>},
     {key:'slot-action',title:'Слот / действие',render:(_,event)=><span>{slotLabel[event.slot]} · {actionLabel[event.action]}</span>},
     {key:'changes-reason',title:'Было → стало',render:(_,event)=><span>{event.reason||'Причина не указана'}<br/>{event.diff.before.length} → {event.diff.after.length} эпизодов</span>},
     {key:'revision',title:'Редакция',render:(_,event)=>event.revision},

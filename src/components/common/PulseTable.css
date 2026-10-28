@@ -81,3 +81,11 @@
 .pulse-table-row-menu { min-width:220px; max-width:min(341px, calc(100vw - 32px)); }
 .pulse-table-export-menu .ant-dropdown-menu-item,.pulse-table-row-menu .ant-dropdown-menu-item { min-height:44px; white-space:normal; }
 @media (prefers-reduced-motion: reduce) { .pulse-table-export-menu, .pulse-table-row-menu, .pulse-table-export-menu *, .pulse-table-row-menu * { transition: none !important; animation: none !important; } }
+.pulse-table-export-menu .ant-dropdown-menu, .pulse-table-row-menu .ant-dropdown-menu { padding:4px; border-radius:4px; background:var(--pulse-table-surface); color:var(--pulse-table-text); }
+.pulse-table-export-menu .ant-dropdown-menu .ant-dropdown-menu-item, .pulse-table-row-menu .ant-dropdown-menu .ant-dropdown-menu-item { min-height:44px; padding:12px; font-size:14px; line-height:20px; }
+.pulse-table-export-menu .ant-dropdown-menu .ant-dropdown-menu-item:not(.ant-dropdown-menu-item-disabled):hover, .pulse-table-row-menu .ant-dropdown-menu .ant-dropdown-menu-item:not(.ant-dropdown-menu-item-disabled):hover { background:var(--pulse-table-canvas); }
+.pulse-table-export-menu .ant-dropdown-menu-item:focus-visible, .pulse-table-row-menu .ant-dropdown-menu-item:focus-visible { outline:2px solid var(--pulse-table-accent); outline-offset:-2px; }
+.pulse-table-export-tooltip { display:inline-flex; }
+.daily-days .daily-table .daily-table-export-cell { width:60px; min-width:60px; max-width:60px; padding:0 8px; }
+.daily-days .daily-table-export-cell .pulse-table-export-trigger.ant-btn { display:inline-flex; align-items:center; justify-content:center; width:32px; min-width:32px; height:32px; min-height:32px; padding:0; border-radius:4px; color:var(--pulse-muted); }
+.daily-days .daily-table-export-cell .pulse-table-export-trigger .anticon { font-size:16px; }

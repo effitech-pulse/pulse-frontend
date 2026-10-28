@@ -43,3 +43,27 @@ test('a missing visual descriptor is an explicit table error instead of a silent
  const html=renderToStaticMarkup(React.createElement(PulseTable,{mode:'local',rows:[{id:'1'}],schema:{fields:[],defaultSort:[],rowId:r=>r.id},columns:[{key:'id',title:'ID Pulse',dataIndex:'id'}],query:{version:1,filters:[],sort:[]},onQueryChange:()=>{},pagination:{page:1,pageSize:25,onPageChange:()=>{}},exportSpec:{reportKey:'ngdu',view:'default',schemaVersion:1,columns:[],enabled:true,source:{kind:'local',complete:true,rows:[]}}}));
  assert.match(html,/Не все колонки отчёта описаны для экспорта/);
 });
+test('disabled export retains its exact name and exposes a real accessible reason for empty, rights and loading states',async()=>{
+ const React=await import('react'),{renderToStaticMarkup}=await import('react-dom/server');
+ const {TableExportButton}=loadDependency('@/components/common/TableExportButton',parent,{});
+ for(const reason of ['Нет данных для экспорта','Недостаточно прав для экспорта','Дождитесь загрузки данных','Не удалось загрузить данные. Повторите загрузку']){
+  const html=renderToStaticMarkup(React.createElement(TableExportButton,{controller:{busy:false,start:()=>{}},disabled:true,disabledReason:reason}));
+  const button=html.match(/<button[^>]*aria-label="Экспорт текущей выборки"[^>]*>/)?.[0];assert.ok(button);assert.match(button,/disabled/);
+  const id=button.match(/aria-describedby="([^"]+)"/)?.[1];assert.ok(id);assert.ok(html.includes(`id="${id}"`));assert.ok(html.includes(reason));
+ }
+});
+
+test('read-only equipment and work history keep rows and menus available while export is denied with a reason',async()=>{
+ const React=await import('react'),{renderToStaticMarkup}=await import('react-dom/server');
+ for(const [name,path,extra] of [['EquipmentPassportHistory','equipment/EquipmentPassportHistory',{canUpdate:false,onEdit:()=>{}}],['WorkRecordHistory','work-records/WorkRecordHistory',{workId:'7'}]]){
+  for(const allowed of [false,true]){
+   let captured;
+   const table={state:{query:{version:1,filters:[],sort:[]},setQuery:()=>{}},data:{items:[{id:'7'}],next_cursor:null},pagination:{page:1,pageSize:25,onPageChange:()=>{}},refresh:()=>{}};
+   const {PulseTable}=loadDependency('@/components/common/PulseTable',parent,{});
+   const component=loadDependency(`@/components/${path}`,parent,{'@/hooks/useServerTable':{useServerTable:()=>table},'@/components/common/PulseTable':{PulseTable:props=>{captured=props;return React.createElement(PulseTable,{...props,page:{items:[],next_cursor:null}});}}})[name];
+   const html=renderToStaticMarkup(React.createElement(component,{wellId:'3',canExport:allowed,busy:false,onExport:()=>{},onBack:()=>{},onFailure:()=>{},...extra}));
+   assert.equal(captured.exportSpec.enabled,allowed,name);assert.equal(captured.rowActions({id:'7'})[0].label,'Открыть');
+   if(!allowed)assert.match(html,/Недостаточно прав для экспорта/);
+  }
+ }
+});

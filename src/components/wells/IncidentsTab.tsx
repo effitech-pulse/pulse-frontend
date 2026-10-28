@@ -73,7 +73,7 @@ export function IncidentsTab({ wellId }: { wellId: number|string }) {
       </Card>}
 
       <PageSpin loading={isLoading} error={error}>
-        <LocalEntityTable onRefresh={()=>void refetch()} refreshing={isFetching} refreshDisabled={!can('incidents.read')||Number(wellId)<=0} tableKey={`incidents-${wellId}`} exportSpec={localReport('incidents',data??[],can('incidents.read'),'default',{well_id:String(wellId)})} rowActions={r=>[{key:'delete',label:'Удалить отказ',danger:true,disabled:!can('incidents.delete'),confirmation:{title:'Удалить отказ?'},onClick:()=>del.mutate(r.id)}]} fields={[
+        <LocalEntityTable onRefresh={()=>void refetch()} refreshing={isFetching} refreshDisabled={!can('incidents.read')||Number(wellId)<=0} tableKey={`incidents-${wellId}`} exportSpec={localReport('incidents',data??[],can('incidents.read'),'default',{well_id:String(wellId)})} rowActions={r=>[{key:'delete',label:'Удалить отказ',danger:true,disabled:!can('incidents.delete'),disabledReason:'Недостаточно прав для удаления отказа',confirmation:{title:'Удалить отказ?'},onClick:()=>del.mutate(r.id)}]} fields={[
  {key:'failure_type',label:'Тип поломки',kind:'enum',options:FAILURE_TYPES,read:r=>r.failure_type},
  {key:'failure_date',label:'Дата отказа',kind:'date',read:r=>r.failure_date},
  {key:'days_before',label:'История, дней',kind:'number',unit:'дней',read:r=>r.days_before},
