@@ -26,9 +26,9 @@ const antd={App:{useApp:()=>({message:{info(){},success(){}},modal:{confirm:conf
 const params=new URLSearchParams('tab=users&search=Created');
 function UserAccessDrawer(){}
 const boundaries={
- 'react':hooks,'antd':antd,'@ant-design/icons':{LoadingOutlined:'LoadingOutlined'},
+ 'react':hooks,'antd':antd,'@ant-design/icons':{LoadingOutlined:'LoadingOutlined',ArrowLeftOutlined:'ArrowLeftOutlined'},
  '@tanstack/react-query':{useQuery:()=>({data:[],isPending:false,isError:false}),useQueryClient:()=>({})},
- 'react-router-dom':{useLocation:()=>({pathname:'/users/new',search:'?tab=users',hash:'',state:null}),useNavigate:()=>url=>{if(typeof url!=='string'){for(const key of [...params.keys()])params.delete(key);for(const [key,value] of new URLSearchParams(url.search))params.append(key,value);return;}navigations.push(url);routeID=url.match(/users\/([^/]+)\/edit/)?.[1]??routeID;},useSearchParams:()=>[params,()=>{}],useBlocker:()=>({state:'unblocked'})},
+ 'react-router-dom':{Link:'Link',useLocation:()=>({pathname:'/users/new',search:'?tab=users',hash:'',state:null}),useNavigate:()=>url=>{if(typeof url!=='string'){for(const key of [...params.keys()])params.delete(key);for(const [key,value] of new URLSearchParams(url.search))params.append(key,value);return;}navigations.push(url);routeID=url.match(/users\/([^/]+)\/edit/)?.[1]??routeID;},useSearchParams:()=>[params,()=>{}],useBlocker:()=>({state:'unblocked'})},
  '@/api/access':{managementApi},'@/auth/AuthProvider':{useAuth:()=>({mode:'local',principal:{access_model:'rbac_v1',graph_revision:'1'},privateEpoch:0,privateBlocked:false,can:()=>true,capturePrivate:()=>({current:()=>true}),refreshSession:async()=>{}})},
  '@/api/client':{toApiError:e=>({message:e.message})},'@/lib/accessDraft':draftModule,'@/lib/revealAccessField':revealModule,
  '@/components/access/UsersPanel':{UsersPanel:'UsersPanel',AccessError:'AccessError'},
@@ -47,11 +47,12 @@ function nodes(value,out=[]){if(!value||typeof value!=='object')return out;if(Ar
 function button(label){return nodes(tree).find(n=>n.type==='Button'&&(n.props['aria-label']===label||n.props.children===label));}
 function drawer(){return nodes(tree).find(n=>n.type===UserAccessDrawer);}
 await render();await render();
+assert.ok(button('Все сотрудники'));assert.equal(nodes(tree).some(n=>n.type==='Link'),false);
 drawer().props.onChange({name:'Created employee',login:'created',organization:{kind:'organization',ngdu_id:null,department_id:null},profile:{...profile,revision:'0'}});
 await render();drawer().props.onPassword('review-only-password');await render();
-await button('Проверить изменения').props.onClick();await Promise.resolve();await render();
-assert.ok(button('Применить изменения'));
-await button('Применить изменения').props.onClick();await Promise.resolve();await render();
+await button('Сохранить').props.onClick();await Promise.resolve();await render();
+assert.ok(button('Сохранить'));
+await button('Сохранить').props.onClick();await Promise.resolve();await render();
 assert.ok(button('Перечитать сохранённые данные'));
 await button('Перечитать сохранённые данные').props.onClick();await Promise.resolve();await Promise.resolve();await render();
 if(!found){
@@ -65,7 +66,7 @@ assert.ok(button('Загрузить серверную версию'));
 button('К редактированию').props.onClick();await render();assert.equal(drawer().props.password,'review-only-password');assert.equal(drawer().props.value.id,null);assert.equal(drawer().props.value.name,'Created employee');
 button('Загрузить серверную версию').props.onClick();assert.ok(confirm);
 confirm.onOk();await render();await render();
-assert.equal(drawer().props.value.id,'23');assert.equal(drawer().props.value.name,'Created employee');assert.equal(drawer().props.value.login,'created');assert.equal(drawer().props.value.revision,'9');assert.equal(drawer().props.value.profile.revision,'7');assert.equal(drawer().props.password,'');assert.deepEqual(navigations,['/users/23/edit?tab=users&search=Created']);assert.equal(writes,1);assert.deepEqual(drawer().props.value.role_ids,['1']);assert.deepEqual(drawer().props.value.group_ids,['8']);
+assert.equal(drawer().props.value.id,'23');assert.equal(drawer().props.value.name,'Created employee');assert.equal(drawer().props.value.login,'created');assert.equal(drawer().props.value.revision,'9');assert.equal(drawer().props.value.profile.revision,'7');assert.equal(drawer().props.password,'');assert.deepEqual(navigations,['/users/23/edit?tab=users&search=Created']);assert.equal(writes,1);assert.ok(nodes(tree).some(n=>n.type==='Link'&&n.props.to==='/users/23'&&n.props.children==='Created employee'));assert.deepEqual(drawer().props.value.role_ids,['1']);assert.deepEqual(drawer().props.value.group_ids,['8']);
 }
 test('confirmed found-create readback opens its canonical edit route with committed revisions without replay',()=>recoveryScenario(true));
 test('absent create readback offers an explicit new operation and preserves draft until confirmation',()=>recoveryScenario(false));

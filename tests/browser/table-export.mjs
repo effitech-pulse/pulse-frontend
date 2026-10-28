@@ -40,5 +40,15 @@ try{
   await button.focus();await page.keyboard.press('Enter');await page.getByRole('menuitem',{name:'CSV (.csv)',exact:true}).waitFor();await page.keyboard.press('Escape');assert.equal(await button.evaluate(el=>el===document.activeElement),true);
   await page.screenshot({path:`${artifacts}/daily-${color}.png`,fullPage:false,animations:'disabled'});await context.close();
  }
- console.log('PASS: 8 Light/Dark × start/end × width variants; focus, row isolation,60-row CSV, export-only and DailyFlow32/16/60/54 in both themes');
+ for(const color of ['light','dark']){
+  const context=await browser.newContext({viewport:{width:900,height:900}}),page=await context.newPage();
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({contentType:'application/json',body:JSON.stringify({mode:'local',principal:{account_id:11,name:'QA',role:'admin',scope:{funds:[],ngdus:null,departments:null},authenticated:true,mechanism:'local'}})}));
+  await page.goto(`${base}/tests/browser/table-export-harness.html?personal=true&theme=${color}`);await page.waitForLoadState('networkidle');
+  const birth=page.getByRole('textbox',{name:'Дата рождения',exact:true});assert.equal(await birth.inputValue(),'01.01.0001');
+  await page.getByRole('textbox',{name:'Имя',exact:true}).fill('Әнвәр');await birth.fill('29.02.2000');await page.getByRole('textbox',{name:'Должность',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-personal-draft]')?.textContent?.includes('2000-02-29'));
+  const draft=JSON.parse(await page.locator('[data-personal-draft]').textContent());assert.equal(draft.profile.first_name,'Әнвәр');assert.equal(draft.name,'Иванов Әнвәр');
+  await page.screenshot({path:`${artifacts}/personal-${color}.png`,fullPage:false,animations:'disabled'});await context.close();
+ }
+ console.log('PASS: 8 Light/Dark × start/end × width variants; focus, row isolation,60-row CSV, export-only and DailyFlow32/16/60/54 in both themes; published personal early-year/name/date editing');
 }finally{await browser.close();}

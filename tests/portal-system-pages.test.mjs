@@ -78,10 +78,10 @@ test('users management list sends name links to safe profiles and keeps configur
 });
 test('profile-only preview uses server none effect and renders metadata even without authority impacts',()=>{
  const {AccessPreview}=load('../src/components/access/AccessPreview.tsx',{'@/lib/accessDraft':accessDraft,'./UsersPanel':{organizationLabel:()=>''}});
- const p={revision:'2',job_title:'Ведущий технолог',workplace:{organization:null,division:'Производство',department:'Цех 2'},manager_id:null};
+ const p={first_name:'Иван',last_name:'Иванов',middle_name:null,birth_date:'1984-02-29',revision:'2',job_title:'Ведущий технолог',workplace:{organization:null,division:'Производство',department:'Цех 2'},manager_id:null};
  const preview={graph_revision:'7',actor_epoch:'1',fingerprint:'p',assigned_users:0,changed_users:0,disabled_users:0,self_affected:false,next_cursor:null,items:[],session_effect:'none',profile_change:{before:null,after:{name:'Коллега',profile:p}}};
  const html=render(AccessPreview,client(),{preview,search:'',onSearch:()=>{},loading:false,onNext:()=>{},onBack:()=>{},hasBack:false,catalog:[],userChange:true});
- assert.match(html,/Ведущий технолог/);assert.match(html,/Производство/);assert.match(html,/Цех 2/);
+ assert.match(html,/29.02.1984/);assert.match(html,/Иванов/);assert.match(html,/Ведущий технолог/);assert.match(html,/Производство/);assert.match(html,/Цех 2/);
  assert.doesNotMatch(html,/потребуется войти снова|завершат затронутые/iu);
 });
 const directoryAuth=(patch={})=>({mode:'local',principal:{authenticated:true,mechanism:'session',account_id:23,access_id:'23',access_model:'rbac_v1',permission_keys:[],role:'viewer',...patch},privateEpoch:0,privateBlocked:false});
@@ -120,4 +120,14 @@ test('mobile directory preserves safe manager name, link and inactive status',()
  if(manager){assert.match(mobile,/href="\/users\/24"/);assert.match(mobile,/Учётная запись отключена/);}else assert.match(mobile,/Не указан/);
  assert.doesNotMatch(mobile,/PRIVATE_LOGIN|PRIVATE_LAST_LOGIN|users.update|777/);
  }
+});
+
+test('published managed personal fields do not expand safe colleague table export or navigation',()=>{
+ let captured;
+ const {PeoplePage}=load('../src/pages/PeoplePage.tsx',{'@/auth/AuthProvider':{useAuth:()=>({...directoryAuth(),can:()=>false})},'@/components/common/ServerEntityTable':{ServerEntityTable:props=>{captured=props;return null;}}});
+ render(PeoplePage,client());assert.equal(captured.exportSpec.reportKey,'people');
+ assert.deepEqual(captured.columns.map(c=>c.export.key),['name','job_title','workplace','manager','active']);
+ const sensitive={...colleague,first_name:'PRIVATE_FIRST',last_name:'PRIVATE_LAST',middle_name:'PRIVATE_MIDDLE',birth_date:'PRIVATE_BIRTH',profile:{birth_date:'PRIVATE_NESTED_BIRTH'}};
+ const cells=captured.columns.map(c=>c.export.read(sensitive));assert.doesNotMatch(JSON.stringify(cells),/PRIVATE_/);
+ assert.equal(captured.rowActions(sensitive)[0].href,'/users/23');
 });

@@ -8,7 +8,7 @@ export interface ColleagueRef { id: Decimal; name: string; job_title: string | n
 export interface EmployeeProfile extends ColleagueRef { workplace: Workplace; manager: ColleagueRef | null }
 export interface PeoplePage { items: EmployeeProfile[]; next_cursor: string | null }
 export interface PeopleQuery { search?: string; include_inactive?: boolean; limit?: number; cursor?: string }
-export interface ManagedProfile { revision: Decimal; job_title: string | null; workplace: Workplace; manager_id: Decimal | null }
+export interface ManagedProfile { first_name?: string | null; last_name?: string | null; middle_name?: string | null; birth_date?: string | null; revision: Decimal; job_title: string | null; workplace: Workplace; manager_id: Decimal | null }
 export const peopleApi = {
  organizationTree: async (query: OrganizationTreeQuery = {}, signal?: AbortSignal) => parseOrganizationTree((await apiClient.get<unknown>('/api/v1/people/organization/tree', { params: query, signal })).data),
  list: async (query: PeopleQuery = {}) => (await apiClient.get<PeoplePage>('/api/v1/people', { params: query })).data,

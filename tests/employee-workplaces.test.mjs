@@ -53,7 +53,7 @@ function formHarness(){
  const state=[],queries=[],effects=[],removed=[];
  const boundaries={
  'react':{useRef(initial){const i=pointer++;if(!(i in state))state[i]={current:initial};return state[i];},useState(initial){const i=pointer++;if(!(i in state))state[i]=initial;return[state[i],v=>{state[i]=typeof v==='function'?v(state[i]):v;}];},useEffect:fn=>effects.push(fn)},
- 'antd':{Alert:'Alert',Button:'Button',Input:'Input',Select:'Select',Space:'Space'},
+ 'antd':{Alert:'Alert',Button:'Button',DatePicker:'DatePicker',Input:'Input',Select:'Select',Space:'Space'},
  '@/auth/AuthProvider':{useAuth:()=>({privateEpoch:7,privateBlocked:blocked,can:()=>permission})},
  '@tanstack/react-query':{useQuery:q=>{queries.push(q);return q.queryKey[1]==='workplace-options'?{...options,refetch:()=>{}}:{data:undefined,isFetching:false};},useQueryClient:()=>({removeQueries:q=>removed.push(q)})},
  '@/api/access':{managementApi:{workplaceOptions:async signal=>({signal})}},'@/api/people':{peopleApi:{}},
@@ -117,4 +117,29 @@ test('explicit clear focuses enabled NGDU or named block fallback and clears sta
  form=h.render({...changed,...form.patches.at(-1)});assert.equal(form.nodes.some(n=>n.props.role==='status'&&String(n.props.children).includes('сброшен')),false);assert.deepEqual(focused,['ngdu']);
  h.setOptions({isSuccess:false,isFetching:false,isError:true,error:{isAxiosError:true,response:{status:500}}});form=h.render(user);
  form.nodes.find(n=>n.type==='Button'&&n.props.children==='Очистить привязку').props.onClick();assert.deepEqual(focused,['ngdu','block']);
+});
+
+test('personal controls keep legacy fallback and typed invalid birth date reaches validation instead of silently saving previous date',()=>{
+ const h=formHarness(),user=userChange(account,{profile:{...profile,first_name:null,last_name:null,middle_name:null,birth_date:'1980-01-01'}}).user;
+ let form=h.render(user,{savedName:'Старое ФИО'});
+ assert.ok(form.nodes.some(n=>n.type==='p'&&JSON.stringify(n.props.children).includes('Старое ФИО')));
+ const first=form.nodes.find(n=>n.type==='Input'&&n.props['aria-label']==='Имя');
+ first.props.onChange({target:{value:'Иван'}});assert.equal(form.patches.at(-1).name,'Иван');
+ const picker=form.nodes.find(n=>n.type==='DatePicker');assert.equal(picker.props.preserveInvalidOnBlur,true);
+ picker.props.onBlur({target:{value:'31.02.2000'}});const patch=form.patches.at(-1);
+ assert.equal(patch.profile.birth_date,'2000-02-31');assert.equal(Object.hasOwn(patch,'name'),false);
+ assert.throws(()=>validateUserChange({...user,...patch},''),e=>e.field==='birth_date');
+ picker.props.onBlur({target:{value:'29.02.2000'}});assert.equal(form.patches.at(-1).profile.birth_date,'2000-02-29');
+ picker.props.onChange(null);assert.equal(form.patches.at(-1).profile.birth_date,null);
+});
+
+test('contract-valid early years and leap dates display and roundtrip without a century substitution',()=>{
+ const h=formHarness();
+ for(const birth_date of ['0001-01-01','0099-12-31','0100-03-01','0004-02-29','2000-02-29']){
+  assert.doesNotThrow(()=>validateUserChange({...userChange(account,{}).user,profile:{...profile,birth_date}},''));
+  const form=h.render(userChange(account,{profile:{...profile,birth_date}}).user);
+  const picker=form.nodes.find(n=>n.type==='DatePicker');assert.equal(picker.props.value.format('YYYY-MM-DD'),birth_date);
+  picker.props.onChange(picker.props.value);assert.equal(form.patches.at(-1).profile.birth_date,birth_date);
+  picker.props.onBlur({target:{value:picker.props.value.format('DD.MM.YYYY')}});assert.equal(form.patches.at(-1).profile.birth_date,birth_date);
+ }
 });

@@ -3,10 +3,10 @@ import { revealAccessField } from '@/lib/revealAccessField';
 import {createEmptyTableQuery,type TableQuery} from '@/lib/tableQuery';
 import {tablePageParams} from '@/lib/tableTransport';
 import { Alert, App, Button, Drawer, Skeleton, Space } from 'antd';
-import { LoadingOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, LoadingOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { useBlocker, useSearchParams, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useBlocker, useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { managementApi, type Account, type AccessChange, type AccessPreviewResponse, type GroupChange, type RoleChange, type UserChange } from '@/api/access';
 import { useAuth } from '@/auth/AuthProvider';
@@ -177,7 +177,7 @@ export function AccountsPage({userEditorID}: {userEditorID?:string} = {}) {
                     if (entityID === 'new') {
                         if (!can('users.create'))
                             throw new Error('Создание пользователя недоступно');
-                        change = { user: { id: null, revision: '0', name: '', login: '', active: true, role_ids: [], group_ids: [], reset_password: true, profile: {revision:'0',job_title:null,workplace:{organization:null,division:null,department:null},manager_id:null} } };
+                        change = { user: { id: null, revision: '0', name: '', login: '', active: true, role_ids: [], group_ids: [], reset_password: true, profile: {revision:'0',first_name:null,last_name:null,middle_name:null,birth_date:null,job_title:null,workplace:{organization:null,division:null,department:null},manager_id:null} } };
                     }
                     else {
                         const u = await managementApi.user(entityID!);
@@ -381,15 +381,15 @@ export function AccountsPage({userEditorID}: {userEditorID?:string} = {}) {
         setPreviewMode(false); setPreviewPage(null);
         if (userEditorID) {
             const ticket=capturePrivate(); const n=sequence.current;
-            setTimeout(() => { if(ticket.current() && n===sequence.current) revealAccessField(document.getElementById('access-field-name')); }, 0);
+            setTimeout(() => { if(ticket.current() && n===sequence.current) revealAccessField(document.getElementById('access-field-first_name') ?? document.getElementById('access-field-name')); }, 0);
         } else if(rolePage) setTimeout(() => document.getElementById('access-field-name')?.focus(), 0);
     };
     const actions = <Space wrap className="access-editor-actions">
         {!forbidden && draft && writable && !uncertain && (previewMode ? <>
-            <Button aria-label={rolePage ? 'Сохранить роль' : 'Применить изменения'} type="primary" loading={busy ? { icon: <LoadingOutlined aria-hidden="true" /> } : false} aria-busy={busy} disabled={!draft.preview || draft.conflict} onClick={() => void apply()}>{rolePage ? 'Сохранить роль' : 'Применить изменения'}</Button>
+            <Button aria-label={userEditorID ? 'Сохранить' : rolePage ? 'Сохранить роль' : 'Применить изменения'} type="primary" loading={busy ? { icon: <LoadingOutlined aria-hidden="true" /> } : false} aria-busy={busy} disabled={!draft.preview || draft.conflict} onClick={() => void apply()}>{userEditorID ? 'Сохранить' : rolePage ? 'Сохранить роль' : 'Применить изменения'}</Button>
             <Button disabled={busy} onClick={backToEditor}>Вернуться к редактированию</Button>
         </> : <>
-            <Button aria-label="Проверить изменения" type="primary" loading={busy ? { icon: <LoadingOutlined aria-hidden="true" /> } : false} aria-busy={busy} disabled={!!draft.change.group && !baselineReady || catalog.isPending || catalog.isError || rolePage && !roleRows} onClick={() => void preview()}>Проверить изменения</Button>
+            <Button aria-label={userEditorID ? 'Сохранить' : 'Проверить изменения'} type="primary" loading={busy ? { icon: <LoadingOutlined aria-hidden="true" /> } : false} aria-busy={busy} disabled={!!draft.change.group && !baselineReady || catalog.isPending || catalog.isError || rolePage && !roleRows} onClick={() => void preview()}>{userEditorID ? 'Сохранить' : 'Проверить изменения'}</Button>
             {(draft.change.role?.id || draft.change.group?.id) && <Button danger disabled={busy || !!draft.change.group && !baselineReady} onClick={() => {
                 if (draft.change.role) rolePatch({ delete: !draft.change.role.delete });
                 if (draft.change.group) groupPatch({ delete: !draft.change.group.delete });
@@ -405,15 +405,15 @@ export function AccountsPage({userEditorID}: {userEditorID?:string} = {}) {
     const deletionWarning = (draft?.change.role ?? draft?.change.group)?.delete && <Alert type="warning" message="Выбрано удаление. Сервер проверит зависимые назначения." />;
     if(entity === 'users' && !userEditorID) return <Skeleton active/>;
     if (userEditorID) return <div className="pulse-stack pulse-system-page access-page user-page">
-        <Button type="text" className="user-back" disabled={busy} onClick={previewMode ? backToEditor : close}>{previewMode ? 'К редактированию' : 'К сотрудникам'}</Button>
-        <div className="pulse-page-heading"><h1 id="user-page-heading" tabIndex={-1}>{previewMode ? 'Проверка изменений пользователя' : entityID === 'new' ? 'Новый пользователь' : 'Редактирование пользователя'}</h1><p>{account?.name ?? 'Сведения о сотруднике, учётная запись и права доступа.'}</p></div>
+        <Button type="text" className="user-back" icon={<ArrowLeftOutlined aria-hidden="true" />} aria-label={previewMode ? 'К редактированию' : 'Все сотрудники'} disabled={busy} onClick={previewMode ? backToEditor : close}>{previewMode ? 'К редактированию' : 'Все сотрудники'}</Button>
+        <div className="pulse-page-heading"><h1 id="user-page-heading" tabIndex={-1}>{previewMode ? 'Проверка изменений пользователя' : entityID === 'new' ? 'Новый пользователь' : 'Редактирование пользователя'}</h1><p>{account?.access_id ? <Link className="user-profile-link" to={`/users/${encodeURIComponent(account.access_id)}`}>{account.name}</Link> : account?.name ?? 'Сведения о сотруднике, учётная запись и права доступа.'}</p></div>
         {errorBlock}{catalogError}
         {(uncertain || draft?.conflict) && <div className="employee-panel access-form"><Button loading={readingBack} disabled={busy} onClick={()=>void readSavedUser()}>Перечитать сохранённые данные</Button>
         {readback !== undefined && <><h2>Сейчас на сервере</h2>{readback?<><p>{readback.name} · {readback.active?'Учётная запись активна':'Учётная запись отключена'}</p><p>{readback.profile?.job_title??'Должность не указана'}</p>{readback.profile?<div className="profile-preview"><WorkplaceDetails workplace={readback.profile.workplace}/></div>:<p>Профиль не поддерживается</p>}<p>Руководитель: {readback.profile?.manager_id??'Не указан'}</p><p>Версия учётной записи: {readback.access_revision} · Профиля: {readback.profile?.revision??'недоступна'}</p></>:<p>Учётная запись с указанным логином не найдена.</p>}<p>Черновик сохранён. Пароль не доступен для сверки.</p>{readback?<Button onClick={loadSavedUser}>Загрузить серверную версию</Button>:draft?.change.user?.id===null?<Button onClick={restartUnconfirmedCreate}>Начать новую операцию создания</Button>:null}</>}
         </div>}
         {loading ? <Skeleton active/> : draft?.change.user && !forbidden ? previewMode ? <div className="employee-panel access-form">{previewBody}{actions}</div> : <>
             <UserAccessDrawer key={`${privateEpoch}:${entityID}`} value={draft.change.user} account={account} password={password} onPassword={value => {setPassword(value); userPatch({reset_password:!!value || draft.change.user!.id===null});}} onChange={userPatch} onDepartmentPending={setDepartmentPending} onClose={close} fieldError={error instanceof AccessFieldError ? error : undefined} catalog={catalog.data??[]} disabled={busy || !writable || catalog.isError}/>
-            <p>Проверьте изменения перед применением. Предпросмотр покажет сведения, назначения, область скважин и влияние на сеансы.</p>{actions}
+            {actions}
         </> : null}
     </div>;
     if (rolePage) return <div className="pulse-stack pulse-system-page access-page role-page">
