@@ -8,6 +8,7 @@ import {
   App,
   Alert,
   Modal,
+  Dropdown,
   Tag,
   Typography,
   Tooltip,
@@ -24,6 +25,7 @@ import {
   CloseOutlined,
   UndoOutlined,
   DownloadOutlined,
+  EllipsisOutlined,
   EditOutlined,
   FileSearchOutlined,
   InboxOutlined,
@@ -240,12 +242,14 @@ export function WellsPage({ management = false, assessment = 'all' }: { manageme
     catch(e){const problem=toApiError(e);setLifecycleError(problem.message);setLifecycleConflict(problem.code==='conflict');}finally{setChangingLifecycle(false);}
   }
   const monitorColumns: ColumnsType<Well> = [
+    { title: '', key: 'row-actions', width: 48, render: (_, well) => <Dropdown trigger={['click']} menu={{items:[{key:'open',label:<Link to={`/wells/${well.id}${assessments.get(String(well.id))?.run_id != null ? `?run_id=${assessments.get(String(well.id))!.run_id}` : ''}`}>Открыть</Link>}]}}><Button type="text" icon={<EllipsisOutlined />} aria-label={`Действия ID Pulse ${well.id}`} /></Dropdown> },
     { title: 'Скважина', key: 'well', width: 180, render: (_, well) => <Link to={`/wells/${well.id}${assessments.get(String(well.id))?.run_id != null ? `?run_id=${assessments.get(String(well.id))!.run_id}` : ''}`}>№ {well.well_number ?? '—'}<small className="pulse-cell-meta">ID Pulse {well.id}</small></Link> },
     { title: 'Цех', key: 'department', width: 150, render: (_, well) => <span className="sensitive">{deptLabel(well.department)}</span> },
     { title: 'Оценка модели', key: 'assessment', width: 180, render: (_, well) => { const result = assessments.get(String(well.id)); return <span className={result?.risk == null ? 'pulse-muted' : result.tier === 'alert' ? 'pulse-danger' : result.tier === 'watch' ? 'pulse-warning' : 'pulse-success'}>{result ? cohortStatusLabel(result) : ml.isError ? 'Не удалось загрузить' : ml.isLoading ? 'Загрузка…' : 'Без оценки'}</span>; } },
-    { title: 'Режим / данные', key: 'data', render: (_, well) => { const result = assessments.get(String(well.id)); return <>{well.active ? 'Активна в реестре' : 'Неактивна в реестре'}<small className="pulse-cell-meta">{connectionWindowLabel(result?.data_ok)}</small></>; } },
+    { title: 'Режим', key: 'active', width: 180, render: (_, well) => well.active ? 'Активна в реестре' : 'Неактивна в реестре' },
+    { title: 'Данные', key: 'data_ok', width: 320, render: (_, well) => connectionWindowLabel(assessments.get(String(well.id))?.data_ok) },
     { title: 'Период данных', key: 'updated', width: 145, render: (_, well) => { const date = assessments.get(String(well.id))?.window_end; return date ? dayjs(date).format('DD.MM.YYYY') : '—'; } },
-    { title: 'Действие', key: 'actions', width: 120, align: 'right', render: (_, well) => <Link to={`/wells/${well.id}${assessments.get(String(well.id))?.run_id != null ? `?run_id=${assessments.get(String(well.id))!.run_id}` : ''}`}>Открыть</Link> },
+
   ];
   const tableKey=management?'wells-management':'wells-monitor';
   const tableFields:EntityField<Well>[]=[
@@ -253,14 +257,14 @@ export function WellsPage({ management = false, assessment = 'all' }: { manageme
    {key:'well_number',label:'№ скважины',column:management?'№ скв.':'Скважина',primary:true,kind:'text',read:r=>r.well_number},
    {key:'ngdu',label:'НГДУ',kind:'enum',options:ngdus.data?.map(r=>({value:r.id,label:ngduLabel(r.id)})),read:r=>r.ngdu},
    {key:'department',label:'Цех',kind:'enum',options:departments.data?.map(r=>({value:r.id,label:deptLabel(r.id)})),read:r=>r.department},
-   {key:'archive',label:management?'Состояние':'Архив',kind:'boolean',read:r=>!!r.archived_at},
+   {key:'archive',label:management?'Состояние':'Архив',kind:'boolean',options:[{value:false,label:'В фонде'},{value:true,label:'В архиве'}],read:r=>!!r.archived_at},
    ...(management?[
     {key:'responsible',label:'Ответственный',kind:'text' as const,read:(r:Well)=>r.responsible},
-    {key:'active',label:'Активна',kind:'boolean' as const,read:(r:Well)=>r.active},
+    {key:'active',label:'Активна',kind:'boolean' as const,options:[{value:true,label:'Активна'},{value:false,label:'Неактивна'}],read:(r:Well)=>r.active},
    ]:[
     {key:'assessment',label:'Оценка модели',kind:'enum' as const,options:[{value:0,label:'Норма'},{value:1,label:'Наблюдение'},{value:2,label:'Тревога'},{value:null,label:'Без оценки'}],read:(r:Well)=>{const v=assessments.get(String(r.id));return v?.risk==null?null:v.tier==='alert'?2:v.tier==='watch'?1:0;}},
-    {key:'active',label:'Активность',column:'Режим / данные',primary:true,kind:'boolean' as const,read:(r:Well)=>r.active},
-    {key:'data_ok',label:'Проверка связи в последнем окне',column:'Режим / данные',kind:'boolean' as const,read:(r:Well)=>assessments.get(String(r.id))?.data_ok??null},
+    {key:'active',label:'Активность',column:'Режим',primary:true,kind:'boolean' as const,options:[{value:true,label:'Активна'},{value:false,label:'Неактивна'}],read:(r:Well)=>r.active},
+    {key:'data_ok',label:'Проверка связи в последнем окне',column:'Данные',kind:'boolean' as const,options:[true,false,null].map(value=>({value,label:connectionWindowLabel(value)})),read:(r:Well)=>assessments.get(String(r.id))?.data_ok??null},
     {key:'window_end',label:'Период данных',kind:'datetime' as const,read:(r:Well)=>assessments.get(String(r.id))?.window_end??null},
    ]),
   ];
@@ -284,7 +288,7 @@ export function WellsPage({ management = false, assessment = 'all' }: { manageme
       {ml.isError && !management && <Alert type="error" message="Не удалось загрузить оценки модели" description={toApiError(ml.error).message} action={<Button onClick={() => void ml.refetch()}>Повторить</Button>} />}
       <Card
         className="pulse-registry-card"
-        extra={
+        extra={management ?
           <Space wrap>
             {management && can('wells.create') && <Tooltip title={ml.data?.profile === 'cohort' ? 'Состав задаёт Pulse Connector' : undefined}><span><Button disabled={archive!=='current' || ml.isLoading || ml.data?.profile === 'cohort'} icon={<PlusOutlined />} onClick={() => setAddOpen(true)}>
               Добавить
@@ -292,20 +296,20 @@ export function WellsPage({ management = false, assessment = 'all' }: { manageme
             {management && can('wells.import') && <Tooltip title={ml.data?.profile === 'cohort' ? 'Состав задаёт Pulse Connector' : undefined}><span><Button disabled={archive!=='current' || ml.isLoading || ml.data?.profile === 'cohort'} type="primary" icon={<UploadOutlined />} onClick={() => setImportOpen(true)}>
               Импорт из Excel
             </Button></span></Tooltip>}
-            <Button disabled={!can('wells.export') || (!management && assessment !== 'all' && (!ml.isSuccess || isLoading || !!error))} icon={<DownloadOutlined />} loading={exporting} onClick={handleExport}>
-              Экспорт в Excel
-            </Button>
-          </Space>
+
+          </Space> : undefined
         }
       >
         <PageSpin loading={isLoading} error={error}>
           <Form form={form} component={false}>
-            <LocalEntityTable<Well> onRefresh={()=>{void refetch();if(!management&&can('risks.read'))void ml.refetch();if(can('references.read')){void departments.refetch();void ngdus.refetch();}}} refreshing={isFetching||(!management&&ml.isFetching)||departments.isFetching||ngdus.isFetching} refreshDisabled={!can('wells.read')} tableKey={tableKey} fields={tableFields} initialQuery={initialQuery} defaultSort={[{field:'id',direction:'asc'}]}
+            <LocalEntityTable<Well> actionsPosition="start" headerActions={<div className="pulse-registry-table-toolbar"><Button disabled={!can('wells.export') || (!management && assessment !== 'all' && (!ml.isSuccess || isLoading || !!error))} icon={<DownloadOutlined />} loading={exporting} onClick={handleExport}>
+              Экспорт в Excel
+            </Button></div>} onRefresh={()=>{void refetch();if(!management&&can('risks.read'))void ml.refetch();if(can('references.read')){void departments.refetch();void ngdus.refetch();}}} refreshing={isFetching||(!management&&ml.isFetching)||departments.isFetching||ngdus.isFetching} refreshDisabled={!can('wells.read')} tableKey={tableKey} fields={tableFields} initialQuery={initialQuery} defaultSort={[{field:'id',direction:'asc'}]}
               rowKey="id"
               loading={!management && ml.isLoading}
               scroll={{x:management ? 1100 : 950}}
               components={{ body: { cell: EditableCell } }}
-              columns={management ? columns : [...monitorColumns.slice(0,1),...monitorExtra,...monitorColumns.slice(1)]}
+              columns={management ? columns : [...monitorColumns.slice(0,2),...monitorExtra,...monitorColumns.slice(2)]}
               dataSource={data ?? []}
               size="middle"
 

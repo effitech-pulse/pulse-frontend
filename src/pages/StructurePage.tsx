@@ -16,7 +16,7 @@ export function StructurePage() {
   return <div className="pulse-stack pulse-registry">
     <div className="pulse-page-heading pulse-toolbar">
       <div><h1>{canWells?'Скважины':'Справочники'}</h1><p>{management ? 'Учёт фонда, распределение ответственности и контроль изменений' : 'Найдите объект по номеру, подразделению или идентификатору'}</p></div>
-      {canManage && canWells && <Button aria-pressed={management} onClick={() => { const next = new URLSearchParams(search); if (management) next.delete('view'); else next.set('view', 'manage'); setSearch(next); }}>{management ? 'К мониторингу' : 'Управление фондом'}</Button>}
+      {canManage && canWells && <Button type={management ? 'default' : 'primary'} aria-pressed={management} onClick={() => { const next = new URLSearchParams(search); if (management) next.delete('view'); else next.set('view', 'manage'); setSearch(next); }}>{management ? 'К мониторингу' : 'Управление фондом'}</Button>}
     </div>
     {management ? <Tabs className="pulse-management-tabs" defaultActiveKey={canWells?"wells":"ngdu"} items={[
       ...(canWells?[{ key: 'wells', label: 'Реестр и архив', children: <WellsPage management /> }]:[]),

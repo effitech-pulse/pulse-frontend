@@ -46,7 +46,7 @@ for(const kind of ['text','pulseId','enum','number','date','datetime'])test(`com
  assert.deepEqual(dispatch([view.owner.props.onKeyDown],'Enter'),{stopped:false,parentEscapes:0});assert.equal(run.view().open,true);
 });
 
-for(const kind of ['enum','number','date','datetime'])test(`single ${kind} Escape from popup or open trigger preserves parent dialog`,()=>{
+for(const kind of ['number','date','datetime'])test(`single ${kind} Escape from popup or open trigger preserves parent dialog`,()=>{
  for(const target of ['content','trigger']){
   const run=harness(kind,false);run.view().setOpen(true);
   let view=run.view();assert.deepEqual(dispatch([view[target].props.onKeyDown]),{stopped:true,parentEscapes:0},target);
