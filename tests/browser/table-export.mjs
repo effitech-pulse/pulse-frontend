@@ -50,5 +50,20 @@ try{
   const draft=JSON.parse(await page.locator('[data-personal-draft]').textContent());assert.equal(draft.profile.first_name,'Әнвәр');assert.equal(draft.name,'Иванов Әнвәр');
   await page.screenshot({path:`${artifacts}/personal-${color}.png`,fullPage:false,animations:'disabled'});await context.close();
  }
- console.log('PASS: 8 Light/Dark × start/end × width variants; focus, row isolation,60-row CSV, export-only and DailyFlow32/16/60/54 in both themes; published personal early-year/name/date editing');
+ for(const color of ['light','dark']){
+  const context=await browser.newContext({viewport:{width:390,height:900},reducedMotion:'reduce'}),page=await context.newPage();
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({contentType:'application/json',body:JSON.stringify({mode:'local',principal:{account_id:11,name:'QA',role:'admin',scope:{funds:[],ngdus:null,departments:null},authenticated:true,mechanism:'local'}})}));
+  await page.route('**/api/v1/auth/roles?**',route=>{const url=new URL(route.request().url()),next=!!url.searchParams.get('cursor');return route.fulfill({contentType:'application/json',body:JSON.stringify({items:[{id:next?'13':'11',name:next?'Вторая роль':'Первая роль'}],next_cursor:next?null:'next-page',graph_revision:'1',total_visible:2})});});
+  await page.route('**/api/v1/auth/groups?**',route=>route.fulfill({contentType:'application/json',body:JSON.stringify({items:[],next_cursor:null,graph_revision:'1',total_visible:0})}));
+  await page.goto(`${base}/tests/browser/table-export-harness.html?assignments=true&theme=${color}`);await page.waitForLoadState('networkidle');
+  assert.equal(await page.locator('.access-assignment input[type=checkbox]').count(),0);
+  const roles=page.getByRole('combobox',{name:'Назначенные роли',exact:true});await roles.click();await page.getByText('Первая роль',{exact:true}).last().waitFor();
+  await page.keyboard.press('Tab');assert.equal(await page.getByRole('button',{name:'Далее',exact:true}).evaluate(el=>el===document.activeElement),true);
+  assert.deepEqual(JSON.parse(await page.locator('[data-assignments]').textContent()).roles,['9007199254740993']);
+  await page.keyboard.press('Enter');await page.getByText('Вторая роль',{exact:true}).last().waitFor();assert.equal(await roles.evaluate(el=>el===document.activeElement),true);
+  await page.getByText('Вторая роль',{exact:true}).last().click();assert.deepEqual(JSON.parse(await page.locator('[data-assignments]').textContent()).roles,['9007199254740993','13']);
+  await page.keyboard.press('Escape');assert.equal(await roles.evaluate(el=>el===document.activeElement),true);
+  assert.ok(await page.evaluate(()=>document.body.scrollWidth<=390));await page.screenshot({path:`${artifacts}/assignments-${color}-390.png`,animations:'disabled'});await context.close();
+ }
+ console.log('PASS: 8 Light/Dark × start/end × width variants; focus, row isolation,60-row CSV, export-only and DailyFlow32/16/60/54 in both themes; published personal early-year/name/date editing; published multiselect paging/Tab/Escape both themes390px');
 }finally{await browser.close();}

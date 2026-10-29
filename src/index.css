@@ -65,7 +65,7 @@ body { background: var(--pulse-canvas); color: var(--pulse-ink); font-family: Ro
 .app-brand strong { font-size: 13px; line-height: 18px; font-weight: 500; }
 .app-brand small { margin-top: 2px; font-size: 11px; line-height: 15px; }
 img.app-brand-mark { width: 28px; height: 28px; flex-shrink: 0; }
-.app-nav-label { padding: 0 0 8px; color: var(--pulse-muted); font-size: 10px; line-height: 14px; text-transform: uppercase; }
+.app-nav-label { padding: 0 0 8px; color: var(--pulse-muted); font-size: 12px; line-height: 17px; }
 .app-nav-label-tools { margin-top: 24px; }
 .app-sidebar .ant-menu { background: transparent; border-inline-end: 0 !important; }
 .app-sidebar .ant-menu-item { width: 100%; margin: 0 0 8px; padding-inline: 12px !important; height: 44px; line-height: 44px; }

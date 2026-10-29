@@ -101,7 +101,8 @@ export function AccountsPage({userEditorID}: {userEditorID?:string} = {}) {
     useEffect(() => {
         if (error instanceof AccessFieldError) {
             const input = document.getElementById(`access-field-${error.field}`);
-            revealAccessField(input);
+            if(input && !(userEditorID && error.field === 'manager_id')) revealAccessField(input);
+            else errorRef.current?.focus();
         } else if (error instanceof RoleFormError) {
             const input = document.getElementById(error.controlId);
             input?.focus();
@@ -397,7 +398,7 @@ export function AccountsPage({userEditorID}: {userEditorID?:string} = {}) {
         </>)}
         {(!(rolePage || userEditorID) || !previewMode) && <Button disabled={busy} onClick={close}>Отмена</Button>}
     </Space>;
-    const errorBlock = error != null && <div ref={errorRef} tabIndex={-1}><Alert type="error" message={forbidden ? 'Доступ к сведениям закрыт' : error instanceof AccessFieldError ? <a href={`#access-field-${error.field}`} onClick={event=>{event.preventDefault();revealAccessField(document.getElementById(`access-field-${error.field}`));}}>{error.message}</a> : error instanceof RoleFormError ? error.message : toApiError(error).message === 'profile_revision_conflict' ? 'Профиль изменён другим пользователем. Перечитайте серверную версию.' : toApiError(error).message} description={draft?.conflict ? 'Черновик сохранён. Данные изменились. Перечитайте серверную версию или проверьте последствия повторно.' : uncertain ? 'Результат записи неизвестен. Сначала перечитайте сохранённые данные. Пароль нельзя проверить таким чтением; прежняя запись автоматически не повторяется.' : undefined} action={draft?.conflict ? <Button disabled={busy} onClick={() => void preview()}>Обновить предпросмотр</Button> : undefined} /></div>;
+    const errorBlock = error != null && <div ref={errorRef} tabIndex={-1}><Alert type="error" message={forbidden ? 'Доступ к сведениям закрыт' : error instanceof AccessFieldError ? userEditorID && error.field === 'manager_id' ? error.message : <a href={`#access-field-${error.field}`} onClick={event=>{event.preventDefault();revealAccessField(document.getElementById(`access-field-${error.field}`));}}>{error.message}</a> : error instanceof RoleFormError ? error.message : toApiError(error).message === 'profile_revision_conflict' ? 'Профиль изменён другим пользователем. Перечитайте серверную версию.' : toApiError(error).message} description={draft?.conflict ? 'Черновик сохранён. Данные изменились. Перечитайте серверную версию или проверьте последствия повторно.' : uncertain ? 'Результат записи неизвестен. Сначала перечитайте сохранённые данные. Пароль нельзя проверить таким чтением; прежняя запись автоматически не повторяется.' : undefined} action={draft?.conflict ? <Button disabled={busy} onClick={() => void preview()}>Обновить предпросмотр</Button> : undefined} /></div>;
     const previewBody = <AccessPreview query={previewQuery} onQueryChange={next=>{setPreviewQuery(next);void preview('',undefined,[],true,next);}} preview={previewPage} loading={busy} search={previewSearch} onSearch={search => { setPreviewSearch(search); clearTimeout(searchTimer.current); searchTimer.current = setTimeout(() => void preview(search, undefined, [], true), 300); }} onNext={() => {
         if (previewPage?.next_cursor) void preview(previewSearch, previewPage.next_cursor, [...previewHistory, previewPage.next_cursor], true);
     }} onBack={() => { const history = previewHistory.slice(0, -1); void preview(previewSearch, history.at(-1), history, true); }} hasBack={previewHistory.length > 0} catalog={catalog.data ?? []} userChange={!!draft?.change.user} />;

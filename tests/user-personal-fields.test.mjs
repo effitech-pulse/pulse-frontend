@@ -40,3 +40,13 @@ test('stable managed profile server errors reveal only the matching personal fie
  assert.equal(draft.serverUserFieldError(409,{code:'validation_error',message:'profile_birth_date_invalid'}),null);
  assert.equal(draft.serverUserFieldError(422,{code:'validation_error',message:'Некорректный профиль сотрудника'}),null);
 });
+
+test('hidden nonnull manager identity survives personal changes, workplace clear and preview/apply receipt',()=>{
+ const user=draft.userChange({...account,profile:{...profile,manager_id:'9007199254740993'}},{}).user;
+ const personal={...user,...draft.changePersonalFields(user,{first_name:'Иван',birth_date:'1980-01-01'},account.name)};
+ const cleared={...personal,profile:{...personal.profile,workplace:{...personal.profile.workplace,reference:null}}};
+ let state=draft.updateDraft(draft.createDraft({user},0),{user:cleared});
+ const ticket=draft.previewTicket(state);assert.equal(JSON.parse(ticket.change).user.profile.manager_id,'9007199254740993');
+ state=draft.acceptPreview(state,{fingerprint:'keep-manager',graph_revision:'1',actor_epoch:'1'},ticket,0);
+ assert.equal(draft.applyReceipt(state,0).change.user.profile.manager_id,'9007199254740993');
+});

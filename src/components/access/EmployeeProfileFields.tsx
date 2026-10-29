@@ -1,4 +1,4 @@
-import { Alert, Button, DatePicker, Input, Select, Space, type RefSelectProps } from 'antd';
+import { Alert, Button, DatePicker, Input, Select, type RefSelectProps } from 'antd';
 import axios from 'axios';
 import dayjs from 'dayjs';
 import {changePersonalFields, currentUtcDate, personalDisplayName, validBirthDate} from '@/lib/accessDraft';
@@ -7,16 +7,12 @@ import type { Workplace } from '@/api/people';
 import { workplaceNgdu, workplaceSupported } from '@/lib/workplace';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { peopleApi } from '@/api/people';
 import type { UserChange } from '@/api/access';
 import { useAuth } from '@/auth/AuthProvider';
 import type { AccessFieldError } from '@/lib/accessDraft';
 import { FieldError, fieldAttributes } from './FieldError';
-import { AccessError } from './UsersPanel';
 export function EmployeeProfileFields({ value, onChange, disabled, fieldError, savedWorkplace, savedName }: { value: UserChange; onChange: (patch: Partial<UserChange>) => void; disabled: boolean; fieldError?: AccessFieldError; savedWorkplace?: Workplace; savedName?: string }) {
  const {privateEpoch, privateBlocked, can} = useAuth();
- const [search,setSearch]=useState('');
- const [history,setHistory]=useState<string[]>([]);
  const p=value.profile;
  // Numeric setters preserve years 0001–0099 that native string parsing maps to 1901–1999.
  const birthdayParts=p?.birth_date && validBirthDate(p.birth_date)?p.birth_date.split('-').map(Number):null;
@@ -58,11 +54,7 @@ export function EmployeeProfileFields({ value, onChange, disabled, fieldError, s
   if(ready)workplaceNgduRef.current?.focus();
   else workplaceBlockRef.current?.focus();
  };
- const selected=useQuery({queryKey:['people','manager',privateEpoch,p?.manager_id],queryFn:()=>peopleApi.get(p!.manager_id!),enabled:!!p?.manager_id&&!privateBlocked,retry:false});
- const page=useQuery({queryKey:['people','manager-options',privateEpoch,search,history.at(-1)],queryFn:()=>peopleApi.list({search,include_inactive:true,limit:25,cursor:history.at(-1)}),enabled:!!p&&!disabled&&!privateBlocked,retry:false});
- const options=page.data?.items.filter(person=>person.id!==value.id).map(person=>({value:person.id,label:`${person.name}${person.active?'':' · Учётная запись отключена'}`}))??[];
- if(p?.manager_id&&!options.some(option=>option.value===p.manager_id))options.unshift({value:p.manager_id,label:selected.data?`${selected.data.name}${selected.data.active?'':' · Учётная запись отключена'}`:`ID ${p.manager_id}`});
- return <><p className="access-note">Рабочая принадлежность описывает сотрудника и не назначает права доступа.</p>
+ return <>
  <section className="access-form user-editor-field-group" aria-label="Персональные данные"><h3>Персональные данные</h3>
  {p ? <>
  {!personalDisplayName(p) && (savedName ?? value.name) && <p className="access-note">Сохранённое имя: {savedName ?? value.name}</p>}
@@ -85,19 +77,11 @@ export function EmployeeProfileFields({ value, onChange, disabled, fieldError, s
  </div>
  <p>ЦДНГ можно не выбирать, например для руководителя НГДУ.</p>
  <Button type="text" disabled={!writable||forbidden||ref==null} onClick={clearReference}>Очистить привязку</Button>
- {ref==null&&<p className="access-note">Не связано со справочником</p>}
  {workplace.isFetching&&<p role="status">Загрузка НГДУ…</p>}
  {(workplace.isError||forbidden)&&<Alert type="warning" message={status===403?'Доступ к справочнику места работы закрыт':'Не удалось загрузить справочник. Текущие сведения и черновик сохранены'} action={status===403?undefined:<Button onClick={()=>void workplace.refetch()}>Повторить</Button>}/>}
- <p>В структуре используются справочные НГДУ и ЦДНГ. Текстовые подразделение и отдел сохранены; организация остаётся верхним уровнем. Привязка не меняет доступ к скважинам.</p>
  </>}
  <span role="status" aria-live="polite">{announcement}</span>
  </section>
- </section>
- <section className="access-form user-editor-field-group" aria-label="Руководитель"><h3>Руководитель</h3>
- <label>Руководитель<Select aria-label="Руководитель" {...fieldAttributes('manager_id',fieldError)} showSearch filterOption={false} allowClear placeholder="Не указан" value={p.manager_id??undefined} options={options} loading={page.isFetching||selected.isFetching} disabled={disabled} onSearch={s=>{setSearch(s);setHistory([]);}} onChange={id=>onChange({profile:{...p,manager_id:id??null}})} notFoundContent={page.isFetching?'Загрузка…':page.isError?'Не удалось загрузить сотрудников':'Сотрудники не найдены'}/><FieldError field="manager_id" error={fieldError}/></label>
- <p className="access-note">Выберите существующего сотрудника. Можно оставить без руководителя.</p>
- {page.isError&&<AccessError error={page.error} retry={()=>void page.refetch()}/>} {selected.isError&&<AccessError error={selected.error} retry={()=>void selected.refetch()}/>}
- <Space wrap><Button disabled={!history.length||page.isFetching||disabled} onClick={()=>setHistory(h=>h.slice(0,-1))}>Предыдущие руководители</Button><Button disabled={!page.data?.next_cursor||page.isFetching||disabled} onClick={()=>setHistory(h=>[...h,page.data!.next_cursor!])}>Следующие руководители</Button></Space>
  </section>
  </> }</>;
 }

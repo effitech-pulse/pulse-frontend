@@ -1,3 +1,5 @@
+import {AssignmentSelector} from '../../src/components/access/UsersPanel';
+import '../../src/styles/portal-system.css';
 import {EmployeeProfileFields} from '../../src/components/access/EmployeeProfileFields';
 import type {UserChange} from '../../src/api/access';
 import {DailyFlowTable} from '../../src/components/telemetry/DailyFlowTable';
@@ -18,6 +20,10 @@ import '../../src/index.css';
 const params=new URLSearchParams(location.search),dark=params.get('theme')==='dark',start=params.get('position')!=='end',rowActions=params.get('rows')!=='none';
 localStorage.setItem('pulse-theme',dark?'dark':'light');
 const rows=Array.from({length:60},(_,id)=>({id,name:id===0?' =SUM(A1);"Тест"':`НГДУ ${id}`}));
+function AssignmentFixture(){
+ const [roles,setRoles]=useState(['9007199254740993']),[groups,setGroups]=useState<string[]>([]);
+ return <main style={{width:'min(640px, calc(100vw - 32px))',padding:16,boxSizing:'border-box'}}><AssignmentSelector kind="roles" value={roles} onChange={setRoles} disabled={false} labels={{'9007199254740993':'Сохранённая роль'}}/><AssignmentSelector kind="groups" value={groups} onChange={setGroups} disabled={false}/><output data-assignments>{JSON.stringify({roles,groups})}</output></main>;
+}
 function PersonalFixture(){
  const [value,setValue]=useState<UserChange>({id:'23',revision:'1',login:'test',name:'Иванов Иван',active:true,role_ids:[],group_ids:[],reset_password:false,profile:{revision:'1',first_name:'Иван',last_name:'Иванов',middle_name:null,birth_date:'0001-01-01',job_title:null,manager_id:null,workplace:{organization:null,division:null,department:null}}});
  return <main style={{width:640,padding:16}}><EmployeeProfileFields value={value} onChange={patch=>setValue(old=>({...old,...patch}))} disabled={false} savedName='Иванов Иван'/><output data-personal-draft>{JSON.stringify(value)}</output></main>;
@@ -25,6 +31,7 @@ function PersonalFixture(){
 function Fixture(){
  const route=useLocation();
  const [query,setQuery]=useState<TableQuery>({version:1,filters:[],sort:[]}),[page,setPage]=useState(1),[clicked,setClicked]=useState(0),[action,setAction]=useState(0);
+ if(params.get('assignments')==='true')return <AssignmentFixture/>;
  if(params.get('personal')==='true')return <PersonalFixture/>;
  if(params.get('daily')==='true')return <main style={{width:640,padding:16}}><div className="daily-flow"><DailyFlowTable view={dailyFixture as DailyFlowView}/></div></main>;
  return <main style={{padding:16,width:params.get('width')==='318'?318:640,boxSizing:'content-box',maxWidth:'calc(100vw - 32px)',background:dark?'#0c131d':'#f3f5f7'}}>

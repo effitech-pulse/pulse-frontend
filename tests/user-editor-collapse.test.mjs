@@ -52,7 +52,7 @@ test('employee fields remain grouped with structured name and nullable birth dat
  assert.match(html,/Персональные данные/);assert.match(html,/Структурное подразделение/);
  assert.equal((html.match(/id="access-field-name"/g)??[]).length,0);
  for(const field of ['first_name','last_name','middle_name','birth_date'])assert.match(html,new RegExp(`id="access-field-${field}"`));
- for(const field of ['job_title','workplace_organization','workplace_division','workplace_department','manager_id'])assert.match(html,new RegExp(`id="access-field-${field}"`));
+ for(const field of ['job_title','workplace_organization','workplace_division','workplace_department'])assert.match(html,new RegExp(`id="access-field-${field}"`));
  assert.match(html,/Назначены напрямую/);assert.match(html,/Группы пользователей/);assert.match(html,/Получены через группы/);
  assert.doesNotMatch(html,/Итоговые права|Все права и источники/);
 });

@@ -143,3 +143,21 @@ test('contract-valid early years and leap dates display and roundtrip without a 
   picker.props.onBlur({target:{value:picker.props.value.format('DD.MM.YYYY')}});assert.equal(form.patches.at(-1).profile.birth_date,birth_date);
  }
 });
+
+test('employee editor omits manager assignment and its reads, while unrelated form changes preserve saved manager identity',()=>{
+ const h=formHarness(),user=userChange(account,{profile:{...profile,manager_id:'9007199254740993',workplace:{...profile.workplace,reference:{ngdu_id:'0',department_id:null}}}}).user;
+ h.setOptions({isSuccess:true,isFetching:false,isError:false,data:{ngdus:[{id:'0',name:'НГДУ'}],departments:[],pairs:[]}});
+ const form=h.render(user);
+ assert.equal(form.select('Руководитель'),undefined);
+ assert.equal(h.queries.some(q=>q.queryKey[0]==='people'),false);
+ const text=JSON.stringify(form.nodes.map(n=>n.props.children));
+ for(const removed of ['Рабочая принадлежность описывает сотрудника','Не связано со справочником','В структуре используются','Предыдущие руководители','Следующие руководители'])assert.equal(text.includes(removed),false,removed);
+ assert.ok(text.includes('ЦДНГ можно не выбирать'));assert.ok(text.includes('Очистить привязку'));
+ form.nodes.find(n=>n.type==='Input'&&n.props['aria-label']==='Должность').props.onChange({target:{value:'Новая должность'}});
+ form.nodes.find(n=>n.type==='Input'&&n.props['aria-label']==='Имя').props.onChange({target:{value:'Иван'}});
+ form.nodes.find(n=>n.type==='DatePicker').props.onChange(null);
+ form.select('НГДУ места работы').props.onChange(undefined);
+ form.nodes.find(n=>n.type==='Button'&&n.props.children==='Очистить привязку').props.onClick();
+ assert.equal(form.patches.length,5);for(const patch of form.patches)assert.equal(patch.profile.manager_id,'9007199254740993');
+ assert.equal(user.profile.manager_id,'9007199254740993');
+});
