@@ -1,3 +1,4 @@
+import {UserAccessSummary} from './UserAccessSummary';
 import {UserEditorSection} from './UserEditorSection';
 import {EmployeeProfileFields} from './EmployeeProfileFields';
 import type {AccessFieldError} from '@/lib/accessDraft';
@@ -8,7 +9,7 @@ import { managementApi, type Account, type UserChange, type PermissionDefinition
 import { useAuth } from '@/auth/AuthProvider';
 import { changeNgdu } from '@/lib/accessDraft';
 import { AccessError, AssignmentSelector, organizationLabel } from './UsersPanel';
-export function UserAccessDrawer({ value, account, onChange, password, onPassword, onDepartmentPending, fieldError, disabled = false }: {
+export function UserAccessDrawer({ value, account, onChange, password, onPassword, onDepartmentPending, fieldError, catalog, disabled = false }: {
     value: UserChange;
     account: Account | null;
     onChange: (patch: Partial<UserChange>) => void;
@@ -38,6 +39,6 @@ export function UserAccessDrawer({ value, account, onChange, password, onPasswor
  {value.organization?.kind==='none'&&<Alert type="info" message="Подразделение не назначено — доступа к скважинам нет"/>}</section><div className="user-editor-access-grid"><h2>Роли и группы</h2>
  <section aria-label="Назначены напрямую"><h3>Назначены напрямую</h3><AssignmentSelector kind="roles" value={value.role_ids} onChange={role_ids => onChange({ role_ids })} disabled={!mutable || !can('users.roles.assign')} labels={Object.fromEntries(account?.direct_roles?.map(r => [r.id, r.name]) ?? [])}/></section>
  <section aria-label="Группы пользователей"><h3>Группы пользователей</h3><AssignmentSelector kind="groups" value={value.group_ids} onChange={group_ids => onChange({ group_ids })} disabled={!mutable || !can('users.groups.assign')} labels={Object.fromEntries(account?.groups?.map(g => [g.id, g.name]) ?? [])}/></section>
- <div className="pulse-system-callout"><strong>Получены через группы</strong><p>{account?.roles?.filter(r => account.groups?.some(g => value.group_ids.includes(g.id) && g.role_ids.includes(r.id))).map(r => `${r.name} — ${account.groups?.filter(g => value.group_ids.includes(g.id) && g.role_ids.includes(r.id)).map(g => `группа «${g.name}»`).join(', ')}`).join('; ') || 'Нет сохранённых источников через выбранные группы'}. Снятие прямой роли не отменяет её другие источники.</p></div>
+ <UserAccessSummary account={account} value={value} catalog={catalog}/>
  </div></UserEditorSection></div>;
 }

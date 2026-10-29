@@ -1,3 +1,5 @@
+import {UserAccessSummary} from '../../src/components/access/UserAccessSummary';
+import type {Account} from '../../src/api/access';
 import {AssignmentSelector} from '../../src/components/access/UsersPanel';
 import '../../src/styles/portal-system.css';
 import {EmployeeProfileFields} from '../../src/components/access/EmployeeProfileFields';
@@ -20,6 +22,11 @@ import '../../src/index.css';
 const params=new URLSearchParams(location.search),dark=params.get('theme')==='dark',start=params.get('position')!=='end',rowActions=params.get('rows')!=='none';
 localStorage.setItem('pulse-theme',dark?'dark':'light');
 const rows=Array.from({length:60},(_,id)=>({id,name:id===0?' =SUM(A1);"Тест"':`НГДУ ${id}`}));
+function SummaryFixture(){
+ const account:Account={id:23,access_id:'23',access_revision:'2',login:'qa',name:'Сохранённый сотрудник',role:'viewer',scope:{funds:[],ngdus:null,departments:null},active:true,revision:1,created_at:'2026-10-30T00:00:00Z',last_login:null,role_ids:['1'],group_ids:[],organization_scope:{kind:'none',ngdu_id:null,department_id:null},permission_keys:['wells.read','unknown.feature','wells.read'],permission_sources:{'wells.read':[{role_id:'1',role_name:'Прямая роль',group_id:null}]}};
+ const value:UserChange={id:'23',revision:'2',login:'qa',name:'Черновик',active:true,role_ids:['1'],group_ids:[],reset_password:false};
+ return <main style={{padding:16}}><UserAccessSummary account={account} value={value} catalog={[{key:'wells.read',name:'Скважины · read',description:'Точное описание',resource:'wells',action:'read'}]}/></main>;
+}
 function AssignmentFixture(){
  const [roles,setRoles]=useState(['9007199254740993']),[groups,setGroups]=useState<string[]>([]);
  return <main style={{width:'min(640px, calc(100vw - 32px))',padding:16,boxSizing:'border-box'}}><AssignmentSelector kind="roles" value={roles} onChange={setRoles} disabled={false} labels={{'9007199254740993':'Сохранённая роль'}}/><AssignmentSelector kind="groups" value={groups} onChange={setGroups} disabled={false}/><output data-assignments>{JSON.stringify({roles,groups})}</output></main>;
@@ -31,6 +38,7 @@ function PersonalFixture(){
 function Fixture(){
  const route=useLocation();
  const [query,setQuery]=useState<TableQuery>({version:1,filters:[],sort:[]}),[page,setPage]=useState(1),[clicked,setClicked]=useState(0),[action,setAction]=useState(0);
+ if(params.get('summary')==='true')return <SummaryFixture/>;
  if(params.get('assignments')==='true')return <AssignmentFixture/>;
  if(params.get('personal')==='true')return <PersonalFixture/>;
  if(params.get('daily')==='true')return <main style={{width:640,padding:16}}><div className="daily-flow"><DailyFlowTable view={dailyFixture as DailyFlowView}/></div></main>;

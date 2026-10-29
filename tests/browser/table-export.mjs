@@ -65,5 +65,15 @@ try{
   await page.keyboard.press('Escape');assert.equal(await roles.evaluate(el=>el===document.activeElement),true);
   assert.ok(await page.evaluate(()=>document.body.scrollWidth<=390));await page.screenshot({path:`${artifacts}/assignments-${color}-390.png`,animations:'disabled'});await context.close();
  }
- console.log('PASS: 8 Light/Dark × start/end × width variants; focus, row isolation,60-row CSV, export-only and DailyFlow32/16/60/54 in both themes; published personal early-year/name/date editing; published multiselect paging/Tab/Escape both themes390px');
+ for(const [color,width] of [['light',1440],['dark',320]]){
+  const context=await browser.newContext({viewport:{width,height:700},reducedMotion:'reduce'}),page=await context.newPage();
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({contentType:'application/json',body:JSON.stringify({mode:'local',principal:{account_id:11,access_id:'11',access_revision:'1',access_model:'rbac_v1',permission_keys:['users.read'],name:'QA',role:'viewer',scope:{funds:[],ngdus:null,departments:null},authenticated:true,mechanism:'session'}})}));
+  await page.goto(`${base}/tests/browser/table-export-harness.html?summary=true&theme=${color}`);await page.waitForLoadState('networkidle');
+  const trigger=page.getByRole('button',{name:'Все доступы пользователя',exact:true});await trigger.click();const table=page.getByRole('table',{name:'Сохранённые доступы пользователя',exact:true});await table.waitFor();
+  assert.equal(await table.locator('tbody tr').count(),2);assert.equal(await table.locator('details[open]').count(),0);assert.equal(await page.getByRole('button',{name:'Экспорт текущей выборки',exact:true}).count(),0);
+  const detail=table.locator('summary').first();await detail.focus();await page.keyboard.press('Enter');assert.equal(await table.locator('details[open]').count(),1);assert.ok((await table.innerText()).includes('wells.read'));assert.ok((await table.innerText()).includes('unknown.feature'));
+  await page.keyboard.press('Space');assert.equal(await table.locator('details[open]').count(),0);assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth));
+  await page.screenshot({path:`${artifacts}/summary-${color}-${width}.png`,animations:'disabled'});await page.keyboard.press('Escape');await table.waitFor({state:'hidden'});assert.equal(await trigger.evaluate(el=>el===document.activeElement),true);await context.close();
+ }
+ console.log('PASS: 8 Light/Dark × start/end × width variants; focus, row isolation,60-row CSV, export-only and DailyFlow32/16/60/54 in both themes; published personal early-year/name/date editing; published multiselect paging/Tab/Escape both themes390px; saved access summarydesktop/mobile disclosure/focus/exclusion');
 }finally{await browser.close();}
