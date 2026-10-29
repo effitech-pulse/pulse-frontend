@@ -1,6 +1,6 @@
 import { Button, Layout, Menu, Space, Spin, Tooltip, Result } from 'antd';
-import { Suspense, useEffect, useRef, useState, type RefObject } from 'react';
-import { ApartmentOutlined, BarChartOutlined, DashboardOutlined, HistoryOutlined, FileSearchOutlined, AlertOutlined, ApiOutlined, BulbOutlined, MoonOutlined, UserOutlined, SettingOutlined, MenuOutlined, CloseOutlined } from '@ant-design/icons';
+import { Fragment, Suspense, useEffect, useRef, useState, type RefObject } from 'react';
+import { ApartmentOutlined, BarChartOutlined, DashboardOutlined, AuditOutlined, CalculatorOutlined, FileSearchOutlined, AlertOutlined, ApiOutlined, BulbOutlined, MoonOutlined, UserOutlined, SettingOutlined, MenuOutlined, CloseOutlined } from '@ant-design/icons';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { WorkspaceProfile } from './WorkspaceMenu';
 import {routeAccess} from '@/auth/authorization';
@@ -11,21 +11,25 @@ import {NotificationsPrivateContext,useNotifications} from '@/hooks/useNotificat
 import {NotificationBell,NotificationNavigation} from '@/components/notifications/NotificationsPanel';
 
 const { Header, Content } = Layout;
-const MONITORING = [
-  { key: '/', icon: <DashboardOutlined />, label: <Link to="/">Обзор фонда</Link>, title: 'Обзор фонда' },
-  { key: '/structure', icon: <ApartmentOutlined />, label: <Link to="/structure">Скважины</Link>, title: 'Скважины' },
-  { key: '/ml-risk', icon: <AlertOutlined />, label: <Link to="/ml-risk">Тревоги</Link>, title: 'Тревоги' },
+const NAVIGATION_GROUPS = [
+  {key:'fund', label:'Контроль фонда', items:[
+    { key: '/', icon: <DashboardOutlined />, label: <Link to="/">Обзор фонда</Link>, title: 'Обзор фонда' },
+    { key: '/structure', icon: <ApartmentOutlined />, label: <Link to="/structure">Скважины</Link>, title: 'Скважины' },
+    { key: '/ml-risk', icon: <AlertOutlined />, label: <Link to="/ml-risk">Тревоги</Link>, title: 'Тревоги' },
+    { key: '/analytics', icon: <BarChartOutlined />, label: <Link to="/analytics">Аналитика</Link>, title: 'Аналитика' },
+  ]},
+  {key:'history', label:'Проверки и история', items:[
+    { key: '/upload-check', icon: <FileSearchOutlined />, label: <Link to="/upload-check">Проверка файла</Link>, title: 'Проверка файла' },
+    { key: '/calculation-runs', icon: <CalculatorOutlined />, label: <Link to="/calculation-runs">История расчётов</Link>, title: 'История расчётов' },
+    { key: '/events', icon: <AuditOutlined />, label: <Link to="/events">История событий</Link>, title: 'История событий' },
+  ]},
+  {key:'management', label:'Управление', items:[
+    { key: '/integrations', icon: <ApiOutlined />, label: <Link to="/integrations">Источники данных</Link>, title: 'Источники данных' },
+    { key: '/users', icon: <UserOutlined />, label: <Link to="/users">Сотрудники</Link>, title: 'Сотрудники' },
+    { key: '/system/access', icon: <SettingOutlined />, label: <Link to="/system/access">Система</Link>, title: 'Управление доступом' },
+  ]},
 ];
-const TOOLS = [
-  { key: '/users', icon: <UserOutlined />, label: <Link to="/users">Сотрудники</Link>, title: 'Сотрудники' },
-  { key: '/upload-check', icon: <FileSearchOutlined />, label: <Link to="/upload-check">Проверка файла</Link>, title: 'Проверка файла' },
-  { key: '/events', icon: <HistoryOutlined />, label: <Link to="/events">История событий</Link>, title: 'История событий' },
-  { key: '/calculation-runs', icon: <HistoryOutlined />, label: <Link to="/calculation-runs">История расчётов</Link>, title: 'История расчётов' },
-  { key: '/integrations', icon: <ApiOutlined />, label: <Link to="/integrations">Источники данных</Link>, title: 'Источники данных' },
-  { key: '/analytics', icon: <BarChartOutlined />, label: <Link to="/analytics">Аналитика</Link>, title: 'Аналитика' },
-  { key: '/system/access', icon: <SettingOutlined />, label: <Link to="/system/access">Система</Link>, title: 'Управление доступом' },
-];
-const ITEMS = [...MONITORING, ...TOOLS];
+const ITEMS = NAVIGATION_GROUPS.flatMap(group=>group.items);
 
 
 type NavigationMode = 'desktop' | 'compact' | 'mobile';
@@ -107,7 +111,8 @@ export function AppLayout({supersetPilotEnabled = false}: {supersetPilotEnabled?
   const selectedKey = eventRoute ? '/events' : location.pathname.startsWith('/wells') || location.pathname.startsWith('/telemetry/') ? '/structure'
     : ITEMS.map(i => i.key).filter(k => k !== '/' && location.pathname.startsWith(k)).sort((a,b) => b.length-a.length)[0] ?? '/';
   const title = eventsOpen ? 'Уведомления' : eventRoute ? 'История событий' : location.pathname.startsWith('/telemetry/') ? 'Телеметрия' : location.pathname.startsWith('/wells/') ? 'Карточка скважины' : ITEMS.find(i => i.key === selectedKey)?.title;
-  const group = MONITORING.some(i => i.key === selectedKey) ? 'Мониторинг' : selectedKey==='/events'?'Инструменты':'Система';
+  const group = NAVIGATION_GROUPS.find(group=>group.items.some(item=>item.key===selectedKey))?.label;
+  const visibleGroups = NAVIGATION_GROUPS.map(group=>({...group,items:group.items.filter(item=>routeAccess(principal,item.key))})).filter(group=>group.items.length>0);
   return <NotificationsPrivateContext.Provider value={{blocked:notifications.blocked,block:notifications.controller.deny,recheck:notifications.controller.refresh}}><NotificationNavigation.Provider value={{back:returnToNotifications,remember:id=>{sourceAction.current=id;},focusTarget:heading=>heading?.focus()}}><Layout hasSider className={`pulse-app${!mobile && collapsed?' app-navigation-compact':''}${overlayOpen?' app-mobile-navigation-open':''}`} >
     {overlayOpen && <button className="app-nav-backdrop" aria-label="Закрыть навигацию" tabIndex={-1} onClick={closeNavigation} />}
     <aside ref={navigationPanel} className="app-sidebar" aria-label="Навигация" role={overlayOpen?'dialog':undefined} aria-modal={overlayOpen||undefined} aria-hidden={mobile&&!overlayOpen?true:undefined} onKeyDown={event=>{
@@ -125,7 +130,10 @@ export function AppLayout({supersetPilotEnabled = false}: {supersetPilotEnabled?
       <div className="app-sidebar-inner">
         <Button type="text" className="app-nav-close app-icon-button" aria-label="Закрыть навигацию" icon={<CloseOutlined />} onClick={closeNavigation} />
         <Link to="/" className="app-brand" aria-label="Пульс скважины — обзор фонда"><img className="app-brand-mark" src="/figma/pulse-symbol.svg" alt="" aria-hidden="true" /><span><strong>Пульс скважины</strong><small>Мониторинг УЭЦН</small></span></Link>
-        <nav id="pulse-main-navigation" aria-label="Основная навигация"><div className="app-nav-label">Мониторинг</div><Menu mode="inline" selectedKeys={[selectedKey]} items={MONITORING.filter(i => routeAccess(principal,i.key))} /><div className="app-nav-label app-nav-label-tools">Инструменты</div><Menu mode="inline" selectedKeys={[selectedKey]} items={TOOLS.filter(i => routeAccess(principal,i.key))} /></nav>
+        <nav id="pulse-main-navigation" aria-label="Основная навигация">{visibleGroups.map(({key,label,items},index)=><Fragment key={key}>
+          <div className={`app-nav-label${index?' app-nav-label-tools':''}`}>{label}</div>
+          <Menu mode="inline" aria-label={label} selectedKeys={[selectedKey]} items={items} />
+        </Fragment>)}</nav>
         <div className="app-sidebar-bottom"><WorkspaceProfile key={profileKey} /></div>
       </div>
     </aside>
