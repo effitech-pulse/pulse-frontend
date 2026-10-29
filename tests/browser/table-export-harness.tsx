@@ -19,7 +19,7 @@ import {PulseTable} from '../../src/components/common/PulseTable';
 import {reportColumns,localReport} from '../../src/lib/tableReport';
 import type {TableQuery} from '../../src/lib/tableQuery';
 import '../../src/index.css';
-const params=new URLSearchParams(location.search),dark=params.get('theme')==='dark',start=params.get('position')!=='end',rowActions=params.get('rows')!=='none';
+const params=new URLSearchParams(location.search),dark=params.get('theme')==='dark',rowActions=params.get('rows')!=='none';
 localStorage.setItem('pulse-theme',dark?'dark':'light');
 const rows=Array.from({length:60},(_,id)=>({id,name:id===0?' =SUM(A1);"Тест"':`НГДУ ${id}`}));
 function SummaryFixture(){
@@ -37,14 +37,14 @@ function PersonalFixture(){
 }
 function Fixture(){
  const route=useLocation();
- const [query,setQuery]=useState<TableQuery>({version:1,filters:[],sort:[]}),[page,setPage]=useState(1),[clicked,setClicked]=useState(0),[action,setAction]=useState(0);
+ const [query,setQuery]=useState<TableQuery>(params.has('controls')?{version:1,filters:[{field:'name',op:'contains',value:'НГДУ'}],sort:[{field:'name',direction:'desc'}]}:{version:1,filters:[],sort:[]}),[refreshed,setRefreshed]=useState(0),[page,setPage]=useState(1),[clicked,setClicked]=useState(0),[action,setAction]=useState(0);
  if(params.get('summary')==='true')return <SummaryFixture/>;
  if(params.get('assignments')==='true')return <AssignmentFixture/>;
  if(params.get('personal')==='true')return <PersonalFixture/>;
  if(params.get('daily')==='true')return <main style={{width:640,padding:16}}><div className="daily-flow"><DailyFlowTable view={dailyFixture as DailyFlowView}/></div></main>;
  return <main style={{padding:16,width:params.get('width')==='318'?318:640,boxSizing:'content-box',maxWidth:'calc(100vw - 32px)',background:dark?'#0c131d':'#f3f5f7'}}>
-  <div data-current-route={route.pathname}/><div role="status" data-row-clicks={clicked} data-actions={action}>Строка: {clicked} · Команда: {action}</div>
-  <PulseTable mode="local" actionsPosition={start?'start':'end'} variant={params.get('variant')==='alerts'?'alerts':undefined} rows={rows} query={query} onQueryChange={next=>{setQuery(next);setPage(1);}} schema={{fields:[{key:'id',label:'Код НГДУ',kind:'number',read:r=>r.id},{key:'name',label:'Название',kind:'text',read:r=>r.name}],defaultSort:[{field:'id',direction:'asc'}],rowId:r=>String(r.id)}} columns={reportColumns([{key:'id',title:'Код НГДУ',dataIndex:'id',width:140},{key:'name',title:'Название',dataIndex:'name',width:500}],[{key:'id',read:r=>r.id},{key:'name',read:r=>r.name}])} exportSpec={localReport('ngdu',rows,true)} pagination={{page,pageSize:25,onPageChange:setPage}} onRefresh={()=>{}} onRow={()=>({onClick:()=>setClicked(n=>n+1)})} rowActions={rowActions?row=>[{key:'open',label:`Открыть ${row.id}`,onClick:()=>setAction(n=>n+1)}, {key:'navigate',label:'Перейти к скважине',href:'/wells/42'}]:undefined} rowActionLabel={row=>`Действия с НГДУ ${row.id}`}/>
+  <div data-current-route={route.pathname}/><output data-current-query={JSON.stringify(query)} data-refreshed={refreshed}/><div role="status" data-row-clicks={clicked} data-actions={action}>Строка: {clicked} · Команда: {action}</div>
+  <PulseTable mode="local" variant={params.get('variant')==='alerts'?'alerts':undefined} rows={rows} query={query} onQueryChange={next=>{setQuery(next);setPage(1);}} schema={{fields:[{key:'id',label:'Код НГДУ',kind:'number',read:r=>r.id},{key:'name',label:'Название',kind:'text',read:r=>r.name}],defaultSort:[{field:'id',direction:'asc'}],rowId:r=>String(r.id)}} columns={reportColumns([{key:'id',title:'Код НГДУ',dataIndex:'id',width:140},{key:'name',title:'Название',dataIndex:'name',width:500}],[{key:'id',read:r=>r.id},{key:'name',read:r=>r.name}])} exportSpec={localReport('ngdu',rows,true)} pagination={{page,pageSize:25,onPageChange:setPage}} onRefresh={()=>setRefreshed(n=>n+1)} onRow={()=>({onClick:()=>setClicked(n=>n+1)})} rowActions={rowActions?row=>[{key:'open',label:`Открыть ${row.id}`,onClick:()=>setAction(n=>n+1)}, {key:'navigate',label:'Перейти к скважине',href:'/wells/42'}]:undefined} rowActionLabel={row=>`Действия с НГДУ ${row.id}`}/>
  </main>;
 }
 createRoot(document.getElementById('root')!).render(<ThemeProvider><AntApp><MemoryRouter><QueryClientProvider client={new QueryClient()}><AuthProvider><Fixture/></AuthProvider></QueryClientProvider></MemoryRouter></AntApp></ThemeProvider>);

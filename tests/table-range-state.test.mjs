@@ -42,7 +42,7 @@ function harness(field,filter){
   const fields=[field,{key:'note',kind:'text',label:'Примечание',read:r=>r.note},{key:'other',kind:'text',label:'Другая колонка',read:r=>r.other}];
   const table=render('table',PulseTable,{mode:'local',rows:[],schema:{fields,defaultSort:[],rowId:r=>r.id},columns:[{key:'compound',title:'Составная',filterKeys:[field.key,'note']},{key:'other',title:'Другая колонка'}],query,onQueryChange:next=>{query=next;},pagination:{page:1,pageSize:20,onPageChange:()=>{}}});
   const columns=nodes(table).find(node=>node.type===antd.Table).props.columns;
-  const ownerElement=nodes(columns[0].children[0].title).find(node=>node.props.fields);
+  const ownerElement=nodes(columns[1].children[0].title).find(node=>node.props.fields);
   const owner=render('compound',ownerElement.type,ownerElement.props);
   const popover=nodes(owner).find(node=>node.type===antd.Popover);
   const fieldElement=nodes(popover.props.content).find(node=>node.props.inline&&node.props.field?.key===field.key);
@@ -54,7 +54,7 @@ function harness(field,filter){
    values:inputs.map(node=>node.props.value),
    edit:(bound,value)=>inputs[bound].props.onChange({target:{value}}),
    apply:()=>nodes(content).find(node=>node.type===antd.Button&&node.props.children==='Применить').props.onClick(),
-   reset:()=>nodes(columns.at(-1).children[0].title).find(node=>node.props['aria-label']==='Сбросить фильтры').props.onClick(),
+   reset:()=>nodes(columns[0].children[0].title).find(node=>node.props['aria-label']==='Сбросить фильтры').props.onClick(),
    clearCompound:()=>nodes(owner).find(node=>node.props.className==='pulse-table-filter-clear').props.onClick(),
   };
  }

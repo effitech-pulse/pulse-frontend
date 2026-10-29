@@ -13,7 +13,7 @@ test('FE01 inline enum and range Escape close the actual compound owner and rest
   const {PulseTable}=loadDependency('@/components/common/PulseTable',here,{react:hooks,'react/jsx-runtime':{jsx,jsxs:jsx},antd});
   const fields=[{key:'first',label:'Первая группа',kind,options:kind==='enum'?[{value:'x',label:'X'}]:undefined,read:r=>r.first},{key:'second',label:'Вторая группа',kind:'text',read:r=>r.second}];
   const tree=PulseTable({schema:{fields,defaultSort:[],rowId:r=>r.id},columns:[{key:'compound',title:'Составная',filterKeys:['first','second'],sortKey:'first'}],query:{version:1,sort:[],filters:[]},onQueryChange:()=>{},mode:'local',rows:[],pagination:{page:1,pageSize:20,onPageChange:()=>{}}});
-  const table=nodes(tree).find(node=>node.type===antd.Table),column=table.props.columns[0];
+  const table=nodes(tree).find(node=>node.type===antd.Table),column=table.props.columns[1];
   const ownerElement=nodes(column.children[0].title).find(node=>typeof node.type==='function');instance='owner';const ownerTree=ownerElement.type(ownerElement.props);
   const popover=nodes(ownerTree).find(node=>node.type===antd.Popover);const trigger=nodes(popover.props.children).find(node=>node.type==='button');trigger.props.ref.current={focus:()=>focused++};
   const fieldElement=nodes(popover.props.content).find(node=>typeof node.type==='function'&&node.props.field?.key==='first');instance='inline';const content=fieldElement.type(fieldElement.props);

@@ -10,7 +10,7 @@ test('multiple selection preserves null, false, zero and string values and clear
  const values=[null,false,0,'0'];const fields=[{key:'state',label:'Состояние',kind:'enum',read:r=>r.state,options:values.map((value,i)=>({value,label:`Вариант ${i}`}))}];
  let query={version:1,sort:[{field:'state',direction:'asc'}],filters:[{field:'state',op:'in',values},{field:'other',op:'contains',value:'keep'}]};
  const tree=PulseTable({mode:'local',rows:[],schema:{fields,defaultSort:[],rowId:r=>r.id},columns:[{key:'state',title:'Состояние'}],query,onQueryChange:next=>{query=next;},pagination:{page:1,pageSize:20,onPageChange:()=>{}}});
- const column=nodes(tree).find(node=>node.type===antd.Table).props.columns[0];const owner=nodes(column.children[0].title).find(node=>node.props.fields);const field=nodes(owner.type(owner.props)).find(node=>node.props.field);const select=nodes(field.type(field.props)).find(node=>node.type===antd.Select);
+ const column=nodes(tree).find(node=>node.type===antd.Table).props.columns[1];const owner=nodes(column.children[0].title).find(node=>node.props.fields);const field=nodes(owner.type(owner.props)).find(node=>node.props.field);const select=nodes(field.type(field.props)).find(node=>node.type===antd.Select);
  assert.ok(select,'enum uses the native multiple Select');assert.equal(select.props.mode,'multiple');assert.equal(select.props.maxTagCount,undefined);
  assert.equal(new Set(select.props.value).size,4);select.props.onChange(select.props.value);assert.deepEqual(query.filters[1],{field:'state',op:'in',values});
  select.props.onChange([]);assert.deepEqual(query.filters,[{field:'other',op:'contains',value:'keep'}]);assert.deepEqual(query.sort,[{field:'state',direction:'asc'}]);

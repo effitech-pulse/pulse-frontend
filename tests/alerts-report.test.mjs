@@ -66,13 +66,13 @@ function tableHarness(variant,settings={}) {
  const columns=nodes(tree).find(node=>node.type===antd.Table).props.columns;
  return {antd,columns,get query(){return query;},get refreshed(){return refreshed;}};
 }
-test('alerts controls stay left with independent resets and default controls stay right',()=>{
+test('alerts controls stay left with independent resets and default controls share left',()=>{
  const h=tableHarness('alerts');assert.equal(h.columns.length,3);assert.equal(h.columns[0].key,'heading-pulse-table-first');
  const buttons=nodes(h.columns[0].children[0].title).filter(node=>node.type===h.antd.Button);
  buttons.find(item=>item.props['aria-label']==='Обновить').props.onClick();assert.equal(h.refreshed,1);assert.equal(h.query.filters.length,2);
  buttons.find(item=>item.props['aria-label']==='Сбросить сортировку').props.onClick();assert.deepEqual(h.query.sort,[]);assert.equal(h.query.filters.length,2);
  buttons.find(item=>item.props['aria-label']==='Сбросить фильтры').props.onClick();assert.deepEqual(h.query.filters,[]);assert.equal(h.query.sort.length,1);
- const normal=tableHarness();assert.equal(normal.columns[0].key,'heading-state');assert.equal(normal.columns.at(-1).key,'heading-pulse-table-utility');
+ const normal=tableHarness();assert.equal(normal.columns[0].key,'heading-pulse-table-first');assert.equal(normal.columns[0].width,120);assert.equal(normal.columns.length,3);
 });
 test('alerts select hides selected typed options; removal, clear and overflow preserve unrelated filters',()=>{
  const h=tableHarness('alerts');

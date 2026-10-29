@@ -15,7 +15,7 @@ function harness(kind,compound){
  const fields=[{key:'first',kind,label:'Первая',read:r=>r.first},...(compound?[{key:'second',kind:'text',label:'Вторая',read:r=>r.second}]:[])];
  const tree=render('table',PulseTable,{mode:'local',rows:[],schema:{fields,defaultSort:[],rowId:r=>r.id},columns:[{key:'first',title:'Колонка',filterKeys:fields.map(field=>field.key)}],query:{version:1,filters:[],sort:[]},onQueryChange:()=>{},pagination:{page:1,pageSize:20,onPageChange:()=>{}}});
  const columns=nodes(tree).find(node=>node.type===antd.Table).props.columns;
- const ownerElement=nodes(columns[0].children[0].title).find(node=>node.props.fields);
+ const ownerElement=nodes(columns[1].children[0].title).find(node=>node.props.fields);
  function view(){
   const ownerTree=render('owner',ownerElement.type,ownerElement.props);
   const fieldElement=compound?nodes(nodes(ownerTree).find(node=>node.type===antd.Popover).props.content).find(node=>node.props.inline):nodes(ownerTree).find(node=>node.props.field);

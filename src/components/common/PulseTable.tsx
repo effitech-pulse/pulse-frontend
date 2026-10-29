@@ -22,7 +22,6 @@ type CommonProps<T> = Pick<TableProps<T>, 'rowKey' | 'scroll' | 'size' | 'locale
   schema: TableSchema<T>; columns: PulseColumn<T>[]; query: TableQuery;
   /** Владелец обновляет query и сбрасывает страницу одним действием. */
   onQueryChange: (query: TableQuery) => void; loading?: boolean; error?: ReactNode;
-  actionsPosition?: 'start' | 'end';
   rowActions?:(row:T)=>RowAction[]; rowActionLabel?:(row:T)=>string; exportSpec?:TableExportSpec<T>;
   headerActions?: ReactNode; emptyText?: ReactNode; variant?: 'alerts';
   onRefresh?:()=>void; refreshing?:boolean; refreshDisabled?:boolean;
@@ -279,7 +278,6 @@ export function PulseTable<T extends object>(props: PulseTableProps<T>) {
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const actionsAtStart = props.variant === 'alerts' || props.actionsPosition === 'start';
   const revealFocusedFilter = (event: FocusEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
     if (!target.closest('.pulse-table-filter-cell') || target.closest('.ant-table-cell-fix-left')) return;
@@ -289,8 +287,8 @@ export function PulseTable<T extends object>(props: PulseTableProps<T>) {
     const viewport = port.getBoundingClientRect();
     const fixedLeft = Array.from(port.querySelectorAll<HTMLElement>('thead > tr:nth-child(2) > th.ant-table-cell-fix-left'));
     // Leave room for the 2px focus outline plus its 2px offset on both sides.
-    const left = Math.max(viewport.left, ...(actionsAtStart ? [sticky.getBoundingClientRect().right] : []), ...fixedLeft.map(cell => cell.getBoundingClientRect().right)) + 4;
-    const right = (actionsAtStart ? viewport.right : Math.min(viewport.right, sticky.getBoundingClientRect().left)) - 4;
+    const left = Math.max(viewport.left, sticky.getBoundingClientRect().right, ...fixedLeft.map(cell => cell.getBoundingClientRect().right)) + 4;
+    const right = viewport.right - 4;
     if (right <= left) return;
     const rect = target.getBoundingClientRect();
     const delta = rect.width > right - left ? rect.left - left : rect.right > right ? rect.right - right : rect.left < left ? rect.left - left : 0;
@@ -305,15 +303,15 @@ export function PulseTable<T extends object>(props: PulseTableProps<T>) {
     <Tooltip title="Сбросить фильтры"><Button type="text" className="pulse-table-action" aria-label="Сбросить фильтры" disabled={!query.filters.length} onClick={() => change(resetFilters(query))} icon={<span className="pulse-table-reset-icon" aria-hidden="true"><FilterOutlined /><CloseOutlined className="pulse-table-reset-x" /></span>} /></Tooltip>
   </div>;
   const sourceColumns=columns;
-  const first:PulseColumn<T>={key:'pulse-table-first',title:props.exportSpec?<TableExportButton controller={exporter} disabledReason={auth.privateBlocked?'Сеанс недоступен. Войдите повторно':loading||props.refreshing?'Дождитесь загрузки данных':props.error?'Не удалось загрузить данные. Повторите загрузку':!props.exportSpec.enabled?'Недостаточно прав для экспорта':!filtered.length?'Нет данных для экспорта':columns.some(column=>column.export===undefined)?'Не все колонки отчёта описаны для экспорта':undefined} disabled={!props.exportSpec.enabled||auth.privateBlocked||loading||!!props.error||!filtered.length||columns.some(column=>column.export===undefined)}/>:null,width:actionsAtStart?120:60,export:false,render:(_,row)=>props.rowActions?<TableActionMenu label={props.rowActionLabel?.(row)??`Действия со строкой ${schema.rowId(row)}`} actions={props.rowActions(row)}/>:null};
-  const displayColumns:PulseColumn<T>[]=[...(props.exportSpec||props.rowActions||actionsAtStart?[first]:[]),...sourceColumns,...(!actionsAtStart?[{key:'pulse-table-utility',title:'',width:120,export:false as const,render:()=>null}]:[])];
+  const first:PulseColumn<T>={key:'pulse-table-first',title:props.exportSpec?<TableExportButton controller={exporter} disabledReason={auth.privateBlocked?'Сеанс недоступен. Войдите повторно':loading||props.refreshing?'Дождитесь загрузки данных':props.error?'Не удалось загрузить данные. Повторите загрузку':!props.exportSpec.enabled?'Недостаточно прав для экспорта':!filtered.length?'Нет данных для экспорта':columns.some(column=>column.export===undefined)?'Не все колонки отчёта описаны для экспорта':undefined} disabled={!props.exportSpec.enabled||auth.privateBlocked||loading||!!props.error||!filtered.length||columns.some(column=>column.export===undefined)}/>:null,width:120,export:false,render:(_,row)=>props.rowActions?<TableActionMenu label={props.rowActionLabel?.(row)??`Действия со строкой ${schema.rowId(row)}`} actions={props.rowActions(row)}/>:null};
+  const displayColumns:PulseColumn<T>[]=[first,...sourceColumns];
   const flexibleIndex=displayColumns.reduce((last,column,index)=>column.export?index:last,-1);
   const tableColumns: ColumnsType<T> = displayColumns.map((column,columnIndex) => {
     const {filterKeys, sortKey, export:_export, ...original} = column;
     const flexible=columnIndex===flexibleIndex&&typeof column.width==='number';
     const base={...original,...(flexible?{width:undefined,minWidth:column.width}:{} )};
     const fixed = narrow && (column.fixed === 'left' || column.fixed === true) ? undefined : column.fixed;
-    const isActions = columnIndex === (actionsAtStart ? 0 : displayColumns.length - 1);
+    const isActions = columnIndex === 0;
     const fieldKey = sortKey ?? (schema.fields.some(field => field.key === column.key) ? column.key : undefined);
     const index = query.sort.findIndex(sort => sort.field === fieldKey);
     const active = query.sort[index];
@@ -328,7 +326,7 @@ export function PulseTable<T extends object>(props: PulseTableProps<T>) {
       onHeaderCell: () => ({'aria-sort': index === 0 ? active?.direction === 'asc' ? 'ascending' : 'descending' : undefined}),
       children: [{...base, fixed, onHeaderCell: isActions ? leaf => {
         const cell = column.onHeaderCell?.(leaf) ?? {};
-        return {...cell, className: [cell.className, 'pulse-table-actions-sticky', actionsAtStart ? 'pulse-table-actions-sticky-start' : undefined].filter(Boolean).join(' ')};
+        return {...cell, className: [cell.className, 'pulse-table-actions-sticky'].filter(Boolean).join(' ')};
       } : column.onHeaderCell, title: <div className="pulse-table-filter-cell" onClick={event => event.stopPropagation()}>
         {isActions ? actionButtons : <ColumnFilters variant={props.variant} fields={fields} rows={rows} query={query} onChange={change} />}
       </div>}],
