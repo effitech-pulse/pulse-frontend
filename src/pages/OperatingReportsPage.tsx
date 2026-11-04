@@ -3,7 +3,7 @@ import { Alert, Button, Checkbox, Input, Result } from 'antd';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { useOperatingReports } from '@/hooks/useOperatingReports';
-import type { OperatingAction, OperatingInterval, OperatingQuery, ReportRow, ReportSummary } from '@/api/operatingReports';
+import type { OperatingAction, OperatingInterval, OperatingQuery, OperatingReceipt, ReportRow, ReportSummary } from '@/api/operatingReports';
 import type { TableQuery } from '@/lib/tableQuery';
 import { createOperatingDraft, toOperatingCommand } from '@/lib/operatingStateDraft';
 import { displayDecimal, operatingErrorText, operatingProblem, operatingStateLabels, operatingStates, operatingSummaryMetrics, readOperatingSelection, splitOperatingTableQuery, validateOperatingRange } from '@/lib/operatingReports';
@@ -14,6 +14,21 @@ import '@/components/operating/OperatingReports.css';
 export function OperatingSummary({ summary }: {
     summary: ReportSummary;
 }) { const metrics = operatingSummaryMetrics(summary); return <section className="operating-panel operating-summary"><div className="operating-four">{operatingStates.map(state => <div key={state} className={`operating-stat operating-${state}`}><span>{operatingStateLabels[state]}</span><strong>{summary.period ? `${displayDecimal(summary.period.hours[state])} ч` : `${summary.state_counts[state]} скважин`}</strong><span>{displayDecimal(metrics.percent[state])}{metrics.percent[state] === null ? '' : '%'}</span></div>)}</div><div className="operating-summary-foot"><span>{`Покрытие подтверждениями: ${displayDecimal(metrics.coverage)}${metrics.coverage === null ? '' : '%'}`}</span><span>{summary.well_count} скважин{metrics.hours ? ` · ${displayDecimal(metrics.hours)} скважино-часов` : null}</span></div>{summary.well_count === '0' ? <p>Нет скважин в выбранных условиях. Проценты и покрытие — неизвестны.</p> : null}{summary.period ? <small>Неизвестное время входит в общий итог. Часы и доли рассчитаны без округления промежуточных значений.</small> : null}</section>; }
+/** The receipt describes stored validity/boundaries, not an inferred operating-state transition. */
+export function OperatingReceiptContent({receipt}:{receipt:OperatingReceipt}){
+    const closed=(change:OperatingReceipt['changes'][number])=>change.after.validity==='recorded'&&change.before?.effective_to===null&&change.after.effective_to!==null&&change.before.state===change.after.state&&change.before.effective_from===change.after.effective_from;
+    const allVoided=receipt.changes.length>0&&receipt.changes.every(change=>change.after.validity==='voided');
+    const allClosed=receipt.changes.length>0&&receipt.changes.every(closed);
+    return <><h2>{allVoided?'Запись признана ошибочной':allClosed?'Интервал завершён':receipt.changes.some(change=>change.before)?'Изменения сохранены':'Подтверждение сохранено'}</h2>
+        <p>Серверное время внесения: {receipt.recorded_at} · ревизия линии {receipt.timeline_revision}</p><p>Операция {receipt.request_id}</p>
+        {receipt.changes.map(change=><div key={change.after.id} className="operating-interval-details">
+            <p>Запись {change.after.id} · {change.after.validity==='voided'?'Признана ошибочной':closed(change)?'Завершено подтверждение':change.before&&change.before.state!==change.after.state?`${operatingStateLabels[change.before.state]} → ${operatingStateLabels[change.after.state]}`:`Состояние: ${operatingStateLabels[change.after.state]}`} · ревизия {change.after.revision}</p>
+            {change.after.validity==='voided'?<p>Запись не участвует в отчёте, история сохранена.</p>:null}
+            {closed(change)?<p>Конец подтверждения: {change.after.effective_to}. Закрытие интервала само по себе не задаёт новое состояние.</p>:null}
+            <p>Границы записи: {change.after.effective_from} — {change.after.effective_to??'Продолжается'}</p>
+        </div>)}
+    </>;
+}
 export function OperatingReportsPage() {
     const auth = useAuth(), location = useLocation();
     const [initial] = useState(() => readOperatingSelection(location.search));
@@ -124,7 +139,7 @@ export function OperatingReportsPage() {
   {state.pending ? <p role="status" aria-live="polite">{state.pending}</p> : null}
   {state.error ? <Alert type="error" showIcon message={operatingErrorText(state.error)} action={!state.draft ? <Button disabled={busy} onClick={() => void (well ? loadTimeline() : cap ? refresh() : api.initialize())}>Повторить</Button> : undefined}/> : null}
   {validation && !state.draft ? <Alert type="error" message={validation}/> : null}
-  {state.receipt ? <section ref={receipt} tabIndex={-1} className="operating-panel" role="status"><h2>Подтверждение сохранено</h2><p>Серверное время внесения: {state.receipt.recorded_at} · ревизия линии {state.receipt.timeline_revision}</p><p>Операция {state.receipt.request_id}</p>{state.receipt.changes.map(change => <p key={change.after.id}>Запись {change.after.id} · {change.before ? `${operatingStateLabels[change.before.state]} → ` : ''}{operatingStateLabels[change.after.state]} · {change.after.effective_from} — {change.after.effective_to ?? 'Продолжается'} · ревизия {change.after.revision}</p>)}<Button onClick={() => { owner.set({ receipt: null }); void refresh(); }}>Обновить отчёт</Button></section> : null}
+  {state.receipt ? <section ref={receipt} tabIndex={-1} className="operating-panel" role="status"><OperatingReceiptContent receipt={state.receipt}/><Button onClick={() => { owner.set({ receipt: null }); void refresh(); }}>Обновить отчёт</Button></section> : null}
   {cap && !cap.can_read ? <Alert type="warning" message="Нет права чтения эксплуатации"/> : null}
   {state.draft ? <>
    <OperatingStateEditor draft={state.draft} onChange={draft => { owner.set({ draft, command: null, receipt: null }); setValidation(''); }} onSubmit={() => void save()} onCancel={cancelDraft} onReread={() => void reread()} canReadWork={canWork} pending={busy} unknown={state.unknown} conflict={state.conflict} validation={validation} issues={operatingProblem(state.error).issues}/>

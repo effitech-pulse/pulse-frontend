@@ -24,11 +24,16 @@ interface Props {
 }
 export function OperatingReportTable(props: Props) {
     const { report } = props, fresh=report!==null&&props.fresh!==false, period = (report?.normalized_query.mode??props.mode??'current') === 'period';
+    const orgUsesID=(field:string)=>{
+        const filter=props.query.filters.find(filter=>filter.field===field);
+        return filter?.op==='contains'||filter?.op!=='in'&&props.orgIDControls===true;
+    };
+    const ngduUsesID=orgUsesID('ngdu_id'),departmentUsesID=orgUsesID('department_id');
     const schema: TableSchema<ReportRow> = { rowId: r => r.well_id, defaultSort: [], fields: [
             { key: 'well_id', label: 'ID Pulse', kind: 'pulseId', read: r => r.well_id },
             { key: 'well_number', label: '№ скважины', kind: 'text', read: r => r.well_number },
-            { key: 'ngdu_id', label: props.orgIDControls?'НГДУ · ID':'НГДУ', kind: props.orgIDControls?'pulseId':'enum', read: r => r.ngdu?.id, options: (report?.groups??[]).flatMap(g => g.ngdu ? [{ value: g.ngdu.id, label: g.ngdu.name }] : []) },
-            { key: 'department_id', label: props.orgIDControls?'ЦДНГ · ID':'ЦДНГ', kind: props.orgIDControls?'pulseId':'enum', read: r => r.department?.id, options: Array.from(new Map((report?.groups??[]).flatMap(g => g.departments.flatMap(d => d.department ? [[d.department.id, { value: d.department.id, label: d.department.name }] as const] : []))).values()) },
+            { key: 'ngdu_id', label: ngduUsesID?'НГДУ · ID':'НГДУ', kind: ngduUsesID?'pulseId':'enum', read: r => r.ngdu?.id, options: (report?.groups??[]).flatMap(g => g.ngdu ? [{ value: g.ngdu.id, label: g.ngdu.name }] : []) },
+            { key: 'department_id', label: departmentUsesID?'ЦДНГ · ID':'ЦДНГ', kind: departmentUsesID?'pulseId':'enum', read: r => r.department?.id, options: Array.from(new Map((report?.groups??[]).flatMap(g => g.departments.flatMap(d => d.department ? [[d.department.id, { value: d.department.id, label: d.department.name }] as const] : []))).values()) },
             { key: 'ngdu_name', label: 'НГДУ', kind: 'text', read: r => r.ngdu?.name },
             { key: 'department_name', label: 'ЦДНГ', kind: 'text', read: r => r.department?.name },
             { key: 'state', label: 'Состояние', kind: 'enum', read: r => r.state, options: operatingStates.map(value => ({ value, label: operatingStateLabels[value] })) }
