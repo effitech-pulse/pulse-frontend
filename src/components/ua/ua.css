@@ -5,3 +5,6 @@
 .ua-feature-disclosure{display:block;min-height:44px;width:100%;padding:0;border:0;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}.ua-feature-disclosure:hover{text-decoration:underline}.ua-form > .ant-btn{align-self:flex-start}
 
 .ua-feature-disclosure{box-sizing:border-box;width:calc(100% + 16px);margin:-12px -8px;padding:12px 8px}.ua-outcomes{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px 20px;min-width:0}
+
+.ua-view,.ua-policy{--ua-muted:#5c6b7d}:root[data-theme='dark'] .ua-view,:root[data-theme='dark'] .ua-policy{--ua-muted:var(--pulse-muted)}.ua-policy p,.ua-meta{color:var(--ua-muted,var(--pulse-muted))}.ua-assignee-error{min-width:0}.ua-assignee-error .ant-alert{min-width:0}.ua-assignee-error .ant-alert-message{overflow-wrap:anywhere}.ua-retry{display:flex;flex-direction:column;gap:8px;align-items:flex-start;max-width:100%;min-width:0}.ua-retry .ant-btn{max-width:100%}
+@media(max-width:767px){.ua-view .ant-alert:has(.ua-retry){flex-direction:column;align-items:stretch;gap:12px}.ua-view .ant-alert:has(.ua-retry) .ant-alert-action{margin-inline-start:0}}

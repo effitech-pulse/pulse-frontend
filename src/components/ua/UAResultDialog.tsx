@@ -1,3 +1,4 @@
+import {UAReadRetry} from './UAReadRetry';
 import {Alert,Modal,Spin} from 'antd';
 import type {UAExactResult} from '../../api/ua';
 import type {UAError} from '../../lib/uaController';
@@ -9,4 +10,4 @@ function SavedFields({value,depth=0}:{value:unknown;depth?:number}){if(depth>8)r
 export function UAExactContent({result}:{result:UAExactResult}){const d=result.data,e=object(d.event??d.detail??d),before=e.before,after=e.after;
  return <div className="ua-stack"><h3>{d.review_revision!==undefined||e.revision!==undefined?`Ревизия ${String(d.review_revision??e.revision)}`:'Сохранённое основание'}</h3>{before!==undefined&&<section><h4>До</h4><SavedFields value={before}/></section>}{after!==undefined&&<section><h4>После</h4><SavedFields value={after}/></section>}{before===undefined&&after===undefined&&<SavedFields value={d}/>}<p className="ua-plain">{typeof e.comment==='string'?e.comment:typeof e.reason==='string'?e.reason:''}</p></div>;
 }
-export function UAResultDialog({open,result,loading,error,onClose}:{open:boolean;result:UAExactResult|null;loading:boolean;error:UAError|null;onClose:()=>void}){return <Modal open={open} title="Точное сохранённое основание" footer={null} onCancel={onClose} destroyOnClose><div className="ua-view">{loading&&<div role="status"><Spin/> Загрузка основания</div>}{error&&<Alert type="warning" message={[403,404].includes(error.status)?'Основание недоступно':error.message}/>} {result&&<UAExactContent result={result}/>}</div></Modal>;}
+export function UAResultDialog({open,result,loading,error,onClose,onRetry}:{open:boolean;result:UAExactResult|null;loading:boolean;error:UAError|null;onClose:()=>void;onRetry?:()=>void}){return <Modal open={open} title="Точное сохранённое основание" footer={null} onCancel={onClose} destroyOnClose><div className="ua-view">{loading&&<div role="status"><Spin/> Загрузка основания</div>}{error&&<Alert type="warning" message={[403,404].includes(error.status)?'Основание недоступно':error.message} action={onRetry&&![403,404].includes(error.status)?<UAReadRetry scope="exact" onRetry={onRetry}>Повторить</UAReadRetry>:undefined}/>} {result&&<UAExactContent result={result}/>}</div></Modal>;}
