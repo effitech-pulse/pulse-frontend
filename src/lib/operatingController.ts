@@ -4,6 +4,7 @@ import { operatingProblem } from './operatingReports.ts';
 export interface OperatingPrivateState {
     capabilities: OperatingCapabilities | null;
     report: OperatingReport | null;
+    reportFresh: boolean;
     timeline: OperatingTimeline | null;
     selected: OperatingInterval | null;
     history: OperatingHistory | null;
@@ -17,7 +18,7 @@ export interface OperatingPrivateState {
     error: unknown;
     denied: boolean;
 }
-const empty = (): OperatingPrivateState => ({ capabilities: null, report: null, timeline: null, selected: null, history: null, draft: null, command: null, receipt: null, blob: null, pending: '', unknown: false, conflict: false, error: null, denied: false });
+const empty = (): OperatingPrivateState => ({ capabilities: null, report: null, reportFresh:false, timeline: null, selected: null, history: null, draft: null, command: null, receipt: null, blob: null, pending: '', unknown: false, conflict: false, error: null, denied: false });
 /** Memory-only owner. Every async writer has both a sequence and the AuthProvider private ticket. */
 export class OperatingController {
     state = empty();
@@ -54,9 +55,11 @@ export class OperatingController {
                     this.denied();
                 }
                 else if (code === 'report_changed' || code === 'source_changed')
-                    this.set({ report: null, timeline: null, selected: null, history: null, blob: null, error });
+                    this.set({ report: null, reportFresh:false, timeline: null, selected: null, history: null, blob: null, error });
                 else if (mutation && status === 409)
                     this.set({ error, conflict: true, unknown: false });
+                else if (mutation && status && status>=400 && status<500)
+                    this.set({error,unknown:false,command:null});
                 else if (mutation && (!status || status >= 500))
                     this.set({ error, unknown: true });
                 else
@@ -70,6 +73,14 @@ export class OperatingController {
             }
         }
     }
+    /** Keep filter components mounted; replace in-flight reads instead of dropping keystrokes. */
+    async loadReport(work:(signal:AbortSignal)=>Promise<OperatingReport>) {
+        if(!this.current() || this.state.draft || this.state.unknown)return;
+        this.generation++;this.aborter?.abort();this.aborter=null;
+        this.set({pending:'',reportFresh:false,timeline:null,selected:null,history:null,blob:null});
+        await this.run('Формируем отчёт…',work,report=>this.set({report,reportFresh:true}));
+    }
+    invalidateTimeline(){this.generation++;this.aborter?.abort();this.aborter=null;this.set({pending:'',timeline:null,selected:null,history:null});}
     async command(send: (input: OperatingCommand, signal: AbortSignal) => Promise<OperatingReceipt>) { const input = this.state.command; if (!input || this.state.conflict)
-        return; await this.run('Сохраняем подтверждение…', signal => send(input, signal), receipt => this.set({ receipt, unknown: false, draft: null, command: null, report: null, timeline: null, history: null, selected: null, blob: null }), true); }
+        return; await this.run('Сохраняем подтверждение…', signal => send(input, signal), receipt => this.set({ receipt, unknown: false, draft: null, command: null, report: null, reportFresh:false, timeline: null, history: null, selected: null, blob: null }), true); }
 }

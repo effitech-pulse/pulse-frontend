@@ -16,12 +16,12 @@ export function useOperatingReports(initialQuery: OperatingQuery = { mode: 'curr
         owner.set({capabilities:null});
         await owner.run('Загружаем возможности…', readOperatingCapabilities, capabilities => owner.set({capabilities}));
         if(owner.state.capabilities?.enabled && owner.state.capabilities.can_read && !owner.state.denied)
-            await owner.run('Загружаем эксплуатацию…', signal => queryOperatingReport(initialQuery,signal), report => owner.set({report}));
+            await owner.run('Загружаем эксплуатацию…', signal => queryOperatingReport(initialQuery,signal), report => owner.set({report,reportFresh:true}));
     };
     useEffect(() => { if (!auth.privateBlocked && auth.can('operating_reports.read'))
         void initialize(); }, [owner]);
     return { owner, state, initialize,
-        report: (query: OperatingQuery) => { owner.set({ report: null, timeline: null, selected: null, history: null, blob: null }); return owner.run('Формируем отчёт…', s => queryOperatingReport({ ...query, page_size: 50 }, s), report => owner.set({ report })); },
+        report: (query: OperatingQuery) => owner.loadReport(s=>queryOperatingReport({...query,page_size:50},s)),
         page: (cursor?: string) => { const report = state.report; if (!report)
             return Promise.resolve(); return owner.run('Загружаем страницу…', s => queryOperatingReport(cursor ? reportContinuation(report, cursor) : { ...reportExport(report), page_size: 50 }, s), report => owner.set({ report })); },
         timeline: (well: string, input: OperatingTimelineRequest, append = false) => owner.run('Загружаем интервалы…', s => queryOperatingTimeline(well, input, s), timeline => owner.set({ timeline: append && state.timeline ? { ...timeline, items: [...state.timeline.items, ...timeline.items] } : timeline, ...(append ? {} : { selected: null, history: null }) })),

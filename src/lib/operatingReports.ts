@@ -37,7 +37,9 @@ export function splitOperatingTableQuery(input: TableQuery) {
             selection.department_ids = filter.values.filter((v): v is string => typeof v === 'string');
     }
     const ids = input.sort.find(s => s.field === 'well_id');
-    const sort = [...input.sort.filter(s => s.field !== 'well_id').slice(-2), ids ?? { field: 'well_id', direction: 'asc' as const }];
+    const nonID=input.sort.filter(s=>s.field!=='well_id');
+    if(nonID.length>2)throw new Error('Не более двух полей сортировки: сначала отключите одну из текущих сортировок.');
+    const sort = [...nonID, ids ?? { field: 'well_id', direction: 'asc' as const }];
     return { selection, query: { version: 1 as const, filters: input.filters.filter(f => f.field === 'state'), sort } };
 }
 export function operatingProblem(error: unknown) { const e = error as {
@@ -91,6 +93,7 @@ export function readOperatingSelection(search:string):{mode:'current'|'period';f
    }
    for(const s of value.table.sort.slice(0,3))if(s&&['well_id','well_number','ngdu_name','department_name','state'].includes(s.field)&&['asc','desc'].includes(s.direction)&&!table.sort.some(x=>x.field===s.field))table.sort.push({field:s.field,direction:s.direction});
   }
+  if(table.sort.filter(s=>s.field!=='well_id').length>2)table.sort=defaultOperatingTableQuery().sort;
   return {mode:value.mode==='period'?'period':'current',from:typeof value.from==='string'&&value.from.length<64?value.from:'',to:typeof value.to==='string'&&value.to.length<64?value.to:'',archive:value.archive===true,table};
  }catch{return fallback;}
 }

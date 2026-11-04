@@ -5,12 +5,13 @@ export interface OperatingDraft {
     well_id: string;
     timeline_revision: string;
     target?: OperatingInterval;
+    current_interval: OperatingInterval|null;
     patch: OperatingPatch;
     effective_at: string;
     reason: string;
     confirm_continuing: boolean;
 }
-export function createOperatingDraft(action: OperatingAction, basis: Pick<OperatingTimeline, 'well_id' | 'timeline_revision' | 'current_interval'>, target?: OperatingInterval): OperatingDraft { return { action, well_id: basis.well_id, timeline_revision: basis.timeline_revision, target, patch: {}, effective_at: '', reason: '', confirm_continuing: false }; }
+export function createOperatingDraft(action: OperatingAction, basis: Pick<OperatingTimeline, 'well_id' | 'timeline_revision' | 'current_interval'>, target?: OperatingInterval): OperatingDraft { return { action, well_id: basis.well_id, timeline_revision: basis.timeline_revision, current_interval:basis.current_interval, target, patch: {}, effective_at: '', reason: '', confirm_continuing: false }; }
 export function toOperatingCommand(draft: OperatingDraft, request_id: string, canReadWork: boolean): OperatingCommand {
     const reason = draft.reason.trim();
     if (!reason || Array.from(reason).length > 2000 || new TextEncoder().encode(reason).length > 8000 || /[\u0000-\u0008\u000b-\u001f\u007f]/.test(reason))

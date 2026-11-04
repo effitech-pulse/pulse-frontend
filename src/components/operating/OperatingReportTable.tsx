@@ -8,6 +8,7 @@ import type { TableQuery, TableSchema } from '../../lib/tableQuery';
 import { displayDecimal, operatingStateLabels, operatingStates } from '../../lib/operatingReports';
 interface Props {
     report: OperatingReport;
+    fresh?:boolean;
     query: TableQuery;
     onQueryChange: (query: TableQuery) => void;
     onOpen: (row: ReportRow) => void;
@@ -20,7 +21,7 @@ interface Props {
     selectionLink: () => string;
 }
 export function OperatingReportTable(props: Props) {
-    const { report } = props, period = report.normalized_query.mode === 'period';
+    const { report } = props, fresh=props.fresh!==false, period = report.normalized_query.mode === 'period';
     const schema: TableSchema<ReportRow> = { rowId: r => r.well_id, defaultSort: [], fields: [
             { key: 'well_id', label: 'ID Pulse', kind: 'pulseId', read: r => r.well_id },
             { key: 'well_number', label: '№ скважины', kind: 'text', read: r => r.well_number },
@@ -43,7 +44,7 @@ export function OperatingReportTable(props: Props) {
     ];
     if (report.schema_version !== 'operating-report-v1')
         return <p role="alert">Версия отчёта не поддерживается</p>;
-    return <section className="operating-panel operating-table-panel"><PulseTable<ReportRow> mode="server" ariaLabel="Эксплуатация скважин" schema={schema} query={props.query} onQueryChange={props.onQueryChange} columns={columns} page={{ items: report.items, next_cursor: report.next_cursor }} loading={props.pending} rowKey="well_id" scroll={{ x: period ? 1800 : 1424 }} serviceHeaderActions={<div className="pulse-table-selection-actions"><Tooltip title="Экспорт всего отчёта в Excel"><Button type="text" aria-label="Экспорт всего отчёта в Excel" icon={<DownloadOutlined />} disabled={!props.canExport || props.pending} onClick={props.onExport}/></Tooltip><CopyTableSelectionButton getLink={props.selectionLink} disabled={props.pending}/></div>} rowActions={row => [{ key: 'open', label: 'Открыть интервалы', onClick: () => props.onOpen(row) }]} rowActionLabel={row => `Действия со скважиной ${row.well_id}`} pagination={{ canPrevious: props.canPrevious, onPrevious: props.onPrevious, onNext: props.onNext }}/>
-  <small>Показано {report.items.length} из {report.totals.well_count} · 50 на странице · горизонтальная прокрутка таблицы</small>
+    return <section className="operating-panel operating-table-panel"><PulseTable<ReportRow> mode="server" ariaLabel="Эксплуатация скважин" schema={schema} query={props.query} onQueryChange={props.onQueryChange} columns={columns} page={{ items: fresh?report.items:[], next_cursor: fresh?report.next_cursor:null }} loading={props.pending && fresh} emptyText={fresh?undefined:props.pending?'Формируем отчёт…':'Данные недоступны. Повторите запрос.'} rowKey="well_id" scroll={{ x: period ? 1800 : 1424 }} serviceHeaderActions={<div className="pulse-table-selection-actions"><Tooltip title="Экспорт всего отчёта в Excel"><Button type="text" aria-label="Экспорт всего отчёта в Excel" icon={<DownloadOutlined />} disabled={!props.canExport || props.pending || !fresh} onClick={props.onExport}/></Tooltip><CopyTableSelectionButton getLink={props.selectionLink} disabled={props.pending}/></div>} rowActions={row => [{ key: 'open', label: 'Открыть интервалы', onClick: () => props.onOpen(row) }]} rowActionLabel={row => `Действия со скважиной ${row.well_id}`} pagination={{ canPrevious: fresh&&props.canPrevious, onPrevious: props.onPrevious, onNext: props.onNext }}/>
+  <small>{fresh?`Показано ${report.items.length} из ${report.totals.well_count} · 50 на странице · горизонтальная прокрутка таблицы`:'Условия изменены. Данные скрыты до завершения запроса.'}</small>
  </section>;
 }
