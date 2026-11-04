@@ -1,4 +1,4 @@
-import {recordUAUse,recordUARead,uaIntentHeaders,uaOperationHeaders} from '../../lib/uaIntents';
+import {recordUAUse,uaIntentHeaders,uaOperationHeaders} from '../../lib/uaIntents';
 import {useUAView} from '../../hooks/useUA';
 import {readWorkCapabilities} from '../../api/workRecords';
 import {WorkRecordDetails} from '../work-records/WorkRecordPreview';
@@ -34,8 +34,7 @@ function Receipt({receipt,filename,onBack}:{receipt:PassportReceipt;filename?:st
  </Card>;
 }
 /** Единственный well seam: private owner state не попадает в URL или browser storage. */
-export function EquipmentPassportPanel({wellId}:{wellId:string}){
- useUAView('equipment_passport');
+export function EquipmentPassportPanel({wellId,visible=true}:{wellId:string;visible?:boolean}){
  const auth=useAuth();const client=useQueryClient();
  const [draft,dispatch]=useReducer(reducePassportDraft,undefined,()=>createPassportDraft());
  const [mode,setMode]=useState<Mode>('current'),[file,setFile]=useState<File|null>(null),[selected,setSelected]=useState<string[]>([wellId]);
@@ -64,6 +63,7 @@ export function EquipmentPassportPanel({wellId}:{wellId:string}){
  const read=useQuery({queryKey:['equipment-passport',auth.privateEpoch,wellId],enabled:allowed,retry:false,queryFn:({signal})=>guardTablePage(auth.capturePrivate(),async()=>{try{return await readEquipmentPassport(wellId,signal);}catch(error){if(!signal.aborted)handleFailure(error);throw error;}},signal)});
  const metadata=useQuery({queryKey:['equipment-passport-well',auth.privateEpoch,wellId],enabled:allowed,retry:false,queryFn:({signal})=>guardTablePage(auth.capturePrivate(),async()=>{try{return (await apiClient.get<Well>(`/api/v1/wells/${encodeURIComponent(wellId)}`,{signal,params:{include_archived:true}})).data;}catch(error){if(!signal.aborted)handleFailure(error);throw error;}},signal)});
  const archived=!!metadata.data?.archived_at;
+ useUAView('equipment_passport',visible&&allowed&&!!read.data&&!!metadata.data&&!read.isLoading&&!read.isError&&!metadata.isError);
  const canWrite=allowed&&auth.can('equipment_passports.update')&&!!metadata.data&&!archived;
  const canImport=canWrite&&auth.can('equipment_passports.import');const canExport=allowed&&auth.can('equipment_passports.export');
  async function operation<T>(label:string,work:(signal:AbortSignal)=>Promise<T>,accept:(value:T)=>void,commit=false){
@@ -132,7 +132,7 @@ export function EquipmentPassportPanel({wellId}:{wellId:string}){
   {draft.conflict&&!failure?<Alert type="warning" message="Перед новой проверкой перечитайте актуальные данные" action={<Button disabled={!!pending} onClick={reread}>Перечитать актуальные данные</Button>}/>:null}
   {archived?<Alert type="warning" message="Скважина в архиве. Паспорт доступен только для чтения."/>:null}
   {draft.receipt?<Receipt receipt={draft.receipt} filename={mode==='import'?file?.name:undefined} onBack={()=>cancel()}/>:draft.preview?<EquipmentPassportPreview key={draft.preview.id} preview={draft.preview} busy={!!pending} ambiguous={ambiguous} isImport={mode==='import'} onCommit={commit} onBack={()=>cancel(mode)}/>:mode==='editor'&&draft.rows[0]?<EquipmentPassportEditor row={draft.rows[0]} original={original} linkedId={linkedId} issues={failure?.issues??[]} busy={!!pending||!canWrite} checkBlocked={draft.conflict} onEvent={edit} onCheck={check} onCancel={()=>cancel()}/>:mode==='import'?<EquipmentPassportImport selected={selected} onSelection={setSelected} file={file} onFile={next=>{setFile(next);edit({type:'invalidate'});}} checkBlocked={draft.conflict} onCheck={check} onTemplate={()=>download('template')} onExport={()=>download('current_components')} onBack={()=>cancel()} onFailure={handleFailure} canImport={canImport} canExport={canExport} busy={!!pending} issues={failure?.issues??[]}/>:mode==='history'?<EquipmentPassportHistory wellId={wellId} canUpdate={canWrite} canExport={canExport} onBack={()=>cancel()} onFailure={handleFailure} onEdit={(action,target,successor)=>start(action,target.slot,target,successor)}/>:<>
-   <Space wrap>{canImport?<Button type="primary" disabled={!!pending} onClick={()=>setMode('import')}>Импорт Excel</Button>:null}{canExport?<Button disabled={!!pending} onClick={()=>setMode('import')}>Экспорт Excel</Button>:null}{auth.can('equipment_passports.history.read')?<NavigationAction onClick={()=>{recordUARead('equipment_passport.open_history');setMode('history');}}>История оборудования</NavigationAction>:null}</Space>
+   <Space wrap>{canImport?<Button type="primary" disabled={!!pending} onClick={()=>setMode('import')}>Импорт Excel</Button>:null}{canExport?<Button disabled={!!pending} onClick={()=>setMode('import')}>Экспорт Excel</Button>:null}{auth.can('equipment_passports.history.read')?<NavigationAction onClick={()=>{recordUAUse('equipment_passport.open_history');setMode('history');}}>История оборудования</NavigationAction>:null}</Space>
    {read.isError||metadata.isError?<Alert type="error" message="Не удалось загрузить паспорт" action={<Button onClick={()=>{setFailure(null);void read.refetch();void metadata.refetch();}}>Повторить</Button>}/>:!current||!metadata.data?<div className="passport-slots" role="status" aria-live="polite">{passportSlots.map(slot=><Card key={slot} title={slotLabel[slot]}>Загружаем паспорт…</Card>)}</div>:<>
     <div className="passport-slots">{passportSlots.map(slot=>{const installation=current.slots.find(item=>item.slot===slot);const provenance=current.provenance?.find(item=>item.slot===slot)?.last_change;
      return <Card className="passport-surface" key={slot} title={slotLabel[slot]}>{installation?<>

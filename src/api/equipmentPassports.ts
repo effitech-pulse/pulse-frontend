@@ -1,4 +1,3 @@
-import {takeUAReadHeaders} from '../lib/uaIntents';
 import type {WorkDiff,WorkRecord} from './workRecords';
 import {apiClient} from './client';
 import {getTablePage} from './table';
@@ -34,7 +33,7 @@ export interface PassportCommitInput {preview_id:string;digest:string;acknowledg
 const ROOT='/api/v1/equipment-passports';
 const wellPath=(id:string)=>`/api/v1/wells/${encodeURIComponent(id)}/equipment-passport`;
 export const readEquipmentPassport=(wellId:string,signal?:AbortSignal)=>apiClient.get<PassportView>(wellPath(wellId),{signal}).then(r=>r.data);
-export const readEquipmentPassportHistory=(wellId:string,request:TablePageRequest,signal?:AbortSignal)=>getTablePage<PassportEvent>(`${wellPath(wellId)}/history`,request,signal,{},takeUAReadHeaders(['equipment_passport.open_history']));
+export const readEquipmentPassportHistory=(wellId:string,request:TablePageRequest,signal?:AbortSignal)=>getTablePage<PassportEvent>(`${wellPath(wellId)}/history`,request,signal);
 export const prepareEquipmentPassport=(input:PassportChangeSet,signal?:AbortSignal,headers?:Record<string,string>)=>apiClient.post<PassportPreview>(`${ROOT}/previews`,input,{signal,headers}).then(r=>r.data);
 export function importEquipmentPassport(file:File,signal?:AbortSignal,uaHeaders?:Record<string,string>){const form=new FormData();form.append('file',file);return apiClient.post<PassportPreview>(`${ROOT}/import/previews`,form,{signal,headers:{...uaHeaders,'Content-Type':undefined}}).then(r=>r.data);}
 export const readEquipmentPassportPreview=(id:string,signal?:AbortSignal)=>apiClient.get<PassportPreview>(`${ROOT}/previews/${encodeURIComponent(id)}`,{signal}).then(r=>r.data);

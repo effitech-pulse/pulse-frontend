@@ -21,15 +21,11 @@ export class UAIntentQueue {
 }
 /** Shared transport access is installed by the personal provider; it never observes requests. */
 let active:UAIntentQueue|null=null;
-export function installUAQueue(queue:UAIntentQueue|null){if(active!==queue){operations.clear();reads.clear();}active=queue;}
+export function installUAQueue(queue:UAIntentQueue|null){if(active!==queue){operations.clear();}active=queue;}
 export function recordUAUse(action:UAAction){try{return active?.recordUse(action)??null;}catch{return null;}}
 export function uaIntentHeaders(handle:UAIntentHandle|null|undefined){try{return active?.headers(handle)??{};}catch{return {};}}
 export function recordUAView(feature:UAFeature,openingID:string){try{active?.recordView(feature,openingID);}catch{/* Optional collection cannot block a screen. */}}
 const operations=new Map<string,UAIntentHandle|null>();
 /** Only an existing domain UUID keys a retry; no source fields enter this map or envelope. */
 export function uaOperationHeaders(action:UAAction,requestID:string):Record<string,string>{try{if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(requestID))return {};const key=action+':'+requestID;if(!operations.has(key)){if(operations.size>=100)operations.delete(operations.keys().next().value!);operations.set(key,recordUAUse(action));}return uaIntentHeaders(operations.get(key));}catch{return {};}}
-const reads=new Map<UAAction,{handle:UAIntentHandle|null;expires:number}>();
-/** Named handlers may attribute the next real read; caching/local filtering may leave no outcome. */
-export function recordUARead(action:UAAction){if(!uaReadSelector(action))return;reads.set(action,{handle:recordUAUse(action),expires:Date.now()+2000});}
-export function takeUAReadHeaders(actions:readonly UAAction[]):Record<string,string>{for(const action of actions)if(reads.has(action)){const handle=reads.get(action);reads.delete(action);return handle&&handle.expires>=Date.now()?uaIntentHeaders(handle.handle):{};}return {};}
 export function uaHeadersOptions(headers:Record<string,string>|undefined):{headers?:Record<string,string>}{return headers&&Object.keys(headers).length?{headers}:{};}

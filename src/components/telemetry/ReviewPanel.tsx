@@ -10,8 +10,7 @@ import {usePrivateFileRequest, fileProblem} from '@/hooks/useFileJobs';
 
 const statuses = {new: 'Новая', in_progress: 'В работе', closed: 'Завершена'};
 const conclusions = {confirmed: 'Подтверждено технологом', not_confirmed: 'Результат не подтверждён', inconclusive: 'Нужны дополнительные данные'};
-export function ReviewPanel({path,privateFile=false}: {path: string;privateFile?:boolean}) {
-  useUAView('reviews');
+export function ReviewPanel({path,privateFile=false,visible=true}: {path: string;privateFile?:boolean;visible?:boolean}) {
   const {can,privateEpoch,capturePrivate}=useAuth();
   const kind=privateFile?'filechecks':path.includes('/alerts/')?'alerts':'checks';
   const editable=can(`${kind}.review`);
@@ -27,6 +26,7 @@ export function ReviewPanel({path,privateFile=false}: {path: string;privateFile?
   const attempt = useRef<{body: string; id: string}>();
   const savingRef = useRef(false);
   const query = useQuery({queryKey:[...key,before], enabled:can(`${kind}.read`), queryFn:({signal}) => privateFile?privateRequest(s=>reviewsApi.get(path,before,s),signal):reviewsApi.get(path,before,signal), refetchOnWindowFocus:false});
+  useUAView('reviews',visible&&can(`${kind}.read`)&&!!query.data&&!query.isLoading&&!query.isError);
   useEffect(() => { if (!draft && query.data) setDraft(query.data.state); }, [query.data, draft]);
   const change = (patch: Partial<ReviewState>) => setDraft(v => v ? {...v, ...patch} : v);
   async function save() {

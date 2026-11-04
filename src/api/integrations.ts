@@ -1,5 +1,4 @@
 import {uaHeadersOptions} from '../lib/uaIntents';
-import {takeUAReadHeaders} from '../lib/uaIntents';
 import { apiClient } from './client';
 
 export type SourceKind = 'json_pull' | 'json_push' | 'clickhouse' | 'postgres' | 'mysql' | 'file';
@@ -23,7 +22,7 @@ export interface ManualCheck {
 }
 export const integrationsApi = {
   checks: async (well: string, before?: string) => (await apiClient.get<ManualCheck[]>(`/api/v1/wells/${encodeURIComponent(well)}/checks`, {params: {before}})).data,
-  savedCheck: async (well: string, id: string,headers?:Record<string,string>) => (await apiClient.get<ManualCheck>(`/api/v1/wells/${encodeURIComponent(well)}/checks/${encodeURIComponent(id)}`,uaHeadersOptions(headers??takeUAReadHeaders(['checks.open_saved'])))).data,
+  savedCheck: async (well: string, id: string,headers?:Record<string,string>) => (await apiClient.get<ManualCheck>(`/api/v1/wells/${encodeURIComponent(well)}/checks/${encodeURIComponent(id)}`,uaHeadersOptions(headers))).data,
   createCheck: async (well: string, start: string, end: string, request_id: string,headers?:Record<string,string>) => (await apiClient.post<ManualCheck>(`/api/v1/wells/${encodeURIComponent(well)}/checks`, {start, end, request_id}, {timeout:300000,...uaHeadersOptions(headers)})).data,
   list: async () => (await apiClient.get<Source[]>('/api/v1/integrations')).data,
   save: async (input: SourceInput, id?: string) => (await apiClient.request<Source>({ method: id ? 'PUT' : 'POST', url: `/api/v1/integrations${id ? `/${encodeURIComponent(id)}` : ''}`, data: input })).data,
@@ -32,7 +31,7 @@ export const integrationsApi = {
   collect: async (id: string) => (await apiClient.post<CollectionLog>(`/api/v1/integrations/${encodeURIComponent(id)}/collect`)).data,
   logs: async () => (await apiClient.get<CollectionLog[]>('/api/v1/integrations/logs')).data,
   bounds: (wellId: string) => apiClient.get<{start: string | null; end: string | null}>(`/api/v1/wells/${encodeURIComponent(wellId)}/telemetry/bounds`).then(r=>r.data),
-  telemetry: async (well: string, start: string, end: string,headers?:Record<string,string>) => (await apiClient.get<{ points: Measurement[]; truncated: boolean; resolution?: string }>(`/api/v1/wells/${encodeURIComponent(well)}/telemetry`, {...uaHeadersOptions(headers??takeUAReadHeaders(['telemetry.apply','telemetry.compare','well_card.open_tab'])),params: { start, end } })).data,
+  telemetry: async (well: string, start: string, end: string,headers?:Record<string,string>) => (await apiClient.get<{ points: Measurement[]; truncated: boolean; resolution?: string }>(`/api/v1/wells/${encodeURIComponent(well)}/telemetry`, {...uaHeadersOptions(headers),params: { start, end } })).data,
   ingest: async (points: Measurement[]) => (await apiClient.post<CollectionLog>('/api/v1/telemetry/import', { points })).data,
   score: async (well_id: string, start: string, end: string) => (await apiClient.post<TelemetryScore>(`/api/v1/wells/${encodeURIComponent(well_id)}/telemetry/score`, { start, end }, { timeout: 300000 })).data,
 };

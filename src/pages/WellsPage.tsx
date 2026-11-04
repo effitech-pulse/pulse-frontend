@@ -1,4 +1,4 @@
-import {recordUAUse,recordUARead,uaIntentHeaders} from '@/lib/uaIntents';
+import {recordUAUse,uaIntentHeaders} from '@/lib/uaIntents';
 import {useUAView} from '@/hooks/useUA';
 import {reportColumns,serverReport} from '@/lib/tableReport';
 import {connectionWindowLabel} from '@/lib/connectionWindow';
@@ -76,7 +76,6 @@ function EditableCell({ editing, dataIndex, inputType, children, ...rest }: Edit
 export type WellAssessmentFilter = 'all' | 'alert' | 'watch' | 'normal' | 'unscored';
 
 export function WellsPage({ management = false, assessment = 'all' }: { management?: boolean; assessment?: WellAssessmentFilter }) {
-  useUAView('wells');
   const {can}=useAuth();
   const navigate = useNavigate();
   const ml = useQuery({ enabled:can('risks.read'), queryKey: ['ml-wells'], queryFn: () => mlApi.wells(false) });
@@ -94,6 +93,7 @@ export function WellsPage({ management = false, assessment = 'all' }: { manageme
   const [lifecycleConflict,setLifecycleConflict]=useState(false);
   const [changingLifecycle,setChangingLifecycle]=useState(false);
   const { data, isLoading, error, refetch, isFetching } = useWells(false,false,'all');
+  useUAView('wells',can('wells.read')&&data!==undefined&&!isLoading&&!error);
   const departments = useDepartments();
   const ngdus = useNgdus();
   const updateWell = useUpdateWell();
@@ -195,7 +195,7 @@ export function WellsPage({ management = false, assessment = 'all' }: { manageme
   }
   const monitorColumns: EntityColumn<Well>[] = [
 
-    { title: 'Скважина', key: 'well', filterKey:'well_number', sortKey:'well_number', width: 180, render: (_, well) => <Link onClick={()=>recordUARead('wells.open_card')} to={`/wells/${well.id}${assessments.get(String(well.id))?.run_id != null ? `?run_id=${assessments.get(String(well.id))!.run_id}` : ''}`}>№ {well.well_number ?? '—'}<small className="pulse-cell-meta">ID Pulse {well.id}</small></Link> },
+    { title: 'Скважина', key: 'well', filterKey:'well_number', sortKey:'well_number', width: 180, render: (_, well) => <Link onClick={()=>recordUAUse('wells.open_card')} to={`/wells/${well.id}${assessments.get(String(well.id))?.run_id != null ? `?run_id=${assessments.get(String(well.id))!.run_id}` : ''}`}>№ {well.well_number ?? '—'}<small className="pulse-cell-meta">ID Pulse {well.id}</small></Link> },
     {title:'ID Pulse',key:'id',filterKey:'id',sortKey:false,export:false,render:(_,well)=>String(well.id)},
     { title: 'Цех', key: 'department', width: 150, render: (_, well) => <span className="sensitive">{deptLabel(well.department)}</span> },
     { title: 'Оценка модели', key: 'assessment', width: 180, render: (_, well) => { const result = assessments.get(String(well.id)); return <span className={result?.risk == null ? 'pulse-muted' : result.tier === 'alert' ? 'pulse-danger' : result.tier === 'watch' ? 'pulse-warning' : 'pulse-success'}>{result ? cohortStatusLabel(result) : ml.isError ? 'Не удалось загрузить' : ml.isLoading ? 'Загрузка…' : 'Без оценки'}</span>; } },
@@ -255,7 +255,7 @@ export function WellsPage({ management = false, assessment = 'all' }: { manageme
       >
         <PageSpin loading={isLoading} error={error}>
           <Form form={form} component={false}>
-            <LocalEntityTable<Well> onExplicitQuery={()=>recordUAUse('wells.apply_query')} shareSelection exportSpec={serverReport('wells',{archive,...(!management&&ml.data?.profile==='cohort'&&ml.data.run_id!=null?{run_id:String(ml.data.run_id)}:{})},can('wells.export')&&(management||ml.isSuccess),management?'management':'fund')} rowActionLabel={well=>`Действия ID Pulse ${well.id}`} rowActions={well=>isEditing(well)?[{key:'save',label:'Сохранить',disabled:updateWell.isPending,disabledReason:'Сохранение выполняется',onClick:()=>void save(well.id)},{key:'cancel',label:'Отменить',onClick:cancel}]:[{key:'open',label:'Открыть',onClick:()=>{recordUARead('wells.open_card');navigate(`/wells/${well.id}${assessments.get(String(well.id))?.run_id!=null?`?run_id=${assessments.get(String(well.id))!.run_id}`:''}`);}},...(management?[{key:'edit',label:'Редактировать',disabled:!can('wells.update')||!!well.archived_at||editingKey!==null,disabledReason:!can('wells.update')?'Недостаточно прав для редактирования':well.archived_at?'Скважина в архиве. Сначала восстановите её':'Завершите редактирование другой строки',onClick:()=>edit(well)},{key:'archive',label:well.archived_at?'Восстановить':'В архив',disabled:!can(well.archived_at?'wells.restore':'wells.archive')||editingKey!==null,disabledReason:editingKey!==null?'Завершите редактирование строки':'Недостаточно прав для изменения архива',onClick:()=>{setLifecycle({well,restore:!!well.archived_at});setReason('');setLifecycleError('');setLifecycleConflict(false);}}]:[])]} onRefresh={()=>{void refetch();if(!management&&can('risks.read'))void ml.refetch();if(can('references.read')){void departments.refetch();void ngdus.refetch();}}} refreshing={isFetching||(!management&&ml.isFetching)||departments.isFetching||ngdus.isFetching} refreshDisabled={!can('wells.read')} tableKey={tableKey} fields={tableFields} initialQuery={initialQuery} defaultSort={[{field:'id',direction:'asc'}]}
+            <LocalEntityTable<Well> onExplicitQuery={()=>recordUAUse('wells.apply_query')} shareSelection exportSpec={serverReport('wells',{archive,...(!management&&ml.data?.profile==='cohort'&&ml.data.run_id!=null?{run_id:String(ml.data.run_id)}:{})},can('wells.export')&&(management||ml.isSuccess),management?'management':'fund')} rowActionLabel={well=>`Действия ID Pulse ${well.id}`} rowActions={well=>isEditing(well)?[{key:'save',label:'Сохранить',disabled:updateWell.isPending,disabledReason:'Сохранение выполняется',onClick:()=>void save(well.id)},{key:'cancel',label:'Отменить',onClick:cancel}]:[{key:'open',label:'Открыть',onClick:()=>{recordUAUse('wells.open_card');navigate(`/wells/${well.id}${assessments.get(String(well.id))?.run_id!=null?`?run_id=${assessments.get(String(well.id))!.run_id}`:''}`);}},...(management?[{key:'edit',label:'Редактировать',disabled:!can('wells.update')||!!well.archived_at||editingKey!==null,disabledReason:!can('wells.update')?'Недостаточно прав для редактирования':well.archived_at?'Скважина в архиве. Сначала восстановите её':'Завершите редактирование другой строки',onClick:()=>edit(well)},{key:'archive',label:well.archived_at?'Восстановить':'В архив',disabled:!can(well.archived_at?'wells.restore':'wells.archive')||editingKey!==null,disabledReason:editingKey!==null?'Завершите редактирование строки':'Недостаточно прав для изменения архива',onClick:()=>{setLifecycle({well,restore:!!well.archived_at});setReason('');setLifecycleError('');setLifecycleConflict(false);}}]:[])]} onRefresh={()=>{void refetch();if(!management&&can('risks.read'))void ml.refetch();if(can('references.read')){void departments.refetch();void ngdus.refetch();}}} refreshing={isFetching||(!management&&ml.isFetching)||departments.isFetching||ngdus.isFetching} refreshDisabled={!can('wells.read')} tableKey={tableKey} fields={tableFields} initialQuery={initialQuery} defaultSort={[{field:'id',direction:'asc'}]}
               rowKey="id"
               loading={!management && ml.isLoading}
               scroll={{x:management ? 1100 : 950}}
