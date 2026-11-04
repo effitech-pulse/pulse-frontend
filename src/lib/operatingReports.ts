@@ -31,6 +31,8 @@ export function splitOperatingTableQuery(input: TableQuery) {
             selection.well_ids = [filter.value];
         if (filter.field === 'well_number' && filter.op === 'contains')
             selection.search = filter.value;
+        if(filter.field==='ngdu_id'&&filter.op==='contains'&&filter.value)selection.ngdu_ids=[filter.value];
+        if(filter.field==='department_id'&&filter.op==='contains'&&filter.value)selection.department_ids=[filter.value];
         if (filter.field === 'ngdu_id' && filter.op === 'in')
             selection.ngdu_ids = filter.values.filter((v): v is string => typeof v === 'string');
         if (filter.field === 'department_id' && filter.op === 'in')
@@ -84,7 +86,7 @@ export function readOperatingSelection(search:string):{mode:'current'|'period';f
   if(value.table?.version===1&&Array.isArray(value.table.filters)&&Array.isArray(value.table.sort)){
    for(const f of value.table.filters.slice(0,5)){
     if(!f||typeof f!=='object')continue;
-    if(f.op==='contains'&&f.field==='well_id'&&typeof f.value==='string'&&/^[1-9]\d*$/.test(f.value)&&BigInt(f.value)<=9223372036854775807n)table.filters.push({field:f.field,op:'contains',value:f.value});
+    if(f.op==='contains'&&['well_id','ngdu_id','department_id'].includes(f.field)&&typeof f.value==='string'&&/^[1-9]\d*$/.test(f.value)&&BigInt(f.value)<=9223372036854775807n)table.filters.push({field:f.field,op:'contains',value:f.value});
     if(f.op==='contains'&&f.field==='well_number'&&typeof f.value==='string'&&Array.from(f.value).length<=200)table.filters.push({field:f.field,op:'contains',value:f.value});
     if(f.op==='in'&&['ngdu_id','department_id','state'].includes(f.field)&&Array.isArray(f.values)&&f.values.length<=10000){
      const values=[...new Set<string>(f.values.filter((v:unknown):v is string=>typeof v==='string'&&(f.field==='state'?operatingStates.includes(v as OperatingState):/^[1-9]\d*$/.test(v)&&BigInt(v)<=9223372036854775807n)))];
