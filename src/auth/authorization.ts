@@ -2,6 +2,14 @@ import type {Principal, AccessFields} from '../api/access';
 
 /** Fixed catalogue shipped with this client. Prerequisites are checked after server union. */
 const prerequisites = {
+ "ua.tasks.self": [],
+ "ua.results.self.read": [],
+ "ua.work.employee.read": [],
+ "ua.tasks.employee.manage": ["ua.work.employee.read"],
+ "ua.usage.self.read": [],
+ "ua.usage.employee.read": [],
+ "ua.product.read": [],
+ "ua.feedback.submit": [],
  "work_records.read": ["wells.read"],
  "work_records.update": ["work_records.read"],
  "work_records.history.read": ["work_records.read"],
@@ -335,6 +343,7 @@ export function queryAccess(principal: Principal | null, resource: PermissionKey
 }
 function decodeURIPath(path:string):string {try{return decodeURI(path);}catch{return path;}}
 export function routeAccess(principal: Principal | null, path: string): boolean {
+ if (/^\/work(?:\/|$)/.test(path) || path === '/product/usage') return principal?.authenticated === true && principal.mechanism === 'session' && principal.account_id != null && principal.access_model === 'rbac_v1';
  if (path === '/notifications') return principal?.authenticated === true && principal.mechanism === 'session' && principal.account_id != null;
  if (path === '/calculation-runs') return can(principal,'cohort.runs.read') || canFull(principal,'runs.read');
  // Match decoded static editor segments just as the browser router does.

@@ -19,6 +19,7 @@ const published={
  'src/components/structure/NgduPanel.tsx':['ngdu'], 'src/components/equipment/EquipmentPassportHistory.tsx':['equipmenthistory'],
 };
 const excluded={
+ 'src/components/ua/UATaskList.tsx':{count:1,reason:'personal UA task projection; personal export prohibited by approved UA policy'},
  'src/components/access/UserAccessSummary.tsx':{count:1,reason:'saved access snapshot inside account editor; private diagnostic disclosure, not a published report'},
  'src/pages/IntegrationsPage.tsx':{count:2,reason:'mapping profile editor and mapping field input form'},
  'src/components/wells/WellImportModal.tsx':{count:1,reason:'import validation preview'},

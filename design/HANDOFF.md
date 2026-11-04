@@ -1116,3 +1116,13 @@ Readonly SavedAssignments отделён от query/options, disabled и full ID
 Проверки `assignment-inline`, `assignment-overflow`, `assignment-checkboxes`
 покрывают состояние/события/фокус/значения; реальная геометрия и темы проверяются
 координатором отдельно по1304:7637 и1304:7727.
+
+## UA · Task 9 · 04.11.2026
+
+Реализованы `/work` и `/work/team` с заданиями/доступными результатами и деталь `/work/tasks/:id`. Figma источники: My Light `1321:8357`, Dark `1322:14010`; Team Light `1321:8528`, Dark `1322:14181`; task/form/history states Light `1321:8962`, Dark `1322:14615`; create `1321:8991`, complete `1321:9017`, reason/due/reassign `1321:9031`; policy `1321:9204`. Существующие sidebar208/rail64/header, theme tokens и PulseTable остаются общими.
+
+Новый typed client читает current capabilities/policy, разрешённый employee directory, task history и exact source readers. Формы используют server actions и обязательную заметку без доступного результата. Lost-response retry сохраняет UUID/payload; 409 не подставляет новую revision автоматически. Private epoch и UA generation очищают память/формы, отменяют запросы и отбрасывают поздние ответы. Q1 `check_id` имеет существующий вид `q1_<32 lower hex>`; file review читает bare hex job и точную decimal review revision. Source receipts не получают расширенных прав через UA.
+
+Проверка браузера выполнена с синтетическими перехваченными HTTP-ответами: начало, обязательная заметка, конфликт/сохранение draft/retry UUID; Light/Dark1440, manager1024, mobile390/320 без page overflow. Это проверка frontend и визуальных состояний; она не подтверждает работоспособность backend, реальные grants, PostgreSQL, source ACL или end-to-end приёмку. Полный pixel/WCAG gate всех состояний и 200% zoom остаётся отдельной проверкой с настоящим API. Временные scripts/screenshots хранятся у координатора вне product checkout.
+
+Task 10 отдельно добавляет usage-инструментацию, self/manager usage, `/product/usage` и feedback. Персональный экспорт UA отсутствует; существующие table/export/copy источников не менялись. Независимое frontend-review всего итогового scope назначает координатор после обоих этапов.
