@@ -21,7 +21,7 @@ export function OperatingReportsPage() {
     const api = useOperatingReports({ mode: initial.mode, timezone: 'Europe/Moscow', ...(initial.mode === 'period' ? {...(initial.from?{from:initial.from}:{}),...(initial.to?{to:initial.to}:{})} : {}), selection: { ...initialSplit.selection, include_archived: initial.archive }, query: initialSplit.query }), { owner, state } = api;
     const [mode, setMode] = useState<'current' | 'period'>(initial.mode), [from, setFrom] = useState(initial.from), [to, setTo] = useState(initial.to), [archive, setArchive] = useState(initial.archive), [table, setTable] = useState<TableQuery>(initial.table);
     const [well, setWell] = useState<ReportRow | null>(null), [range, setRange] = useState({ from: '', to: '' }), [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
-    const [validation, setValidation] = useState(''), [compared, setCompared] = useState(false), [orgIDControls,setOrgIDControls]=useState(false);
+    const [validation, setValidation] = useState(''), [compared, setCompared] = useState(false), [orgIDControls,setOrgIDControls]=useState(()=>initial.table.filters.some(filter=>['ngdu_id','department_id'].includes(filter.field)&&filter.op==='contains'));
     useEffect(()=>{if(state.capabilities?.can_read&&!state.report&&state.error)setOrgIDControls(true);},[state.capabilities,state.report,state.error]);
     const heading = useRef<HTMLHeadingElement>(null), receipt = useRef<HTMLDivElement>(null), returnFocus = useRef<HTMLElement | null>(null);
     useEffect(() => { const { code } = operatingProblem(state.error); if (state.denied || code === 'report_changed' || code === 'source_changed') {
