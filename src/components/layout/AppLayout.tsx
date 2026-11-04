@@ -16,6 +16,7 @@ const NAVIGATION_GROUPS = [
     { key: '/', icon: <DashboardOutlined />, label: <Link to="/">Обзор фонда</Link>, title: 'Обзор фонда' },
     { key: '/structure', icon: <ApartmentOutlined />, label: <Link to="/structure">Скважины</Link>, title: 'Скважины' },
     { key: '/ml-risk', icon: <AlertOutlined />, label: <Link to="/ml-risk">Тревоги</Link>, title: 'Тревоги' },
+    { key:'/operating-reports',icon:<BarChartOutlined/>,label:<Link to="/operating-reports">Эксплуатация</Link>,title:'Эксплуатация' },
     { key: '/analytics', icon: <BarChartOutlined />, label: <Link to="/analytics">Аналитика</Link>, title: 'Аналитика' },
   ]},
   {key:'history', label:'Проверки и история', items:[

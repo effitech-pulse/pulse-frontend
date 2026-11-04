@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 // Explicit inventory. New callsites must be classified; editors are never promoted to complete reports.
 const published={
+ 'src/components/operating/OperatingReportTable.tsx':['operating-report-v1'],
  'src/pages/WellsPage.tsx':['wells'], 'src/pages/Dashboard.tsx':['overview-attention'], 'src/pages/PeoplePage.tsx':['people'],
  'src/pages/EventsPage.tsx':['events'], 'src/pages/MlRiskPage.tsx':['alerts'], 'src/pages/CalculationRunsPage.tsx':['calculation-runs','run-snapshot'],
  'src/pages/IntegrationsPage.tsx':['sources','ingestlogs'], 'src/pages/WellDetailPage.tsx':['complications'],
@@ -19,6 +20,7 @@ const published={
  'src/components/structure/NgduPanel.tsx':['ngdu'], 'src/components/equipment/EquipmentPassportHistory.tsx':['equipmenthistory'],
 };
 const excluded={
+ 'src/components/operating/OperatingTimeline.tsx':{count:1,reason:'bounded chronological intervals/gaps for selected well; dedicated report XLSX owns the full frozen export'},
  'src/components/access/UserAccessSummary.tsx':{count:1,reason:'saved access snapshot inside account editor; private diagnostic disclosure, not a published report'},
  'src/pages/IntegrationsPage.tsx':{count:2,reason:'mapping profile editor and mapping field input form'},
  'src/components/wells/WellImportModal.tsx':{count:1,reason:'import validation preview'},

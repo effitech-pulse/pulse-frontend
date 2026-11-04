@@ -28,7 +28,7 @@ test('coverage guard rejects aliased runtime Table and native JSX while acceptin
  assert.match(inspect("import {Table as AntGrid} from 'antd'; const x=<AntGrid/>;",'fixture.tsx').errors.join(),/runtime Ant Table/);
  assert.match(inspect('const x=<table/>;','fixture.tsx').errors.join(),/native table/);
 });
-test('all43 inventoried product table surfaces use the shared renderer and singular bindings',()=>{
+test('all45 inventoried product table surfaces use the shared renderer and singular bindings',()=>{
  let count=0;const errors=[];
  for(const file of files(root)){
   const name=path.relative(root,file),source=readFileSync(file,'utf8'),result=inspect(source,name);
@@ -36,5 +36,5 @@ test('all43 inventoried product table surfaces use the shared renderer and singu
   if(!name.startsWith('components/common/'))count+=result.calls.length;
   assert.doesNotMatch(source,/pulse-table-compound|pulse-table-alerts/);
  }
- assert.deepEqual(errors,[]);assert.equal(count,43,'inventory surfaces must be explicitly updated when the product changes');
+ assert.deepEqual(errors,[]);assert.equal(count,45,'inventory surfaces must be explicitly updated when the product changes');
 });

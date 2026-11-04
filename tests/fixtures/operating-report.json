@@ -1,0 +1,385 @@
+{
+  "schema_version": "operating-report-v1",
+  "view_id": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "captured_at": "2026-11-04T09:00:00.000001Z",
+  "basis": "current_membership_and_organization",
+  "normalized_query": {
+    "mode": "period",
+    "timezone": "Europe/Moscow",
+    "from": "2026-10-31T21:00:00.000000Z",
+    "to": "2026-11-01T21:00:00.000000Z",
+    "selection": {
+      "ngdu_ids": [],
+      "department_ids": [],
+      "well_ids": [],
+      "search": "",
+      "include_archived": false
+    },
+    "query": {
+      "version": 1,
+      "filters": [],
+      "sort": [
+        {
+          "field": "ngdu_name",
+          "direction": "asc"
+        },
+        {
+          "field": "department_name",
+          "direction": "asc"
+        },
+        {
+          "field": "well_id",
+          "direction": "asc"
+        }
+      ]
+    }
+  },
+  "totals": {
+    "well_count": "4",
+    "state_counts": {
+      "operating": "2",
+      "repair": "0",
+      "idle": "0",
+      "unknown": "2"
+    },
+    "period": {
+      "denominator_us": "345600000000",
+      "duration_us": {
+        "operating": "151200000000",
+        "repair": "21600000000",
+        "idle": "43200000000",
+        "unknown": "129600000000"
+      },
+      "hours": {
+        "operating": "42.00",
+        "repair": "6.00",
+        "idle": "12.00",
+        "unknown": "36.00"
+      },
+      "percent": {
+        "operating": "43.75",
+        "repair": "6.25",
+        "idle": "12.50",
+        "unknown": "37.50"
+      },
+      "coverage_percent": "62.50"
+    }
+  },
+  "groups": [
+    {
+      "ngdu": {
+        "id": "101",
+        "name": "НГДУ 101"
+      },
+      "departments": [
+        {
+          "department": null,
+          "summary": {
+            "well_count": "3",
+            "state_counts": {
+              "operating": "1",
+              "repair": "0",
+              "idle": "0",
+              "unknown": "2"
+            },
+            "period": {
+              "denominator_us": "259200000000",
+              "duration_us": {
+                "operating": "86400000000",
+                "repair": "0",
+                "idle": "43200000000",
+                "unknown": "129600000000"
+              },
+              "hours": {
+                "operating": "24.00",
+                "repair": "0.00",
+                "idle": "12.00",
+                "unknown": "36.00"
+              },
+              "percent": {
+                "operating": "33.33",
+                "repair": "0.00",
+                "idle": "16.67",
+                "unknown": "50.00"
+              },
+              "coverage_percent": "50.00"
+            }
+          }
+        }
+      ],
+      "summary": {
+        "well_count": "3",
+        "state_counts": {
+          "operating": "1",
+          "repair": "0",
+          "idle": "0",
+          "unknown": "2"
+        },
+        "period": {
+          "denominator_us": "259200000000",
+          "duration_us": {
+            "operating": "86400000000",
+            "repair": "0",
+            "idle": "43200000000",
+            "unknown": "129600000000"
+          },
+          "hours": {
+            "operating": "24.00",
+            "repair": "0.00",
+            "idle": "12.00",
+            "unknown": "36.00"
+          },
+          "percent": {
+            "operating": "33.33",
+            "repair": "0.00",
+            "idle": "16.67",
+            "unknown": "50.00"
+          },
+          "coverage_percent": "50.00"
+        }
+      }
+    },
+    {
+      "ngdu": {
+        "id": "102",
+        "name": "НГДУ 102"
+      },
+      "departments": [
+        {
+          "department": null,
+          "summary": {
+            "well_count": "1",
+            "state_counts": {
+              "operating": "1",
+              "repair": "0",
+              "idle": "0",
+              "unknown": "0"
+            },
+            "period": {
+              "denominator_us": "86400000000",
+              "duration_us": {
+                "operating": "64800000000",
+                "repair": "21600000000",
+                "idle": "0",
+                "unknown": "0"
+              },
+              "hours": {
+                "operating": "18.00",
+                "repair": "6.00",
+                "idle": "0.00",
+                "unknown": "0.00"
+              },
+              "percent": {
+                "operating": "75.00",
+                "repair": "25.00",
+                "idle": "0.00",
+                "unknown": "0.00"
+              },
+              "coverage_percent": "100.00"
+            }
+          }
+        }
+      ],
+      "summary": {
+        "well_count": "1",
+        "state_counts": {
+          "operating": "1",
+          "repair": "0",
+          "idle": "0",
+          "unknown": "0"
+        },
+        "period": {
+          "denominator_us": "86400000000",
+          "duration_us": {
+            "operating": "64800000000",
+            "repair": "21600000000",
+            "idle": "0",
+            "unknown": "0"
+          },
+          "hours": {
+            "operating": "18.00",
+            "repair": "6.00",
+            "idle": "0.00",
+            "unknown": "0.00"
+          },
+          "percent": {
+            "operating": "75.00",
+            "repair": "25.00",
+            "idle": "0.00",
+            "unknown": "0.00"
+          },
+          "coverage_percent": "100.00"
+        }
+      }
+    }
+  ],
+  "items": [
+    {
+      "well_id": "9223372036854775807",
+      "well_number": "A",
+      "ngdu": {
+        "id": "101",
+        "name": "НГДУ 101"
+      },
+      "department": null,
+      "active": true,
+      "archived_at": null,
+      "state": "operating",
+      "state_basis": {
+        "kind": "interval",
+        "interval_id": "1",
+        "effective_from": "2026-10-31T21:00:00.000001Z",
+        "effective_to": null,
+        "last_confirmed_at": "2026-11-01T06:00:00.000001Z",
+        "reason": "Подтверждено",
+        "work_ref_redacted": true
+      },
+      "period": {
+        "denominator_us": "86400000000",
+        "duration_us": {
+          "operating": "86400000000",
+          "repair": "0",
+          "idle": "0",
+          "unknown": "0"
+        },
+        "hours": {
+          "operating": "24.00",
+          "repair": "0.00",
+          "idle": "0.00",
+          "unknown": "0.00"
+        },
+        "percent": {
+          "operating": "100.00",
+          "repair": "0.00",
+          "idle": "0.00",
+          "unknown": "0.00"
+        },
+        "coverage_percent": "100.00"
+      },
+      "timeline_revision": "1"
+    },
+    {
+      "well_id": "1043",
+      "well_number": "B",
+      "ngdu": {
+        "id": "102",
+        "name": "НГДУ 102"
+      },
+      "department": null,
+      "active": true,
+      "archived_at": null,
+      "state": "operating",
+      "state_basis": {
+        "kind": "interval",
+        "interval_id": "2",
+        "effective_from": "2026-10-31T21:00:00.000001Z",
+        "effective_to": null,
+        "last_confirmed_at": "2026-11-01T06:00:00.000001Z",
+        "reason": "Подтверждено",
+        "work_ref_redacted": true
+      },
+      "period": {
+        "denominator_us": "86400000000",
+        "duration_us": {
+          "operating": "64800000000",
+          "repair": "21600000000",
+          "idle": "0",
+          "unknown": "0"
+        },
+        "hours": {
+          "operating": "18.00",
+          "repair": "6.00",
+          "idle": "0.00",
+          "unknown": "0.00"
+        },
+        "percent": {
+          "operating": "75.00",
+          "repair": "25.00",
+          "idle": "0.00",
+          "unknown": "0.00"
+        },
+        "coverage_percent": "100.00"
+      },
+      "timeline_revision": "1"
+    },
+    {
+      "well_id": "1044",
+      "well_number": "C",
+      "ngdu": {
+        "id": "101",
+        "name": "НГДУ 101"
+      },
+      "department": null,
+      "active": false,
+      "archived_at": null,
+      "state": "unknown",
+      "state_basis": {
+        "kind": "gap",
+        "work_ref_redacted": true
+      },
+      "period": {
+        "denominator_us": "86400000000",
+        "duration_us": {
+          "operating": "0",
+          "repair": "0",
+          "idle": "43200000000",
+          "unknown": "43200000000"
+        },
+        "hours": {
+          "operating": "0.00",
+          "repair": "0.00",
+          "idle": "12.00",
+          "unknown": "12.00"
+        },
+        "percent": {
+          "operating": "0.00",
+          "repair": "0.00",
+          "idle": "50.00",
+          "unknown": "50.00"
+        },
+        "coverage_percent": "50.00"
+      },
+      "timeline_revision": "1"
+    },
+    {
+      "well_id": "1045",
+      "well_number": "D",
+      "ngdu": {
+        "id": "101",
+        "name": "НГДУ 101"
+      },
+      "department": null,
+      "active": true,
+      "archived_at": null,
+      "state": "unknown",
+      "state_basis": {
+        "kind": "gap",
+        "work_ref_redacted": true
+      },
+      "period": {
+        "denominator_us": "86400000000",
+        "duration_us": {
+          "operating": "0",
+          "repair": "0",
+          "idle": "0",
+          "unknown": "86400000000"
+        },
+        "hours": {
+          "operating": "0.00",
+          "repair": "0.00",
+          "idle": "0.00",
+          "unknown": "24.00"
+        },
+        "percent": {
+          "operating": "0.00",
+          "repair": "0.00",
+          "idle": "0.00",
+          "unknown": "100.00"
+        },
+        "coverage_percent": "0.00"
+      },
+      "timeline_revision": "1"
+    }
+  ],
+  "next_cursor": null
+}
