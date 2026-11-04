@@ -6,9 +6,9 @@ function harness(){
  let pointer=0,effects=[],query={isPending:false,isError:false,isFetching:false,data:{items:[],next_cursor:null,total_visible:0}},queries=[];
  const state=[];
  const boundaries={
-  react:{useRef(initial){const index=pointer++;if(!(index in state))state[index]={current:initial};return state[index];},useState(initial){const index=pointer++;if(!(index in state))state[index]=initial;return[state[index],value=>{state[index]=typeof value==='function'?value(state[index]):value;}];},useEffect(fn){effects.push(fn);}},
+  react:{useId:()=> 'assignment-tags-test',useRef(initial){const index=pointer++;if(!(index in state))state[index]={current:initial};return state[index];},useState(initial){const index=pointer++;if(!(index in state))state[index]=initial;return[state[index],value=>{state[index]=typeof value==='function'?value(state[index]):value;}];},useEffect(fn){effects.push(fn);}},
   antd:{Alert:'Alert',Button:'Button',Card:'Card',Input:'Input',Select:'Select',Skeleton:'Skeleton',Space:'Space'},
-  'react-router-dom':{Link:'Link',useSearchParams:()=>[new URLSearchParams(),()=>{}]},
+  'react-router-dom':{useLocation:()=>({pathname:'/users',search:'',hash:'',state:null}),useNavigate:()=>()=>{},Link:'Link',useSearchParams:()=>[new URLSearchParams(),()=>{}]},
   '@tanstack/react-query':{useQuery:config=>{queries.push(config);return {...query,refetch(){}};}},
   '@/auth/AuthProvider':{useAuth:()=>({can:()=>true,privateEpoch:0,privateBlocked:false})},
   '@/api/access':{managementApi:{roles:async()=>{throw Error('No real network');},groups:async()=>{throw Error('No real network');}}},
@@ -16,8 +16,8 @@ function harness(){
   './tableFields':{accountFields:()=>[]},
  };
  const {AssignmentSelector}=loadDependency('../src/components/access/UsersPanel.tsx',fileURLToPath(import.meta.url),boundaries);
- function nodes(element,out=[]){if(Array.isArray(element))element.forEach(item=>nodes(item,out));else if(element?.props){out.push(element);nodes(element.props.children,out);}return out;}
- return {setPage(next){query=next;},render(props){pointer=0;effects=[];queries=[];const changes=[];const result=nodes(AssignmentSelector({kind:'roles',disabled:false,...props,onChange:value=>changes.push(value)}));effects.forEach(fn=>fn());return {nodes:result,changes,queries,checkboxes:result.filter(node=>node.type==='input'&&node.props.type==='checkbox'),labels:result.filter(node=>node.type==='label')};}};
+ function nodes(element,out=[]){if(Array.isArray(element))element.forEach(item=>nodes(item,out));else if(element?.props){if(element.type?.name==='AssignmentPresentation'){nodes(element.type(element.props),out);return out;}out.push(element);nodes(element.props.children,out);}return out;}
+ return {setPage(next){query=next;},render(props){pointer=0;effects=[];queries=[];const changes=[];const result=nodes(AssignmentSelector({kind:'roles',disabled:false,...props,onChange:value=>changes.push(value)}));const original=globalThis.requestAnimationFrame;globalThis.requestAnimationFrame=fn=>{fn();return 0;};try{effects.forEach(fn=>fn());}finally{globalThis.requestAnimationFrame=original;}return {nodes:result,changes,queries,checkboxes:result.filter(node=>node.type==='input'&&node.props.type==='checkbox'),labels:result.filter(node=>node.type==='label')};}};
 }
 for(const kind of ['roles','groups'])test(`${kind}: searchable multiple select owns all tags and exact string options, with full-array change semantics`,()=>{
  const h=harness();h.setPage({isPending:false,isError:false,isFetching:false,data:{items:[{id:'11',name:'Текущая'},{id:'12',name:'Новая'},{id:'11',name:'Текущая'}],next_cursor:'opaque',total_visible:3}});
@@ -66,4 +66,17 @@ test('open multiselect Tab preserves selections and native focus, footer paginat
  wrapper.props.onKeyDownCapture({key:'Escape',stopPropagation(){},preventDefault(){}});assert.equal(focused,2);assert.equal(h.render(props).nodes.find(n=>n.type==='Select').props.open,false);
  select.props.onDropdownVisibleChange(true);form=h.render(props);form.nodes[0].props.onBlurCapture({currentTarget:{contains:()=>false},relatedTarget:{}});assert.equal(h.render(props).nodes.find(n=>n.type==='Select').props.open,false);
  assert.equal(select.props.getPopupContainer({parentElement:wrapper}),wrapper);
+});
+
+for(const kind of ['roles','groups'])test(`${kind}: inline overflow reveals every selected value without opening options or changing IDs`,()=>{
+ const h=harness(),props={kind,value:['11','9007199254740993']};let form=h.render(props);let select=form.nodes.find(n=>n.type==='Select');const overflow=select.props.maxTagPlaceholder([{value:'9007199254740993'}]);
+ assert.equal(typeof overflow.props.onExpand,'function');overflow.props.onExpand();form=h.render(props);select=form.nodes.find(n=>n.type==='Select');assert.equal(select.props.maxTagCount,undefined);assert.equal(select.props.open,false);assert.deepEqual(select.props.value,props.value);assert.deepEqual(form.changes,[]);
+ select.props.onSearch('поиск');form=h.render(props);select=form.nodes.find(n=>n.type==='Select');assert.equal(select.props.searchValue,'поиск');assert.equal(select.props.maxTagCount,undefined);
+ select.props.onDropdownVisibleChange(true);form=h.render(props);select=form.nodes.find(n=>n.type==='Select');assert.equal(select.props.open,true);form.nodes[0].props.onKeyDownCapture({key:'Escape',stopPropagation(){}});form=h.render(props);select=form.nodes.find(n=>n.type==='Select');assert.equal(select.props.open,false);assert.equal(select.props.maxTagCount,undefined,'menu Escape does not collapse chips');
+ form.nodes.find(n=>n.props.className==='access-assignment-collapse').props.onClick({stopPropagation(){}});form=h.render(props);assert.equal(form.nodes.find(n=>n.type==='Select').props.maxTagCount,'responsive');assert.deepEqual(form.changes,[]);
+ const locked=h.render({...props,disabled:true});const lockedSelect=locked.nodes.find(n=>n.type==='Select');lockedSelect.props.maxTagPlaceholder([{value:'9007199254740993'}]).props.onExpand();const expandedLocked=h.render({...props,disabled:true}).nodes.find(n=>n.type==='Select');assert.equal(expandedLocked.props.disabled,true);assert.equal(expandedLocked.props.maxTagCount,undefined);assert.equal(expandedLocked.props.open,false);
+});
+
+test('expanded assignments keep selected IDs and labels across a new options page and explicit removal',()=>{
+ const h=harness(),labels={'11':'Первая','9007199254740993':'Вне страницы','0':'Нулевая'};let value=['11','9007199254740993','0'];let form=h.render({value,labels});let select=form.nodes.find(n=>n.type==='Select');select.props.maxTagPlaceholder([{value:'0'}]).props.onExpand();form=h.render({value,labels});select=form.nodes.find(n=>n.type==='Select');select.props.onChange(['9007199254740993','0']);assert.deepEqual(form.changes,[['9007199254740993','0']]);value=form.changes[0];h.setPage({isPending:false,isError:false,isFetching:false,data:{items:[{id:'99',name:'Другая страница'}],next_cursor:null,total_visible:1}});form=h.render({value,labels});select=form.nodes.find(n=>n.type==='Select');assert.equal(select.props.maxTagCount,undefined);assert.deepEqual(select.props.value,['9007199254740993','0']);assert.equal(select.props.options.find(o=>o.value==='9007199254740993').label,'Вне страницы');assert.equal(select.props.options.find(o=>o.value==='0').label,'Нулевая');assert.deepEqual(form.changes,[]);
 });

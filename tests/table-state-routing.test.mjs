@@ -14,15 +14,15 @@ const query={version:1,filters:[{field:'name',op:'contains',value:'Анна'}],s
 // SSR runs the real hook and router. Only layout effects run eagerly to activate
 // useNavigate's mounted guard; this harness does not claim DOM/e2e coverage.
 async function withTable(url,key,run){
- const previous=React.useLayoutEffect;
+ const previous=React.useLayoutEffect,previousEffect=React.useEffect;const effects=[];React.useEffect=effect=>{effects.push(effect);};
  React.useLayoutEffect=effect=>{effect();};
  let table;
  function Probe(){table=useTableState(key,fields);return null;}
  const router=createMemoryRouter([{path:'*',element:React.createElement(Probe)}],{
   initialEntries:[{pathname:url.pathname,search:url.search,hash:url.hash,state:{returnTo:'/users',origin:'audit'}}],
  });
- const render=()=>{renderToStaticMarkup(React.createElement(RouterProvider,{router}));return table;};
- try{await run({router,render});}finally{router.dispose();React.useLayoutEffect=previous;}
+ const render=()=>{renderToStaticMarkup(React.createElement(RouterProvider,{router}));const key=router.state.location.key;effects.splice(0).forEach(effect=>effect());if(router.state.location.key!==key)return render();return table;};
+ try{await run({router,render});}finally{router.dispose();React.useLayoutEffect=previous;React.useEffect=previousEffect;}
 }
 
 test('every table mutation preserves path, hash, history state and unrelated query values',async()=>{
@@ -34,9 +34,9 @@ test('every table mutation preserves path, hash, history state and unrelated que
    const location=router.state.location,params=new URLSearchParams(location.search);
    assert.equal(location.pathname,'/structure');
    assert.equal(location.hash,'#saved-anchor');
-   assert.deepEqual(location.state,{returnTo:'/users',origin:'audit'});
+   assert.equal(location.state.returnTo,'/users');assert.equal(location.state.origin,'audit');
    assert.equal(params.get('run_id'),'7');assert.equal(params.get('check'),'q1_abc');
-   assert.deepEqual(params.getAll('tag'),['a','b']);assert.equal(params.get('table.other'),'opaque');
+   assert.deepEqual(params.getAll('tag'),['a','b']);assert.equal(params.has('table.other'),false);assert.equal(location.state['pulse.tables.v1'].tables.other,null);
    assert.deepEqual(render().query,query);
   }
  });

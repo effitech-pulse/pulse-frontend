@@ -23,7 +23,7 @@ type View = 'channels' | 'combined' | 'compare' | 'table';
 export function TelemetryWorkspace({wellId}:{wellId:string}) {
  const [search]=useSearchParams();const location=useLocation();const navigate=useNavigate();const {privateEpoch}=useAuth();
  const settings=dailySettings(search);
- function change(next:{mode:'daily'|'parameters';period:DailyPeriod}) {navigate({pathname:location.pathname,search:`?${dailySearch(search,next)}`,hash:location.hash});}
+ function change(next:{mode:'daily'|'parameters';period:DailyPeriod}) {navigate({pathname:location.pathname,search:`?${dailySearch(search,next)}`,hash:location.hash},{state:location.state});}
  return <><div className="daily-mode"><DailyChoice label="Режим телеметрии" value={settings.mode} options={[{value:'parameters',label:'Параметры'},{value:'daily',label:'Суточный дебит'}]} onChange={mode=>change({...settings,mode})}/></div>
   <DailyFlowPanel key={`${wellId}:${privateEpoch}`} wellId={wellId} active={settings.mode==='daily'} period={settings.period} onPeriod={period=>change({...settings,period})} onParameters={()=>change({...settings,mode:'parameters'})}/>
   <div hidden={settings.mode!=='parameters'}><ParametersWorkspace key={`${wellId}:${privateEpoch}`} wellId={wellId} isVisible={settings.mode==='parameters'}/></div></>;

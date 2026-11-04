@@ -92,7 +92,7 @@ export function AccountsPage({userEditorID}: {userEditorID?:string} = {}) {
         });
     }, [blocker, modal, busy, message]);
     useEffect(() => { const guard = (event: BeforeUnloadEvent) => { if (blockAccessNavigation(draftRef.current?.dirty === true || !!password,busy)) {event.preventDefault();event.returnValue='';} }; window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard); },[busy,password]);
-    const catalog = useQuery({ queryKey: ['access', 'permissions', privateEpoch], queryFn: managementApi.permissions, enabled: modern && permitted.length > 0, retry: false });
+    const catalog = useQuery({ queryKey: ['access', 'permissions', privateEpoch], queryFn: ({signal})=>managementApi.permissions(signal), enabled: modern && permitted.length > 0, retry: false });
     useEffect(() => { if (modern && tab && params.get('tab') !== tab) {
         const p = new URLSearchParams(params);
         p.set('tab', tab);
@@ -219,7 +219,7 @@ export function AccountsPage({userEditorID}: {userEditorID?:string} = {}) {
     function open(kind: Tab, id: string | null, copy = false) { if (kind === 'users') { navigate(userEditorLocation(id,params)); return; } opener.current = document.activeElement as HTMLElement; const p = new URLSearchParams(params); p.set('tab', kind); p.set('entity', kind); p.set('id', id ?? 'new'); if (copy)
         p.set('copy', '1');
     else
-        p.delete('copy'); setParams(p); }
+        p.delete('copy'); navigate({pathname:location.pathname,search:p.toString(),hash:location.hash},{state:location.state}); }
     function closeNow() {
         const roleExit = entity === 'roles';
         bypassNavigation.current = true;
@@ -228,7 +228,7 @@ export function AccountsPage({userEditorID}: {userEditorID?:string} = {}) {
         setPassword(''); setDraft(null); setRoleRows(null); setPreviewPage(null);
         const next = new URLSearchParams(params);
         next.delete('entity'); next.delete('id'); next.delete('copy');
-        if(userEditorID) {navigate('/users');} else setParams(next);
+        if(userEditorID) {navigate('/users');} else navigate({pathname:location.pathname,search:next.toString(),hash:location.hash},{state:location.state});
         setTimeout(() => {
             if (opener.current?.isConnected) opener.current.focus();
             else if (roleExit) document.querySelector<HTMLInputElement>('#access-panel-roles input')?.focus();

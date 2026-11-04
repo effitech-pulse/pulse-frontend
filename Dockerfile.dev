@@ -9,7 +9,7 @@ COPY . .
 ARG VITE_SUPERSET_PILOT_ENABLED=false
 RUN case "$VITE_SUPERSET_PILOT_ENABLED" in true|false) ;; *) exit 1 ;; esac
 ENV VITE_SUPERSET_PILOT_ENABLED=${VITE_SUPERSET_PILOT_ENABLED}
-RUN npm test && npm run lint && npm run build
+RUN npm test -- --test-concurrency=2 && npm run lint && npm run build
 FROM ${NGINX_IMAGE}
 RUN addgroup -g 20000 telemetry && addgroup nginx telemetry
 COPY nginx.o2.conf /etc/nginx/o2.conf

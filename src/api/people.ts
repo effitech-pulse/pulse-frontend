@@ -12,7 +12,7 @@ export interface ManagedProfile { first_name?: string | null; last_name?: string
 export const peopleApi = {
  organizationTree: async (query: OrganizationTreeQuery = {}, signal?: AbortSignal) => parseOrganizationTree((await apiClient.get<unknown>('/api/v1/people/organization/tree', { params: query, signal })).data),
  list: async (query: PeopleQuery = {}) => (await apiClient.get<PeoplePage>('/api/v1/people', { params: query })).data,
- get: async (id: Decimal) => (await apiClient.get<EmployeeProfile>(`/api/v1/people/${encodeURIComponent(id)}`)).data,
+ get: async (id: Decimal, signal?: AbortSignal) => (await apiClient.get<EmployeeProfile>(`/api/v1/people/${encodeURIComponent(id)}`, signal ? { signal } : undefined)).data,
 };
 export interface OrganizationTreeQuery { search?: string; include_inactive?: boolean }
 export interface OrganizationEmployee { id: string; name: string; job_title: string | null; active: boolean }

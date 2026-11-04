@@ -2,9 +2,8 @@ import {reportColumns,serverReport} from '@/lib/tableReport';
 import {ruleFindingsCaption} from '@/lib/overviewPresentation';
 import {connectionWindowLabel, CONNECTION_WINDOW_HELP} from '@/lib/connectionWindow';
 import {LocalEntityTable} from '@/components/common/LocalEntityTable';
-import type {EntityField} from '@/components/common/LocalEntityTable';
+import type {EntityField,EntityColumn} from '@/components/common/LocalEntityTable';
 import { Alert, Button, Card, Collapse, Descriptions,  Modal, Select, Space, Tag, Typography } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useMemo,  useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -19,6 +18,7 @@ import { ExplainBars } from '@/components/ml/ExplainBars';
 import { ReviewPanel } from '@/components/telemetry/ReviewPanel';
 import { useMlRun } from '@/hooks/useMlRun';
 import {availableAlertRuns, normalizeResponsible, selectAlertRun} from '@/lib/alertExport';
+import {useTableState} from '@/hooks/useTableState';
 import {guardTablePage} from '@/lib/tableTransport';
 import { FAILURE_TYPE_RU } from '@/lib/labels';
 
@@ -34,7 +34,7 @@ const MODELS = [
 
 export function MlRiskPage() {
   const {can, canFull, privateBlocked, privateEpoch, capturePrivate} = useAuth();
-  const [search, setSearch] = useSearchParams();
+  const [search] = useSearchParams();
   const rawRun = search.get('run_id');
   const selectedRun = rawRun !== null && /^[1-9]\d*$/.test(rawRun) && Number.isSafeInteger(Number(rawRun)) ? Number(rawRun) : undefined;
   const invalidRun = rawRun !== null && selectedRun === undefined;
@@ -69,11 +69,13 @@ export function MlRiskPage() {
   const recall = perWell?.recall ?? report?.class_recall['1'];
   const precision = perWell?.precision ?? report?.class_precision['1'];
   const metadata = (row: MlDisplayWell) => row.metadata ?? (!cohort && row.app_well_id != null ? registryById.get(String(row.app_well_id)) : undefined);
-  const columns: ColumnsType<MlDisplayWell> = [
-    { title: 'Скважина', key: 'well', width: 165, render: (_, row) => row.app_well_id != null ? <Link to={`/wells/${row.app_well_id}${row.run_id != null ? `?run_id=${row.run_id}` : ''}`}>№ {metadata(row)?.well_number ?? '—'}<small className="pulse-cell-meta">ID Pulse {row.app_well_id}</small></Link> : 'Не сопоставлена' },
+  const columns: EntityColumn<MlDisplayWell>[] = [
+    { title: 'Скважина', key: 'well', filterKey:'number',sortKey:'number', width: 165, render: (_, row) => row.app_well_id != null ? <Link to={`/wells/${row.app_well_id}${row.run_id != null ? `?run_id=${row.run_id}` : ''}`}>№ {metadata(row)?.well_number ?? '—'}<small className="pulse-cell-meta">ID Pulse {row.app_well_id}</small></Link> : 'Не сопоставлена' },
+    {title:'ID Pulse',key:'id',filterKey:'id',sortKey:false,export:false,render:(_,row)=>row.app_well_id??'Не сопоставлена'},
     { title: 'Модель', key: 'model', width: 150, sorter: (a,b) => (a.risk ?? -1) - (b.risk ?? -1), render: (_,row) => <><span className={row.risk === null ? 'pulse-muted' : row.tier === 'alert' ? 'pulse-danger' : row.tier === 'watch' ? 'pulse-warning' : 'pulse-success'}>{cohortStatusLabel(row)}</span>{row.risk !== null && <small className="pulse-cell-meta">Риск {(row.risk * 100).toFixed(1)}%</small>}</> },
     { title: 'Обработка', key: 'processing', width: 145, render: (_,row) => row.alert_id != null && row.alert_status ? <Tag color={PROCESSING[row.alert_status]?.color ?? 'default'}>{PROCESSING[row.alert_status]?.label ?? 'Статус не передан'}</Tag> : <span className="pulse-muted">Нет записи обработки</span> },
-    { title: 'Основание / окно', key: 'reason', render: (_,row) => <>{ruleFindingsCaption(row) && <small className="pulse-cell-meta">{ruleFindingsCaption(row)}</small>}{row.rule_findings.length ? row.rule_findings.join(' · ') : row.risk === null ? row.reason_code ?? 'Нет оценки' : `${row.windows_fired ?? '—'} из ${row.windows_total ?? '—'} окон сработало`}<small className="pulse-cell-meta">{row.window_end ? `Конец окна: ${formatSnapshotTime(row.window_end)}` : 'Граница окна не передана'} · {connectionWindowLabel(row.data_ok)}</small></> },
+    { title: 'Основание / окно', key: 'reason', filterKey:'window_end',sortKey:'window_end', render: (_,row) => <>{ruleFindingsCaption(row) && <small className="pulse-cell-meta">{ruleFindingsCaption(row)}</small>}{row.rule_findings.length ? row.rule_findings.join(' · ') : row.risk === null ? row.reason_code ?? 'Нет оценки' : `${row.windows_fired ?? '—'} из ${row.windows_total ?? '—'} окон сработало`}<small className="pulse-cell-meta">{row.window_end ? `Конец окна: ${formatSnapshotTime(row.window_end)}` : 'Граница окна не передана'} · {connectionWindowLabel(row.data_ok)}</small></> },
+    {title:'Основание',key:'reason-text',filterKey:'reason',sortKey:false,export:false,render:(_,row)=>row.rule_findings.join(' · ')||row.reason_code||'—'},
     { title: 'Ответственный за скважину', key: 'owner', width: 170, render: (_,row) => normalizeResponsible(metadata(row)?.responsible) ?? 'Не назначен' },
 
   ];
@@ -88,12 +90,13 @@ export function MlRiskPage() {
  {key:'ngdu',label:'НГДУ',kind:'enum',read:r=>metadata(r)?.ngdu},{key:'department',label:'Цех',kind:'enum',read:r=>metadata(r)?.department},
  ];
  const initialQuery={version:1 as const,sort:[],filters:[...(model==='all'?[]:[{field:'assessment',op:'in' as const,values:model==='attention'?[1,2]:[model==='alert'?2:model==='watch'?1:model==='normal'?0:null]}]),...(processing==='all'?[]:[{field:'processing',op:'in' as const,values:[processing==='unlinked'?null:processing]}])]};
+  const tableState=useTableState('alerts',fields,initialQuery);
   const tableLoading = canRead && !invalidRun && (wellsQ.isLoading || (!!data && !cohort && registry.isLoading));
   const tableError = dataError || (!cohort ? registry.error : undefined);
   const runControl = <label className="pulse-alert-run-field"><span>Расчёт</span><Select aria-label="Расчёт" value={selectedRun ?? 'latest'}
         disabled={!canReadRuns} loading={runsQ.isFetching} showSearch optionFilterProp="label"
         options={[{value:'latest',label:'Последний доступный'},...runOptions.map(run=>({value:run.id,label:`№ ${run.id} · ${formatSnapshotTime(run.finished_at ?? run.started_at)}`})) ,...(selectedRun && !runOptions.some(run=>run.id === selectedRun) ? [{value:selectedRun,label:`№ ${selectedRun}`}]:[])]}
-        onChange={value=>{setExplainWell(null);setSearch(selectAlertRun(search,value === 'latest' ? undefined : Number(value)));}} /></label>;
+        onChange={value=>{setExplainWell(null);tableState.resetForSearch(selectAlertRun(search,value === 'latest' ? undefined : Number(value)));}} /></label>;
   const renderReportControls = () => <div className="pulse-alert-report-controls">
     {runControl}
 
@@ -105,7 +108,7 @@ export function MlRiskPage() {
     {canReadRuns && (runsQ.data?.runs.length ?? 0) >= 1000 ? <p className="pulse-monitoring-caption">Список ограничен последними 1000 расчётами текущей версии фонда.</p> : null}
     {(tableLoading || tableError) ? renderReportControls() : null}
     <Card className="pulse-monitoring-table-card"><PageSpin loading={tableLoading} error={tableError}>
-      <LocalEntityTable<MlDisplayWell> variant="alerts" exportSpec={serverReport('alerts',{...(data?.profile==='cohort'&&data.run_id!=null?{run_id:String(data.run_id)}:selectedRun?{run_id:String(selectedRun)}:{})},can('risks.export')&&!privateBlocked&&!tableError&&!wellsQ.isFetching)} rowActionLabel={row=>`Действия скважины ${row.app_well_id??'не сопоставлена'}`} rowActions={row=>[{key:'review',label:row.alert_status==='new'?'Проверить':row.alert_status==='acknowledged'?'Продолжить':'Открыть',onClick:()=>setExplainWell(row)}]} renderControls={() => renderReportControls()} onRefresh={()=>{void wellsQ.refetch();if(canReadRuns)void runsQ.refetch();if(!cohort && can('wells.read'))void registry.refetch();}} refreshing={wellsQ.isFetching||registry.isFetching} refreshDisabled={!canRead} tableKey="alerts" fields={fields} initialQuery={initialQuery} defaultSort={[{field:'assessment',direction:'desc'},{field:'window_end',direction:'desc'}]} rowKey={row=>row.app_well_id ?? row.well_id!} columns={reportColumns<MlDisplayWell>([...columns.slice(0,1),{title:'НГДУ',render:(_,r)=>metadata(r)?.ngdu??'—'},{title:'Цех',render:(_,r)=>metadata(r)?.department??'—'},...columns.slice(1)],[{key:'well',read:r=>r.app_well_id!=null?`№ ${metadata(r)?.well_number??'—'}\nID Pulse ${r.app_well_id}`:'Не сопоставлена'},{key:'ngdu',read:r=>String(metadata(r)?.ngdu??'—')},{key:'department',read:r=>String(metadata(r)?.department??'—')},{key:'model',read:r=>`${cohortStatusLabel(r)}${r.risk!==null?`\nРиск ${(r.risk*100).toFixed(1)}%`:''}`},{key:'processing',read:r=>r.alert_id!=null&&r.alert_status?PROCESSING[r.alert_status]?.label??'Статус не передан':'Нет записи обработки'},{key:'reason',read:r=>[ruleFindingsCaption(r),r.rule_findings.length?r.rule_findings.join(' · '):r.risk===null?r.reason_code??'Нет оценки':`${r.windows_fired??'—'} из ${r.windows_total??'—'} окон сработало`,`${r.window_end?`Конец окна: ${formatSnapshotTime(r.window_end)}`:'Граница окна не передана'} · ${connectionWindowLabel(r.data_ok)}`].filter(Boolean).join('\n')},{key:'owner',read:r=>normalizeResponsible(metadata(r)?.responsible)??'Не назначен'}])} dataSource={wells} scroll={{x:1080}} pagination={{pageSize:15,showSizeChanger:false,showTotal:total=>`Количество: ${total}`}} locale={{emptyText: <span className="pulse-muted">{model === 'attention' ? 'Тревог и наблюдений в выбранной выборке нет' : 'Нет доступных оценок по выбранным фильтрам'}</span>}} />
+      <LocalEntityTable<MlDisplayWell> shareSelection exportSpec={serverReport('alerts',{...(data?.profile==='cohort'&&data.run_id!=null?{run_id:String(data.run_id)}:selectedRun?{run_id:String(selectedRun)}:{})},can('risks.export')&&!privateBlocked&&!tableError&&!wellsQ.isFetching)} rowActionLabel={row=>`Действия скважины ${row.app_well_id??'не сопоставлена'}`} rowActions={row=>[{key:'review',label:row.alert_status==='new'?'Проверить':row.alert_status==='acknowledged'?'Продолжить':'Открыть',onClick:()=>setExplainWell(row)}]} renderControls={() => renderReportControls()} onRefresh={()=>{void wellsQ.refetch();if(canReadRuns)void runsQ.refetch();if(!cohort && can('wells.read'))void registry.refetch();}} refreshing={wellsQ.isFetching||registry.isFetching} refreshDisabled={!canRead} tableKey="alerts" fields={fields} initialQuery={initialQuery} defaultSort={[{field:'assessment',direction:'desc'},{field:'window_end',direction:'desc'}]} rowKey={row=>row.app_well_id ?? row.well_id!} columns={reportColumns<MlDisplayWell>([...columns.slice(0,1),{title:'НГДУ',render:(_,r)=>metadata(r)?.ngdu??'—'},{title:'Цех',render:(_,r)=>metadata(r)?.department??'—'},...columns.slice(1)],[{key:'well',read:r=>r.app_well_id!=null?`№ ${metadata(r)?.well_number??'—'}\nID Pulse ${r.app_well_id}`:'Не сопоставлена'},{key:'ngdu',read:r=>String(metadata(r)?.ngdu??'—')},{key:'department',read:r=>String(metadata(r)?.department??'—')},false,{key:'model',read:r=>`${cohortStatusLabel(r)}${r.risk!==null?`\nРиск ${(r.risk*100).toFixed(1)}%`:''}`},{key:'processing',read:r=>r.alert_id!=null&&r.alert_status?PROCESSING[r.alert_status]?.label??'Статус не передан':'Нет записи обработки'},{key:'reason',read:r=>[ruleFindingsCaption(r),r.rule_findings.length?r.rule_findings.join(' · '):r.risk===null?r.reason_code??'Нет оценки':`${r.windows_fired??'—'} из ${r.windows_total??'—'} окон сработало`,`${r.window_end?`Конец окна: ${formatSnapshotTime(r.window_end)}`:'Граница окна не передана'} · ${connectionWindowLabel(r.data_ok)}`].filter(Boolean).join('\n')},false,{key:'owner',read:r=>normalizeResponsible(metadata(r)?.responsible)??'Не назначен'}])} dataSource={wells} scroll={{x:1080}} pagination={{pageSize:15,showSizeChanger:false,showTotal:total=>`Количество: ${total}`}} locale={{emptyText: <span className="pulse-muted">{model === 'attention' ? 'Тревог и наблюдений в выбранной выборке нет' : 'Нет доступных оценок по выбранным фильтрам'}</span>}} />
     </PageSpin>{wellsQ.isError && <Button onClick={()=>void wellsQ.refetch()}>Повторить</Button>}</Card>
     {canRead && !!data && can('metrics.read') && !cohort && <Collapse items={[{key:'metrics',label:'Метрики модели · историческая CV',children:<PageSpin loading={metricsQ.isLoading} error={metricsQ.error}><Descriptions column={{xs:1,md:2}} items={[{key:'model',label:'Модель',children:stage1?.name ?? '—'},{key:'recall',label:'Recall',children:recall == null ? '—' : `${(recall*100).toFixed(1)}%`},{key:'precision',label:'Precision',children:precision == null ? '—' : `${(precision*100).toFixed(1)}%`}]} /><p className="pulse-monitoring-caption">Историческая CV не является временной приёмкой и не подтверждает качество на текущем фонде.</p></PageSpin>}]} />}
     <Modal open={explainWell !== null} onCancel={()=>setExplainWell(null)} width={720} title={explainWell ? `Скважина · ID Pulse ${explainWell.app_well_id ?? 'не сопоставлена'}` : ''} footer={explainWell?.app_well_id != null ? <Link to={`/wells/${explainWell.app_well_id}${explainWell.run_id != null ? `?run_id=${explainWell.run_id}` : ''}`}><Button type="primary">Открыть карточку скважины</Button></Link> : null}>

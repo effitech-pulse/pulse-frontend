@@ -223,7 +223,7 @@ export const managementApi = {
     groupFilterOptions:async(search='',cursor?:string,signal?:AbortSignal)=>(await apiClient.get<{items:{value:string;label:string}[];next_cursor:string|null;graph_revision:string}>(`${root}/groups/filter-options`,{params:{field:'role_ids',search,page_size:25,cursor},signal})).data,
     userFilterOptions:async(field:'role_ids'|'group_ids'|'ngdu_id'|'department_id',search='',cursor?:string,signal?:AbortSignal)=>(await apiClient.get<{items:{value:string;label:string}[];next_cursor:string|null;graph_revision:string}>(`${root}/users/filter-options`,{params:{field,search,page_size:25,cursor},signal})).data,
     users: async (query: PageQuery = {}) => { const page = (await apiClient.get<AccessPage<Account>>(`${root}/users`, { params: { ...query, access_version: 1 } })).data; page.items.forEach(parseAccessFields); return page; },
-    user: async (id: Decimal) => parseAccessFields((await apiClient.get<Account>(`${root}/users/${encodeURIComponent(id)}`)).data),
+    user: async (id: Decimal, signal?: AbortSignal) => parseAccessFields((await apiClient.get<Account>(`${root}/users/${encodeURIComponent(id)}`, { signal })).data),
     roles: async (query: PageQuery = {},signal?:AbortSignal) => (await apiClient.get<AccessPage<AccessRole>>(`${root}/roles`, { params: query,signal })).data,
     role: async (id: Decimal) => (await apiClient.get<AccessRole>(`${root}/roles/${encodeURIComponent(id)}`)).data,
     groups: async (query: PageQuery = {},signal?:AbortSignal) => (await apiClient.get<AccessPage<AccessGroup>>(`${root}/groups`, { params: query,signal })).data,
@@ -231,7 +231,7 @@ export const managementApi = {
     groupMembers: async (id: Decimal, query: PageQuery = {}) => { const p = (await apiClient.get<AccessPage<Account>>(`${root}/groups/${encodeURIComponent(id)}/members`, { params: query })).data; p.items.forEach(parseAccessFields); return p; },
     workplaceOptions: async (signal?:AbortSignal) => (await apiClient.get<WorkplaceOptions>(`${root}/workplace-options`,{signal,headers:{'Cache-Control':'no-store'}})).data,
     orgOptions: async (signal?:AbortSignal) => (await apiClient.get<OrganizationOptions>(`${root}/organization-options`,{signal})).data,
-    permissions: async () => (await apiClient.get<PermissionDefinition[]>(`${root}/permissions`)).data,
+    permissions: async (signal?: AbortSignal) => (await apiClient.get<PermissionDefinition[]>(`${root}/permissions`, { signal })).data,
     preview: async (change: AccessChange, query: PageQuery = {},signal?:AbortSignal) => (await apiClient.post<AccessPreviewResponse>(`${root}/access/preview`, { access_version: 1, change }, { params: query,signal })).data,
     apply: async (receipt: AccessApply, password?: string) => {
         const v = receipt.change.user ?? receipt.change.role ?? receipt.change.group;

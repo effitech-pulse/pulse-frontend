@@ -47,7 +47,7 @@ try{
   await page.goto(`${base}/tests/browser/table-export-harness.html?daily=true&theme=${color}`);await page.waitForLoadState('networkidle');
   const button=page.getByRole('button',{name:'Экспорт текущей выборки',exact:true}),box=await button.boundingBox();assert.equal(Math.round(box.width),32);assert.equal(Math.round(box.height),32);
   assert.equal(await button.locator('.anticon').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)),16);
-  const header=page.locator('.daily-table-export-cell');assert.equal(Math.round((await header.boundingBox()).width),60);assert.equal(Math.round((await header.boundingBox()).height),54);
+  const header=page.locator('.daily-days .pulse-table .ant-table-thead th').first();assert.equal(Math.round((await header.boundingBox()).width),120);assert.equal(Math.round((await header.boundingBox()).height),44);
   await button.focus();await page.keyboard.press('Enter');await page.getByRole('menuitem',{name:'CSV (.csv)',exact:true}).waitFor();await page.keyboard.press('Escape');assert.equal(await button.evaluate(el=>el===document.activeElement),true);
   await page.screenshot({path:`${artifacts}/daily-${color}.png`,fullPage:false,animations:'disabled'});await context.close();
  }
@@ -86,5 +86,5 @@ try{
   await page.keyboard.press('Space');assert.equal(await table.locator('details[open]').count(),0);assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth));
   await page.screenshot({path:`${artifacts}/summary-${color}-${width}.png`,animations:'disabled'});await page.keyboard.press('Escape');await table.waitFor({state:'hidden'});assert.equal(await trigger.evaluate(el=>el===document.activeElement),true);await context.close();
  }
- console.log('PASS: 8 Light/Dark × scroll-start/scroll-end × width variants; focus, row isolation,60-row CSV, export-only and DailyFlow32/16/60/54 in both themes; published personal early-year/name/date editing; published multiselect paging/Tab/Escape both themes390px; saved access summarydesktop/mobile disclosure/focus/exclusion');
+ console.log('PASS: 8 Light/Dark × scroll-start/scroll-end × width variants; focus, row isolation,60-row CSV, export-only and DailyFlow32/16/120/44 in both themes; published personal early-year/name/date editing; published multiselect paging/Tab/Escape both themes390px; saved access summarydesktop/mobile disclosure/focus/exclusion');
 }finally{await browser.close();}

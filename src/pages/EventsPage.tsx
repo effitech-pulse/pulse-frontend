@@ -52,11 +52,15 @@ export function EventsPage(){
  {key:'review_status',label:'Статус рассмотрения',column:'Результат',kind:'enum',options:['new','in_progress','closed','unknown'].map(value=>({value,label:reviewStatusCopy(value)})),read:r=>r.outcome.review_status},
  {key:'conclusion',label:'Заключение технолога',column:'Результат',kind:'enum',options:['confirmed','not_confirmed','inconclusive','unknown'].map(value=>({value,label:reviewConclusionCopy(value)})),read:r=>r.outcome.conclusion},
  ]}
- columns={serverColumns<EventSummary>([{title:'Тип события',render:(_,r)=>EVENT_TITLES[r.event_type]},{title:'Скважина',render:(_,r)=><>№ {r.well.well_number??'—'}<small className="pulse-cell-meta">ID Pulse {r.well.id}</small></>},
+ columns={serverColumns<EventSummary>([{title:'Тип события',render:(_,r)=>EVENT_TITLES[r.event_type]},{title:'Скважина',filterKey:'well_number',sortKey:'well_number',render:(_,r)=><>№ {r.well.well_number??'—'}<small className="pulse-cell-meta">ID Pulse {r.well.id}</small></>},
+ {title:'ID Pulse',key:'well_id',filterKey:'well_id',sortKey:false,render:(_,r)=>r.well.id},
  {title:'Карточка сейчас',render:(_,r)=>r.well.archived_at?'В архиве':'Вне архива'},
  {title:'Время события · UTC',render:(_,r)=>formatEventTime(r.occurred_at)},
- {title:'Автор',render:(_,r)=>eventActorCopy(r.actor)},
- {title:'Результат',render:(_,r)=><>{eventVerdictCopy(r.outcome.verdict)}<small className="pulse-cell-meta">{reviewStatusCopy(r.outcome.review_status)} · {reviewConclusionCopy(r.outcome.conclusion)}</small></>},
+ {title:'Автор',filterKey:'actor_name',sortKey:'actor_name',render:(_,r)=>eventActorCopy(r.actor)},
+ {title:'Тип автора',key:'actor_kind',filterKey:'actor_kind',sortKey:false,render:(_,r)=>({person:'Сотрудник',shared:'Общий доступ',service:'Сервис',unknown:'Неизвестно'}[r.actor.kind])},
+ {title:'Результат',filterKey:'verdict',sortKey:'verdict',render:(_,r)=><>{eventVerdictCopy(r.outcome.verdict)}<small className="pulse-cell-meta">{reviewStatusCopy(r.outcome.review_status)} · {reviewConclusionCopy(r.outcome.conclusion)}</small></>},
 
- ],['event_type','well','archive','occurred_at','actor','outcome'])}/><p className="pulse-event-footnote">{FOOTER}</p></section>;
+ {title:'Статус рассмотрения',key:'review_status',filterKey:'review_status',sortKey:false,render:(_,r)=>reviewStatusCopy(r.outcome.review_status)},
+ {title:'Заключение технолога',key:'conclusion',filterKey:'conclusion',sortKey:false,render:(_,r)=>reviewConclusionCopy(r.outcome.conclusion)},
+ ],['event_type','well',false,'archive','occurred_at','actor',false,'outcome',false,false])}/><p className="pulse-event-footnote">{FOOTER}</p></section>;
 }

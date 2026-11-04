@@ -1,5 +1,13 @@
 # Дизайн и передача рабочего интерфейса Pulse
 
+## Обзор: раскрываемые сведения о расчёте · 30.10.2026
+
+Пользователь согласовал перенос нижней cohort-карточки в native details под целиком сохранённым notice у даты. Закрыто по умолчанию; summary «Сведения о расчёте» имеет цель44px, прозрачный фон, изменение цвета при hover и focus outline. Все прежние5 абзацев и ссылка «История расчётов» остаются внутри. Раскрытие в потоке до метрик/таблицы; закрытие не прячет notice с running/newer-error/no-scored/provenance. Research две карточки и fallback не меняются. Данные/query/API/export/start/права прежние. Drift остаётся отображением lastRun, его связь со snapshot не расширяется этой UI-правкой. Source и browser/runtime приёмка отражаются во внешней задаче REPORT-DETAILS-20261030. Последующее уточнение REPORT-INFO-20261030: открытый body получил синий информационный фон color-mix(blue6%,surface), границу1px color-mix(blue25%,border), radius4, padding16 и margin-top8; Light/Dark используют semantic tokens. Текст/summary/notice/данные прежние. Уточнение REPORT-WIDTH-20261030: cohort-scoped grid шапки выводит details отдельной строкой во всю ширину, края совпадают с метриками/таблицей; до640px кнопка запуска переносится в следующую строку. DOM и research-ветка сохраняются.
+
+## Унификация таблиц данных · 30.10.2026
+
+Пользователь поручил привести все таблицы данных к одному компоненту и отложить новые элементы. Принят [единый контракт PulseTable](tables-2026-10-24.md#единый-рендерер-таблиц-данных--уточнение-30102026): общий44px skin, singleton поля, сохранение local/server/export/private semantics и статическое представление подготовленных строк. Текущие Figma-источники сохраняются; новая live Figma-композиция не создавалась. Проверка реализации:572/572 теста, TypeScript/lint и Vite build PASS; независимое review без открытых замечаний. CUA: реальные компоненты с синтетическими данными, Light/Dark,390/640/1024/1280px, три родительских layout,44px controls; nullable int64/null, enum typed values/+N, remote search/load/retry, Summary details и Daily30 строк/CSV31 строка. Полная production/API-матрица и WCAG-аудит не заявляются. Runtime-публикация фиксируется отдельно во внешней задаче TABLE-UNIFY-20261030.
+
 ## Навигация и меню профиля · 28.10.2026
 
 Figma `km4tIbp3LnMTRrV6yi6Qho`, [source1246:6841](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1246-6841), trigger1246:6775/popup1246:6821, component sets1248:6950/1248:6951. Expanded Light1246:6918/Dark1246:7174, header1246:7011/1246:7267, mobile3901246:7064/1246:7320. Изменены только новые scoped source.
@@ -725,7 +733,14 @@ Audit, collection logs, проверки, файловые задания, ис�
 участники, Preview, сотрудники и события используют opt-in `table_query` с серверным
 фильтром/порядком до cursor pagination. Прежние legacy readers сохранены.
 
-Условия и порядок обычных списков сохраняются в отдельных `table.<name>` URL keys;
+Условия, порядок и пагинация обычных списков сохраняются по ключам таблиц
+в React Router history state; legacy `table.<name>` импортируются атомарно через replace.
+На страницах Wells/MlRisk рядом с общим экспортом в utility header — compact CopyOutlined44px
+с Tooltip по hover/focus и aria-label «Скопировать параметры выборки»; width120 и export32 сохранены.
+В остальных adapters shareSelection по умолчанию выключен; локальные скрытые вкладки не получают невосстановимых ссылок.
+Источник [compact share Light/Dark/mobile](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1284-7239).
+Ссылка передаёт query/sort/pageSize с первой страницы, без cursors/revision;
+success message и selectable readonly fallback Modal сохраняются.
 выбранные run/check/tab и hash не сбрасываются. Preview условий доступа остаётся
 в памяти владельца черновика, сохраняя receipt/revision и sequence guards.
 Назначения и полный baseline группы не подменяются выбранной страницей участников.
@@ -1071,3 +1086,33 @@ users.read для редактора сохранены; API `/api/v1/people` и
 Прямое уточнение пользователя добавляет Имя / Фамилия, Отчество / Дата рождения (две внутренние колонки, одна на узком экране). DatePicker показывает ДД.ММ.ГГГГ, сохраняет nullable YYYY-MM-DD без часового пояса и запрещает даты после текущего UTC-дня; некорректный ручной ввод блокирует сохранение. Старое имя не разбирается; при пустых частях показывается «Сохранённое имя». Изменение частей формирует отображаемое Фамилия Имя Отчество, очистка всех сохраняет старое отображаемое имя. Добавочные поля передаются только в управляемом профиле и его предпросмотре; безопасный справочник коллег дату рождения не раскрывает.
 
 В редакторе оба шага прежнего Preview/Apply подписаны «Сохранить». Синяя кнопка «← Все сотрудники» сохраняет защиту черновика; сохранённое имя под заголовком ведёт через RouterLink к профилю по access_id. Кнопка сохранения компактна на desktop и занимает ширину на mobile.
+
+### Read-only профиль · 01.11.2026
+
+Источник и состояния — [DESIGN](../DESIGN.md#просмотр-профиля-сотрудника--01112026).
+Переиспользованы UserEditorSection, EmployeeProfileFields, Ant Input/Select/Checkbox
+и прежняя сетка. Явный readOnly закрывает options-запросы и cached-error retry UI,
+скрывает пароль/очистку; scope виден с `users.read` без assign. Отдельный safe
+renderer перечисляет только поля people DTO, не создаёт фиктивный Account.
+Руководитель сохраняет безопасную ссылку/должность/неактивность внутри «Сотрудник».
+GET профиль/Account/catalog принимают AbortSignal; query keys содержат epoch/id,
+а managed cache используется только при текущем разрешении, успехе и совпадении ID.
+Preview/Apply редактора остаётся прежним. Component/transport проверки:
+`tests/user-profile-readonly.test.mjs`; визуальная проверка Light/Dark/узких
+экранов, клавиатуры и сворачивания фиксируется координатором отдельно.
+
+### Фиксированная высота ролей и групп · 01.11.2026
+
+[Источник](../DESIGN.md#компактные-назначения--01112026): устойчивая общая
+AssignmentPresentation хранит локальное раскрытие выше исчезающего placeholder.
+Collapsed —44px/nowrap/ellipsis и `maxTagCount="responsive"`; expanded — все теги,
+auto-height/wrap полных названий. «+N» больше не открывает Popover/options menu.
+Кнопка «Свернуть» под полем находится вне disabled Select; post-commit focus
+переводится на неё, collapse возвращает фокус на видимый counter или поле.
+Escape на collapse сворачивает; Escape/IME поискового input не сворачивают теги.
+Стили ограничены assignment: остальные Select и соседние поля сохраняются.
+Readonly SavedAssignments отделён от query/options, disabled и full IDs неизменны;
+в редакторе остаются поиск, пагинация, снятие отдельных тегов и Preview/Apply.
+Проверки `assignment-inline`, `assignment-overflow`, `assignment-checkboxes`
+покрывают состояние/события/фокус/значения; реальная геометрия и темы проверяются
+координатором отдельно по1304:7637 и1304:7727.
