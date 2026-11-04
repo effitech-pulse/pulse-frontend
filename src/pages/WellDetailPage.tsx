@@ -1,3 +1,5 @@
+import {recordUARead} from '@/lib/uaIntents';
+import {useUAView} from '@/hooks/useUA';
 import type {Complication} from '@/api/types';
 import {reportColumns,localReport} from '@/lib/tableReport';
 import {EquipmentPassportPanel} from '@/components/equipment/EquipmentPassportPanel';
@@ -23,6 +25,7 @@ import {validPulseId} from '@/lib/fileJobs';
 import { TelemetryWorkspace } from '@/components/telemetry/TelemetryWorkspace';
 
 export function WellDetailPage() {
+  useUAView('well_card');
   const { wellId: wellIdParam } = useParams();
   const exactWellId=wellIdParam&&validPulseId(wellIdParam)?wellIdParam:'';
   const wellId=exactWellId?(BigInt(exactWellId)<=BigInt(Number.MAX_SAFE_INTEGER)?Number(exactWellId):exactWellId):0;
@@ -94,6 +97,7 @@ export function WellDetailPage() {
         activeKey={activeTab}
         destroyInactiveTabPane={false}
         onChange={tab => {
+          recordUARead('well_card.open_tab');
           const next = new URLSearchParams(search);
           next.set('tab', tab);
           navigate({ pathname: location.pathname, search: next.toString(), hash: location.hash }, {state:location.state});

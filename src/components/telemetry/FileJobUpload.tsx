@@ -1,3 +1,4 @@
+import {uaOperationHeaders} from '@/lib/uaIntents';
 import {PulseTable} from '@/components/common/PulseTable';
 import {Alert,Button,Card,Checkbox,Input,InputNumber,Select,Space,Spin,Upload} from 'antd';
 import {useEffect,useRef,useState} from 'react';
@@ -49,7 +50,7 @@ export function FileJobUpload({available=true}:{available?:boolean}){
  async function submit(){if(!auth.can('filechecks.run')||!available||!file||inFlight.current||previewing)return;const validation=validateFileDraft(well,file,spec);if(validation){fail(validation);return;}if(!preview||!previewSnapshot||previewSnapshot.file!==fileRef.current||previewSnapshot.key!==previewParseKey(specRef.current)){fail('Сначала откройте локальный просмотр и проверьте колонки.');return;}
   if(attemptFile.current&&attemptFile.current!==file){fail('Для другого файла начните новую операцию явно.');return;}attemptFile.current=file;
   const ticket=auth.capturePrivate();inFlight.current=true;setLoading(true);setError(undefined);
-  try{const accepted=await submission.current.submit(JSON.stringify({well,spec}),key=>request(signal=>fileJobsApi.submit(well,file,spec,key,signal)));if(accepted&&alive.current&&ticket.current())setJob(accepted);}
+  try{const accepted=await submission.current.submit(JSON.stringify({well,spec}),key=>request(signal=>fileJobsApi.submit(well,file,spec,key,signal,uaOperationHeaders('checks.submit_file',key))));if(accepted&&alive.current&&ticket.current())setJob(accepted);}
   catch(problem){if(alive.current&&ticket.current()){if(problem instanceof Error&&problem.message==='new_operation_required')fail('Настройки операции изменились. Для нового запуска нажмите «Начать новую операцию».');else{setError(fileProblem(problem));requestAnimationFrame(()=>summary.current?.focus());}}}
   finally{inFlight.current=false;if(alive.current&&ticket.current())setLoading(false);}
  }

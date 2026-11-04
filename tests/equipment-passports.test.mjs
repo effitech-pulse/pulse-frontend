@@ -91,7 +91,7 @@ function currentActionsScenario({update=true,history=false,archived=false,blocke
  };
  const installation={id:'9007199254740996',component_id:'9007199254740995',slot:'pump',status:'current',installed_on:null,removed_on:null,predecessor_id:'9007199254740997',attributes:{model:'Текущий насос'}};
  const permissions=new Set(['equipment_passports.read',...(update?['equipment_passports.update']:[]),...(history?['equipment_passports.history.read']:[])]);
- const boundaries={react:hooks,'@/auth/AuthProvider':{useAuth:()=>({mode:'local',principal:{mechanism:'session',access_model:'rbac_v1'},privateEpoch:3,privateBlocked:blocked,can:key=>permissions.has(key),capturePrivate:()=>({current:()=>true})})},
+ const boundaries={'@/hooks/useUA':{useUAView:()=>{}},react:hooks,'@/auth/AuthProvider':{useAuth:()=>({mode:'local',principal:{mechanism:'session',access_model:'rbac_v1'},privateEpoch:3,privateBlocked:blocked,can:key=>permissions.has(key),capturePrivate:()=>({current:()=>true})})},
   '@tanstack/react-query':{useQueryClient:()=>({}),useQuery:options=>{queries.push(options);return {data:options.queryKey[0]==='equipment-passport'?{revision:'9007199254740994',well_revision:'9007199254740998',slots:[installation],provenance:[]}:{archived_at:archived?'2026-10-25T00:00:00Z':null}};}},
   '@/api/client':{apiClient:{get:()=>assert.fail('entry must not perform HTTP')},toApiError:error=>error},
   '@/api/equipmentPassports':{readEquipmentPassportHistory:()=>assert.fail('history lookup without permission')},

@@ -1,3 +1,5 @@
+import {uaHeadersOptions} from '../lib/uaIntents';
+import {takeUAReadHeaders} from '../lib/uaIntents';
 import { apiClient } from './client';
 import type { TelemetryScore } from './integrations';
 import type { Well } from './types';
@@ -217,10 +219,10 @@ export interface MlExplainResponse {
 export const mlApi = {
   wells: (alertOnly = false, signal?: AbortSignal) =>
     apiClient
-      .get<MlWellsResponse>(`${V1}/ml/wells`, { signal, params: { alert_only: alertOnly } })
+      .get<MlWellsResponse>(`${V1}/ml/wells`, {signal,...uaHeadersOptions(takeUAReadHeaders(['risks.select_run','risks.apply_query'])),params:{alert_only:alertOnly}})
       .then((r) => r.data),
   snapshot: (runId: number, signal?: AbortSignal) =>
-    apiClient.get<CohortWellsResponse>(`${V1}/ml/runs/${runId}/snapshot`, {signal}).then(r => r.data),
+    apiClient.get<CohortWellsResponse>(`${V1}/ml/runs/${runId}/snapshot`, {signal,...uaHeadersOptions(takeUAReadHeaders(['risks.select_run']))}).then(r => r.data),
   refresh: () =>
     apiClient.post<{ started: boolean }>(`${V1}/ml/wells/refresh`).then((r) => r.data),
   runs: (limit = 20, signal?: AbortSignal) =>
@@ -242,6 +244,6 @@ export const mlApi = {
     apiClient.get<MlWell>(`${V1}/ml/wells/by-unitek/${unitekId}`).then((r) => r.data),
   explain: (wellId: number, topN = 6) =>
     apiClient
-      .get<MlExplainResponse>(`${V1}/ml/wells/${wellId}/explain`, { params: { top_n: topN } })
+      .get<MlExplainResponse>(`${V1}/ml/wells/${wellId}/explain`, {...uaHeadersOptions(takeUAReadHeaders(['risks.open_explanation'])),params:{top_n:topN}})
       .then((r) => r.data),
 };

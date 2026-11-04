@@ -21,7 +21,7 @@ function ordinaryHarness(){
  const require=createRequire(import.meta.url);const dialogFile=require.resolve('rc-dialog/lib/DialogWrap.js');
  const dialogModule=new Module(dialogFile);dialogModule.filename=dialogFile;dialogModule.paths=Module._nodeModulePaths(path.dirname(dialogFile));dialogModule.require=id=>id==='react'?hooks:createRequire(dialogFile)(id);dialogModule._compile(readFileSync(dialogFile,'utf8'),dialogFile);const DialogWrap=dialogModule.exports.default;
  const invoke=(component,props,owner)=>{frame=owner;cursor=0;const tree=component(props);const effects=owner.pending.splice(0);effects.forEach(fn=>fn());return tree;};
- const {TelemetryWorkspace}=loadDependency('@/components/telemetry/TelemetryWorkspace',parent,{
+ const {TelemetryWorkspace}=loadDependency('@/components/telemetry/TelemetryWorkspace',parent,{'@/hooks/useUA':{useUAView:()=>{}},
   react:hooks,antd:{...Ant,App:{useApp:()=>({message:{success(){},error(){}}})}},
   '@/api/integrations':{integrationsApi:{ingest:async()=>{}}},
   'react-router-dom':{useSearchParams:()=>[new URLSearchParams(`tab=telemetry&daily_mode=${mode}`)],useLocation:()=>({pathname:'/wells/1004',hash:''}),useNavigate:()=>()=>{},Link:()=>null},

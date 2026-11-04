@@ -1,3 +1,5 @@
+import {useUAView} from '@/hooks/useUA';
+import {uaOperationHeaders} from '@/lib/uaIntents';
 import {useAuth} from '@/auth/AuthProvider';
 import { Alert, App, Button, Card, Collapse, Input, Select, Space, Tag, Typography } from 'antd';
 import { useEffect, useRef, useState } from 'react';
@@ -9,6 +11,7 @@ import {usePrivateFileRequest, fileProblem} from '@/hooks/useFileJobs';
 const statuses = {new: 'Новая', in_progress: 'В работе', closed: 'Завершена'};
 const conclusions = {confirmed: 'Подтверждено технологом', not_confirmed: 'Результат не подтверждён', inconclusive: 'Нужны дополнительные данные'};
 export function ReviewPanel({path,privateFile=false}: {path: string;privateFile?:boolean}) {
+  useUAView('reviews');
   const {can,privateEpoch,capturePrivate}=useAuth();
   const kind=privateFile?'filechecks':path.includes('/alerts/')?'alerts':'checks';
   const editable=can(`${kind}.review`);
@@ -33,8 +36,8 @@ export function ReviewPanel({path,privateFile=false}: {path: string;privateFile?
     savingRef.current = true; setSaving(true); setError(undefined);
     const ticket=capturePrivate();
     try {
-      const input={...JSON.parse(body),request_id:attempt.current.id};
-      const saved=privateFile?await privateRequest(signal=>reviewsApi.save(path,input,signal)):await reviewsApi.save(path,input);
+      const input={...JSON.parse(body),request_id:attempt.current.id};const headers=uaOperationHeaders(privateFile?'reviews.save_file':kind==='alerts'?'reviews.save_alert':'reviews.save_check',attempt.current.id);
+      const saved=privateFile?await privateRequest(signal=>reviewsApi.save(path,input,signal,headers)):await reviewsApi.save(path,input,undefined,headers);
       if(!alive.current||!ticket.current())return;
       client.setQueryData([...key,undefined], saved); setBefore(undefined); setDraft(saved.state); setComment(''); attempt.current=undefined;
       await Promise.all([client.invalidateQueries({queryKey:['ml-wells']}),client.invalidateQueries({queryKey:['ml-snapshot']}),client.invalidateQueries({queryKey:['well-risk']}),client.invalidateQueries({queryKey:['ml-health']})]);

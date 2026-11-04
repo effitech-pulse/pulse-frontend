@@ -1,3 +1,4 @@
+import {useUAView} from '@/hooks/useUA';
 import { Alert, Button, Card, Spin, Typography, Upload } from 'antd';
 import { useRef, useState } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
@@ -65,6 +66,7 @@ export function FileCheckResult({ result }: { result: UploadResult }) {
 }
 
 export function UploadCheckPage(){
+  useUAView('checks');
   const capability=useFileCapabilities();
   const {privateBlocked}=useAuth();
   const durableOpened=useRef(false);

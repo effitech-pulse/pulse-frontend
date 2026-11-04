@@ -17,6 +17,6 @@ export function UATaskForm({mode,task,managed=false,employees=[],draft,pending,l
  {(mode==='create'||mode==='edit')&&<><Form.Item name="well_id" label="Скважина · ID Pulse · необязательно" rules={[{pattern:/^[1-9][0-9]{0,18}$/,message:'Введите десятичный ID Pulse'}]}><Input inputMode="numeric"/></Form.Item><p>Личное задание всегда назначено вам; его видимость не меняется.</p></>}
  {mode==='complete'&&<><Form.Item name="completion_note" label={`Заметка ${hasResult?'· необязательно':'· обязательна без доступного результата'} · до 1000 знаков`} rules={[...(!hasResult?required:[]),max(1000)]}><Input.TextArea autoFocus rows={3}/></Form.Item>{!hasResult&&<Alert type="info" message="Выполнение заявлено исполнителем"/>}<p>Сохранённый результат сам по себе не завершает задание.</p></>}
  {['cancel','reopen','reassign','unlink'].includes(mode)&&<Form.Item name="reason" label="Причина · до 1000 знаков" rules={[...required,max(1000)]}><Input.TextArea autoFocus rows={3}/></Form.Item>}
- <Button type="primary" htmlType="submit" loading={pending} disabled={pending||locked}>{names[mode]}</Button>
+ <Button aria-label={names[mode]} aria-busy={pending} type="primary" htmlType="submit" loading={pending} disabled={pending||locked}>{names[mode]}</Button>
  </Form>;
 }

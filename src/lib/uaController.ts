@@ -1,3 +1,4 @@
+import {uaOperationHeaders} from './uaIntents.ts';
 import type {UAApi,UACapabilities,UAPolicy,UATask,UATaskFilters,UAResultFilters,UAEmployee,UAResult,UATaskHistory,UACreate,UACommand,UACommandResponse,UAExactResult,UAReceipt} from '../api/ua.ts';
 import {uaID,uaOpaque} from './uaLinks.ts';
 export interface UAError {status:number;message:string;retryAfter:number;restart:boolean}
@@ -20,6 +21,7 @@ export class UAController {
  dispose=()=>{this.clear();this.alive=false;this.listeners.clear();};
  setDraft=(draft:UADraft|null)=>{if(!this.state.pending)this.update({draft});};
  canView=(view:'self'|'manager')=>{const c=this.state.capabilities;return !!c&&(view==='self'?c.tasks.enabled:c.manager_work.enabled);};
+ verifySession=()=>this.verify();
  private verify(){if(!this.verification)this.verification=this.options.refreshSessionVerified().finally(()=>{this.verification=null;});return this.verification;}
  private async run<T>(key:string,load:(signal:AbortSignal)=>Promise<T>,accept:(data:T)=>void,errorKey:'error'|'continuationError'|'exactError'='error'){
   this.reads.get(key)?.abort.abort();const read={sequence:++this.sequence,abort:new AbortController()},ticket=this.options.capturePrivate();this.reads.set(key,read);
@@ -41,7 +43,7 @@ export class UAController {
  openResult=async(token:string)=>{this.openingToken=token;this.update({exact:null,exactLoading:true,exactError:null});await this.run('exact',async s=>this.options.api.readExact(await this.options.api.openResult(token,s),s),exact=>this.update({exact}),'exactError');};
  closeResult=()=>{this.openingToken=null;this.reads.get('exact')?.abort.abort();this.reads.delete('exact');this.update({exact:null,exactLoading:false,exactError:null});};
  private accepted=(r:UACommandResponse)=>{this.retryAt=0;this.update({task:this.selectedTask===null||this.selectedTask===r.task.task_id?r.task:this.state.task,tasks:this.state.tasks.map(t=>t.task_id===r.task.task_id?r.task:t),receipt:this.selectedTask===null||this.selectedTask===r.task.task_id?r.receipt:null,draft:null,lastCommand:null,error:null});};
- private send=async(command:NonNullable<UAState['lastCommand']>)=>{if(this.state.pending||Date.now()<this.retryAt)return;this.update({pending:true,error:null,lastCommand:command});await this.run('command',s=>command.id===null?this.options.api.createTask(command.body as UACreate&{request_id:string},s):this.options.api.commandTask(command.id,command.body as UACommand&{request_id:string;expected_revision:string},s),this.accepted);if(this.state.error?.retryAfter)this.retryAt=Date.now()+this.state.error.retryAfter*1000;};
+ private send=async(command:NonNullable<UAState['lastCommand']>)=>{if(this.state.pending||Date.now()<this.retryAt)return;this.update({pending:true,error:null,lastCommand:command});await this.run('command',s=>command.id===null?this.options.api.createTask(command.body as UACreate&{request_id:string},s,uaOperationHeaders('ua_tasks.create',command.body.request_id)):this.options.api.commandTask(command.id,command.body as UACommand&{request_id:string;expected_revision:string},s,uaOperationHeaders(('ua_tasks.'+(command.body as UACommand).action) as import('./uaCatalog').UAAction,command.body.request_id)),this.accepted);if(this.state.error?.retryAfter)this.retryAt=Date.now()+this.state.error.retryAfter*1000;};
  submitTask=async(input:UACreate)=>{if(this.state.lastCommand||!this.state.capabilities||this.state.capabilities.notice.required||!(input.visibility==='personal'?this.state.capabilities.can_create_personal:this.state.capabilities.can_manage_tasks))return;validateTaskInput(input);await this.send({id:null,body:{...input,request_id:crypto.randomUUID()}});};
  commandTask=async(id:string,input:UACommand,revision?:string)=>{if(this.state.lastCommand||!this.state.capabilities||this.state.capabilities.notice.required)return;uaID(id);validateTaskInput(input,this.state.task);const expected=uaID(revision??this.state.task?.revision);if(this.state.task&&(!this.state.task.actions[input.action]||this.state.task.task_id!==id))return;await this.send({id,body:{...input,request_id:crypto.randomUUID(),expected_revision:expected}});};
  retryCommand=async()=>{if(this.state.lastCommand)await this.send(this.state.lastCommand);};

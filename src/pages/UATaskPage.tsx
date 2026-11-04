@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {Link,useParams} from 'react-router-dom';
 import {Alert,Button,Modal,Space,Spin} from 'antd';
-import {useUA} from '@/hooks/useUA';
+import {useUA,useUAView} from '@/hooks/useUA';
 import {UATaskForm,type UAFormMode} from '@/components/ua/UATaskForm';
 import {UATaskHistory} from '@/components/ua/UATaskHistory';
 import {UAResultPicker} from '@/components/ua/UAResultPicker';
@@ -10,7 +10,7 @@ import {UAPolicyNotice} from '@/components/ua/UAPolicyNotice';
 import {UA_STATUS_LABELS} from '@/components/ua/UATaskList';
 import {uaID} from '@/lib/uaLinks';
 import '@/components/ua/ua.css';
-export function UATaskPage(){const {id}=useParams(),ua=useUA(),[mode,setMode]=useState<UAFormMode|null>(null),[linkID,setLinkID]=useState<string>(),[picker,setPicker]=useState(false),[resultOpen,setResultOpen]=useState(false);let valid=false;try{uaID(id);valid=true;}catch{/* No unsafe route lookup. */}
+export function UATaskPage(){useUAView('ua_tasks');const {id}=useParams(),ua=useUA(),[mode,setMode]=useState<UAFormMode|null>(null),[linkID,setLinkID]=useState<string>(),[picker,setPicker]=useState(false),[resultOpen,setResultOpen]=useState(false);let valid=false;try{uaID(id);valid=true;}catch{/* No unsafe route lookup. */}
  const enabled=!!ua.capabilities&&(ua.capabilities.tasks.enabled||ua.capabilities.manager_work.enabled),generation=ua.capabilities?.generation;
  useEffect(()=>{if(valid&&enabled&&id){void ua.controller.loadTask(id);void ua.controller.loadHistory(id);}},[ua.controller,id,valid,enabled,generation]);
  const task=ua.task?.task_id===id?ua.task:null;

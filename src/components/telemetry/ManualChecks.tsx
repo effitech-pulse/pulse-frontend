@@ -1,3 +1,5 @@
+import {useUAView} from '@/hooks/useUA';
+import {recordUARead} from '@/lib/uaIntents';
 import {LocalReportTable} from '@/components/common/LocalReportTable';
 import {serverColumns,serverReport} from '@/lib/tableReport';
 import {ServerEntityTable} from '@/components/common/ServerEntityTable';
@@ -22,6 +24,7 @@ export function CheckVerdict({result}: {result: TelemetryScore}) {
 export function ManualChecks({wellId,periodEnabled=true}: {wellId: string;periodEnabled?:boolean}) {
   const {can}=useAuth();
   const [search] = useSearchParams();
+  useUAView('checks',search.get('tab')==='checks');
   const location=useLocation(),navigate=useNavigate();
   const selected=parseFileCheckLink(search.get('check'));
   const id=selected.kind==='period'?selected.id:null;
@@ -37,7 +40,7 @@ export function ManualChecks({wellId,periodEnabled=true}: {wellId: string;period
  {key:'period',label:'Период, МСК',kind:'datetime',read:r=>r.start,readEnd:r=>r.end},
  {key:'verdict',label:'Результат',kind:'enum',options:Object.entries(verdicts).map(([value,label])=>({value,label})),read:r=>r.result.verdict},
  {key:'model_name',label:'Модель',kind:'text',read:r=>r.result.model_name}]} rowKey="id" scroll={{x: 760}} locale={{emptyText: <Empty description="Сохранённых проверок пока нет" />}} columns={serverColumns<ManualCheck>([
-      {title: 'Проверка, МСК', dataIndex: 'created_at', render: (value: string, row) => <Button type="link" onClick={() => open(row.id)}>{dates(value)}</Button>},
+      {title: 'Проверка, МСК', dataIndex: 'created_at', render: (value: string, row) => <Button type="link" onClick={() => {recordUARead('checks.open_saved');open(row.id);}}>{dates(value)}</Button>},
       {title: 'Период, МСК', render: (_, row) => `${dates(row.start)} — ${dates(row.end)}`},
       {title: 'Результат', render: (_, row) => <CheckVerdict result={row.result} />},
       {title: 'Модель', render: (_, row) => row.result.model_name ?? 'Версия не передана'},
