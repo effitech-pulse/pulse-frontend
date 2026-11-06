@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Checkbox, DatePicker, Input, Result } from 'antd';
+import { Alert, Button, DatePicker, Input, Result } from 'antd';
 import type { Dayjs } from 'dayjs';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
@@ -15,7 +15,7 @@ import { operatingCalendarBoundary, operatingCalendarText, operatingCalendarValu
 import '@/components/operating/OperatingReports.css';
 export function OperatingSummary({ summary }: {
     summary: ReportSummary;
-}) { const metrics = operatingSummaryMetrics(summary); return <section className="operating-panel operating-summary"><div className="operating-four">{operatingStates.map(state => <div key={state} className={`operating-stat operating-${state}`}><span>{operatingStateLabels[state]}</span><strong>{summary.period ? `${displayDecimal(summary.period.hours[state])} ч` : `${summary.state_counts[state]} скважин`}</strong><span>{displayDecimal(metrics.percent[state])}{metrics.percent[state] === null ? '' : '%'}</span></div>)}</div><div className="operating-summary-foot"><span>{`Покрытие подтверждениями: ${displayDecimal(metrics.coverage)}${metrics.coverage === null ? '' : '%'}`}</span><span>{summary.well_count} скважин{metrics.hours ? ` · ${displayDecimal(metrics.hours)} скважино-часов` : null}</span></div>{summary.well_count === '0' ? <p>Нет скважин в выбранных условиях. Проценты и покрытие — неизвестны.</p> : null}</section>; }
+}) { const metrics = operatingSummaryMetrics(summary); return <section className="operating-panel operating-summary"><div className="operating-four">{operatingStates.map(state => <div key={state} className={`operating-stat operating-${state}`}><span>{operatingStateLabels[state]}</span><strong>{summary.period ? `${displayDecimal(summary.period.hours[state])} ч` : `${summary.state_counts[state]} скважин`}</strong><span>{displayDecimal(metrics.percent[state])}{metrics.percent[state] === null ? '' : '%'}</span></div>)}</div><div className="operating-summary-foot"><span>{`Покрытие подтверждениями: ${displayDecimal(metrics.coverage)}${metrics.coverage === null ? '' : '%'}`}</span></div>{summary.well_count === '0' ? <p>Нет скважин в выбранных условиях. Проценты и покрытие — неизвестны.</p> : null}</section>; }
 /** The receipt describes stored validity/boundaries, not an inferred operating-state transition. */
 export function OperatingReceiptContent({receipt}:{receipt:OperatingReceipt}){
     const closed=(change:OperatingReceipt['changes'][number])=>change.after.validity==='recorded'&&change.before?.effective_to===null&&change.after.effective_to!==null&&change.before.state===change.after.state&&change.before.effective_from===change.after.effective_from;
@@ -34,33 +34,31 @@ export function OperatingReceiptContent({receipt}:{receipt:OperatingReceipt}){
 export function OperatingReportsPage() {
     const auth = useAuth(), location = useLocation();
     const [initial] = useState(() => readOperatingSelection(location.search));
-    const [from, setFrom] = useState(initial.from), [to, setTo] = useState(initial.to), [archive, setArchive] = useState(initial.archive), [table, setTable] = useState<TableQuery>(initial.table);
+    const [from, setFrom] = useState(initial.from), [to, setTo] = useState(initial.to), [pageSize,setPageSize] = useState(initial.pageSize), [table, setTable] = useState<TableQuery>(initial.table);
     const [calendarText,setCalendarText] = useState<{from:string|null;to:string|null}>({from:null,to:null}), [periodBlurred,setPeriodBlurred] = useState(false);
     let query:OperatingQuery|null=null, periodError='', queryFrom=from, queryTo=to;
     try {
         queryFrom=calendarText.from===null?from:operatingCalendarText(calendarText.from);
         queryTo=calendarText.to===null?to:operatingCalendarText(calendarText.to);
-        query=operatingFilterQuery(queryFrom,queryTo,archive,table);
+        query=operatingFilterQuery(queryFrom,queryTo,table);
     } catch(error) { periodError=(error as Error).message; }
     const mode=query?.mode??(queryFrom||queryTo?'period':'current');
-    const api = useOperatingReports(query), {owner,state} = api;
-    const [well, setWell] = useState<ReportRow | null>(null), [range, setRange] = useState({ from: '', to: '' }), [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
+    const api = useOperatingReports(query,pageSize), {owner,state} = api;
+    const [well, setWell] = useState<ReportRow | null>(null), [range, setRange] = useState({ from: '', to: '' });
     const [validation, setValidation] = useState(''), [compared, setCompared] = useState(false), [orgIDControls,setOrgIDControls]=useState(()=>initial.table.filters.some(filter=>['ngdu_id','department_id'].includes(filter.field)&&filter.op==='contains'));
     useEffect(()=>{if(state.capabilities?.can_read&&!state.report&&state.error)setOrgIDControls(true);},[state.capabilities,state.report,state.error]);
     const heading = useRef<HTMLHeadingElement>(null), receipt = useRef<HTMLDivElement>(null), returnFocus = useRef<HTMLElement | null>(null);
     useEffect(() => { const { code } = operatingProblem(state.error); if (state.denied || code === 'report_changed' || code === 'source_changed') {
         setWell(null);
         setRange({ from: '', to: '' });
-        setCursors([undefined]);
     } }, [state.error, state.denied]);
     const busy = !!state.pending, report = state.report, freshReport=state.reportFresh?report:null, cap = state.capabilities;
     const canUpdate = !!cap?.can_update && auth.can('operating_states.update'), canWork = auth.can('work_records.read'), canTelemetry = auth.can('telemetry.read');
-    useEffect(()=>{if(state.receipt)setCursors([undefined]);},[state.receipt?.request_id]);
     const filterIdentity=JSON.stringify(query);
-    useEffect(()=>{setWell(null);setRange({from:'',to:''});setCursors([undefined]);},[filterIdentity]);
+    useEffect(()=>{setWell(null);setRange({from:'',to:''});},[filterIdentity]);
     async function refresh() {
         if(!query) {setPeriodBlurred(true);return;}
-        setValidation('');setWell(null);setCursors([undefined]);
+        setValidation('');setWell(null);
         await api.report(query);
     }
     function changeTable(next:TableQuery){
@@ -135,7 +133,7 @@ export function OperatingReportsPage() {
         setValidation('Целевая запись не найдена в перечитанном диапазоне. Расширьте историю и сравните запись.');
         return;
     } owner.set({ draft: { ...draft, timeline_revision: timeline.timeline_revision, current_interval:timeline.current_interval, target, confirm_continuing: false }, command: null, conflict: false, error: null }); setCompared(false); }
-    const copyLink = () => { const url = new URL('/operating-reports', window.location.origin); url.searchParams.set('selection', JSON.stringify({ mode, from: queryFrom, to: queryTo, archive, table })); return url.toString(); };
+    const copyLink = () => { const url = new URL('/operating-reports', window.location.origin); url.searchParams.set('selection', JSON.stringify({ mode, from: queryFrom, to: queryTo, archive:true, pageSize, table })); return url.toString(); };
     if (!auth.can('operating_reports.read') || auth.privateBlocked)
         return <Result status="403" title="Эксплуатация недоступна"/>;
     if (state.denied)
@@ -165,12 +163,8 @@ export function OperatingReportsPage() {
      <DatePicker classNames={{popup:{root:'operating-date-popup'}}} id="operating-report-from" aria-label="Начало периода" aria-describedby={periodBlurred&&periodError?'operating-period-error':undefined} aria-invalid={periodBlurred&&!!periodError} value={operatingCalendarValue(from)} onChange={value=>selectBoundary('from',value)} onCalendarChange={value=>selectBoundary('from',value)} onBlur={()=>setPeriodBlurred(true)} placeholder="С" format="DD.MM.YYYY HH:mm" showTime={{format:'HH:mm'}} needConfirm={false} preserveInvalidOnBlur status={periodBlurred&&periodError?'error':undefined}/>
      <DatePicker classNames={{popup:{root:'operating-date-popup'}}} id="operating-report-to" aria-label="Конец периода, не включительно" aria-describedby={periodBlurred&&periodError?'operating-period-error':undefined} aria-invalid={periodBlurred&&!!periodError} value={operatingCalendarValue(to)} onChange={value=>selectBoundary('to',value)} onCalendarChange={value=>selectBoundary('to',value)} onBlur={()=>setPeriodBlurred(true)} placeholder="До" format="DD.MM.YYYY HH:mm" showTime={{format:'HH:mm'}} needConfirm={false} preserveInvalidOnBlur status={periodBlurred&&periodError?'error':undefined}/>
     </div>{periodBlurred&&periodError?<span id="operating-period-error" role="alert">{periodError}</span>:null}</div>
-    <Checkbox checked={archive} onChange={e=>setArchive(e.target.checked)}>Включая архивные</Checkbox>
    </div>
-   {report || cap?.enabled&&cap.can_read ? <>{freshReport?<OperatingSummary summary={freshReport.totals}/>:null}<OperatingReportTable report={report} mode={mode} orgIDControls={orgIDControls||!report&&!!state.error} fresh={state.reportFresh} query={table} onQueryChange={query => void changeTable(query)} onOpen={row => void open(row)} onExport={() => void api.export()} canExport={!!cap?.can_export && auth.can('operating_reports.export')} pending={busy} canPrevious={cursors.length > 1} onPrevious={() => { const next = cursors.slice(0, -1); setCursors(next); void api.page(next.at(-1)); }} onNext={() => { if (report?.next_cursor) {
-            setCursors([...cursors, report.next_cursor]);
-            void api.page(report.next_cursor);
-        } }} selectionLink={copyLink}/></> : null}
+   {report || cap?.enabled&&cap.can_read ? <>{freshReport?<OperatingSummary summary={freshReport.totals}/>:null}<OperatingReportTable report={report} mode={mode} orgIDControls={orgIDControls||!report&&!!state.error} fresh={state.reportFresh} query={table} onQueryChange={query => void changeTable(query)} onOpen={row => void open(row)} onExport={() => void api.export()} canExport={!!cap?.can_export && auth.can('operating_reports.export')} pending={busy} page={state.reportPage} pageSize={state.reportPageSize??pageSize} onPageChange={(number,size)=>{if(size!==pageSize)setPageSize(size);else void api.page(number);}} onRefresh={()=>void refresh()} refreshDisabled={!query||busy||state.unknown} selectionLink={copyLink}/></> : null}
 
   </>}
  </main>;

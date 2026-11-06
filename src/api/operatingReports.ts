@@ -34,10 +34,12 @@ export interface OperatingQuery {
     query?: TableQuery;
 }
 export interface OperatingReportRequest extends OperatingQuery {
+    page_number?: number;
     page_size?: number;
     cursor?: string;
     expected_view_id?: string;
 }
+export type OperatingExportRequest=OperatingQuery&{expected_view_id:string;page_number?:never;page_size?:never;cursor?:never};
 export interface PeriodMetrics {
     denominator_us: string;
     duration_us: StateMap<string>;
@@ -196,7 +198,7 @@ export const queryOperatingTimeline = (well: string, input: OperatingTimelineReq
 export const readOperatingHistory = (well: string, id: string, cursor?: string, signal?: AbortSignal) => apiClient.get<OperatingHistory>(`${wellRoot(well)}/${encodeURIComponent(id)}/history`, { params: { page_size: 50, ...(cursor ? { cursor } : {}) }, signal }).then(r => r.data);
 export const applyOperatingCommand = (well: string, input: OperatingCommand, signal?: AbortSignal) => apiClient.post<OperatingReceipt>(`${wellRoot(well)}/commands`, input, { signal }).then(r => r.data);
 /** Axios blob errors retain status, but their Problem body must be decoded before private-state handling. */
-export async function exportOperatingReport(input: OperatingReportRequest, signal?: AbortSignal): Promise<Blob> {
+export async function exportOperatingReport(input: OperatingExportRequest, signal?: AbortSignal): Promise<Blob> {
     try {
         const result = await apiClient.post<Blob>(`${ROOT}/export`, input, { signal, responseType: 'blob', transformResponse: [value => value] });
         if (result.data.type.includes('json'))

@@ -20,6 +20,7 @@ export type PulseColumn<T> = Omit<ColumnType<T>, 'sorter' | 'filters' | 'sortOrd
   key: string; filterKey?: string | false; sortKey?: string | false; export?: TableExportColumn<T> | false;
 };
 export type PulseLocalPagination = {page:number; pageSize:number; onPageChange:(page:number,pageSize:number)=>void; showSizeChanger?:boolean};
+export type PulseNumberedServerPagination = {kind:'numbered';page:number;pageSize:number;total:number;onPageChange:(page:number,pageSize:number)=>void;disabled?:boolean};
 export type PulseTablePresentationProps<T> = Pick<TableProps<T>, 'rowKey' | 'scroll' | 'size' | 'locale' | 'rowClassName' | 'onRow' | 'components' | 'sticky' | 'tableLayout'> & {
   columns:PulseColumn<T>[]; loading?:boolean; error?:ReactNode; emptyText?:ReactNode;
   headerActions?:ReactNode; serviceHeaderActions?:ReactNode; hideRefresh?:boolean; className?:string; ariaLabel?:string;
@@ -29,7 +30,7 @@ type PulseTableRefreshProps = {onRefresh?:()=>void; refreshing?:boolean; refresh
 type PulseTableControlledQuery<T> = {schema:TableSchema<T>; query:TableQuery; onQueryChange:(query:TableQuery)=>void};
 export type PulseTableProps<T> = PulseTablePresentationProps<T> & (
   | ({mode:'local'; rows:T[]; pagination:PulseLocalPagination|false} & PulseTableControlledQuery<T> & PulseTableRefreshProps)
-  | ({mode:'server'; page:{items:T[];next_cursor:string|null}; pagination:{canPrevious:boolean;onPrevious:()=>void;onNext:()=>void}} & PulseTableControlledQuery<T> & PulseTableRefreshProps)
+  | ({mode:'server'; page:{items:T[];next_cursor:string|null}; pagination:{canPrevious:boolean;onPrevious:()=>void;onNext:()=>void;kind?:'cursor'}|PulseNumberedServerPagination} & PulseTableControlledQuery<T> & PulseTableRefreshProps)
   | {mode:'static';rows:T[];rowKey:NonNullable<TableProps<T>['rowKey']>;pagination?:PulseLocalPagination|false;
       schema?:never;query?:never;onQueryChange?:never;onRefresh?:never;refreshing?:never;refreshDisabled?:never}
 );
@@ -303,7 +304,7 @@ export function PulseTable<T extends object>(props: PulseTableProps<T>) {
     <Table<T> aria-label={props.ariaLabel} sticky={props.sticky} tableLayout={props.tableLayout} columns={tableColumns} dataSource={pagedRows} rowKey={props.rowKey ?? schema.rowId} pagination={false} loading={loading}
       scroll={props.scroll ?? {x: 'max-content'}} size={props.size ?? 'small'} rowClassName={props.rowClassName} onRow={props.onRow} components={props.components}
       locale={{...props.locale, emptyText: props.emptyText ?? (!query.filters.length&&props.locale?.emptyText ? props.locale.emptyText : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={query.filters.length ? 'Нет совпадений' : 'Нет данных'} />)}} />
-    {props.mode==='server'?<div className="pulse-table-pagination"><Space><Button disabled={!props.pagination.canPrevious || loading} onClick={props.pagination.onPrevious}>Назад</Button><Button disabled={!props.page.next_cursor || loading} onClick={props.pagination.onNext}>Далее</Button></Space></div>
+    {props.mode==='server'?('kind' in props.pagination&&props.pagination.kind==='numbered'?<div className="pulse-table-pagination"><Pagination current={props.pagination.page} pageSize={props.pagination.pageSize} total={props.pagination.total} onChange={props.pagination.onPageChange} showSizeChanger disabled={loading||props.pagination.disabled}/></div>:<div className="pulse-table-pagination"><Space><Button disabled={!props.pagination.canPrevious || loading} onClick={props.pagination.onPrevious}>Назад</Button><Button disabled={!props.page.next_cursor || loading} onClick={props.pagination.onNext}>Далее</Button></Space></div>)
       :localPagination?<div className="pulse-table-pagination"><Pagination current={safePage} pageSize={localPagination.pageSize} total={filtered.length} onChange={localPagination.onPageChange} showSizeChanger={localPagination.showSizeChanger??true}/></div>:null}
   </div>;
 }

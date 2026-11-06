@@ -5,6 +5,8 @@ export interface OperatingPrivateState {
     capabilities: OperatingCapabilities | null;
     report: OperatingReport | null;
     reportFresh: boolean;
+    reportPage:number;
+    reportPageSize:number;
     timeline: OperatingTimeline | null;
     selected: OperatingInterval | null;
     history: OperatingHistory | null;
@@ -18,7 +20,7 @@ export interface OperatingPrivateState {
     error: unknown;
     denied: boolean;
 }
-const empty = (): OperatingPrivateState => ({ capabilities: null, report: null, reportFresh:false, timeline: null, selected: null, history: null, draft: null, command: null, receipt: null, blob: null, pending: '', unknown: false, conflict: false, error: null, denied: false });
+const empty = (): OperatingPrivateState => ({ capabilities: null, report: null, reportFresh:false, reportPage:1, reportPageSize:50, timeline: null, selected: null, history: null, draft: null, command: null, receipt: null, blob: null, pending: '', unknown: false, conflict: false, error: null, denied: false });
 /** Memory-only owner. Every async writer has both a sequence and the AuthProvider private ticket. */
 export class OperatingController {
     state = empty();
@@ -80,10 +82,10 @@ export class OperatingController {
         this.set({pending:'',reportFresh:false,timeline:null,selected:null,history:null,blob:null});
     }
     /** A replacement query supersedes pagination and every earlier report read. */
-    async loadReport(work:(signal:AbortSignal)=>Promise<OperatingReport>) {
+    async loadReport(work:(signal:AbortSignal)=>Promise<OperatingReport>, page={number:1,size:50}) {
         if(!this.current() || this.state.draft || this.state.unknown)return;
         this.invalidateReport();
-        await this.run('Загружаем…',work,report=>this.set({report,reportFresh:true}));
+        await this.run('Загружаем…',work,report=>this.set({report,reportFresh:true,reportPage:page.number,reportPageSize:page.size}));
     }
     invalidateTimeline(){this.generation++;this.aborter?.abort();this.aborter=null;this.set({pending:'',timeline:null,selected:null,history:null});}
     async command(send: (input: OperatingCommand, signal: AbortSignal) => Promise<OperatingReceipt>) { const input = this.state.command; if (!input || this.state.conflict)

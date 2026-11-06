@@ -1203,3 +1203,22 @@ mode buttons, server-snapshot/оргструктурные пояснения, �
 отчёт с сохранением квитанции. Report/source_changed получает один fresh read,
 без автоматического повторения Excel. Права, ручные команды, revision-conflict,
 точные retry envelopes и frozen context detail/pages/Excel сохраняются.
+
+### WO-R1 табличные controls · 06.11.2026
+
+По следующему явному уточнению пользователя возвращён ReloadOutlined только в
+служебную строку колонных фильтров, без верхнего refresh. Operating server table
+использует opt-in стандартную Ant Pagination с номерами и pageSize10/20/50/100,
+default50. Переход — один page_number read с frozen query/view; смена размера,
+условий или refresh — новая страница1/new view. Номер принимается после успешного
+ответа; pending блокирует повторный переход/размер/refresh/Excel. Другие cursor
+server tables и local pagination сохраняются.
+
+Архив перенесён из headercheckbox в колонку после ЦДНГ: Да/Нет по archived_at,
+boolean filter defaultНет, clearВсе. Фильтр archived/in передаётся серверу при
+include_archived=true; totals/detail/Excel используют ту же полную выборку.
+Legacy ссылки archive=false/true восстанавливаются как Нет/Все; explicit archived
+filter имеет приоритет. Новые ссылки сохраняют pageSize и настоящий boolean filter.
+Standalone общее N и повторный footer таблицы убраны; четыре state metrics/coverage
+сохранены. Согласование designer/architect опирается на прежний Pulse kit;
+новой live Figma композиции и backend/grant миграций в FE нет.

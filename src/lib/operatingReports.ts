@@ -42,13 +42,13 @@ export function splitOperatingTableQuery(input: TableQuery) {
     const nonID=input.sort.filter(s=>s.field!=='well_id');
     if(nonID.length>2)throw new Error('Не более двух полей сортировки: сначала отключите одну из текущих сортировок.');
     const sort = [...nonID, ids ?? { field: 'well_id', direction: 'asc' as const }];
-    return { selection, query: { version: 1 as const, filters: input.filters.filter(f => f.field === 'state'), sort } };
+    return { selection, query: { version: 1 as const, filters: input.filters.filter(f => f.field === 'state'||f.field==='archived'), sort } };
 }
 /** Empty range means current; partial/invalid controls cannot silently select another report. */
-export function operatingFilterQuery(from:string,to:string,archive:boolean,table:TableQuery):import('../api/operatingReports.ts').OperatingQuery {
+export function operatingFilterQuery(from:string,to:string,table:TableQuery):import('../api/operatingReports.ts').OperatingQuery {
     validateOperatingRange(from,to);
     const split=splitOperatingTableQuery(table);
-    return {mode:from&&to?'period':'current',timezone:'Europe/Moscow',...(from&&to?{from,to}:{}),selection:{...split.selection,include_archived:archive},query:split.query};
+    return {mode:from&&to?'period':'current',timezone:'Europe/Moscow',...(from&&to?{from,to}:{}),selection:{...split.selection,include_archived:true},query:split.query};
 }
 export function operatingProblem(error: unknown) { const e = error as {
     response?: {
@@ -81,19 +81,20 @@ export function operatingSummaryMetrics(summary: import('../api/operatingReports
         percent[s] = n ? fixed((BigInt(summary.state_counts[s]) * 10000n + n / 2n) / n) : null;
     return { percent, coverage: n ? fixed(((n - BigInt(summary.state_counts.unknown)) * 10000n + n / 2n) / n) : null, hours: null };
 }
-export const defaultOperatingTableQuery=():TableQuery=>({version:1,filters:[],sort:[{field:'ngdu_name',direction:'asc'},{field:'department_name',direction:'asc'},{field:'well_id',direction:'asc'}]});
+export const defaultOperatingTableQuery=():TableQuery=>({version:1,filters:[{field:'archived',op:'in',values:[false]}],sort:[{field:'ngdu_name',direction:'asc'},{field:'department_name',direction:'asc'},{field:'well_id',direction:'asc'}]});
 /** Shared links are untrusted controls, never a capability or a stored report. */
-export function readOperatingSelection(search:string):{mode:'current'|'period';from:string;to:string;archive:boolean;table:TableQuery}{
- const fallback={mode:'current' as const,from:'',to:'',archive:false,table:defaultOperatingTableQuery()};
+export function readOperatingSelection(search:string):{mode:'current'|'period';from:string;to:string;archive:boolean;pageSize:number;table:TableQuery}{
+ const fallback={mode:'current' as const,from:'',to:'',archive:false,pageSize:50,table:defaultOperatingTableQuery()};
  try{
   const raw=new URLSearchParams(search).get('selection');if(!raw||raw.length>16000)return fallback;
   const value=JSON.parse(raw);if(!value||typeof value!=='object')return fallback;
   const table:TableQuery={version:1,filters:[],sort:[]};
   if(value.table?.version===1&&Array.isArray(value.table.filters)&&Array.isArray(value.table.sort)){
-   for(const f of value.table.filters.slice(0,5)){
+   for(const f of value.table.filters.slice(0,6)){
     if(!f||typeof f!=='object')continue;
     if(f.op==='contains'&&['well_id','ngdu_id','department_id'].includes(f.field)&&typeof f.value==='string'&&/^[1-9]\d*$/.test(f.value)&&BigInt(f.value)<=9223372036854775807n)table.filters.push({field:f.field,op:'contains',value:f.value});
     if(f.op==='contains'&&f.field==='well_number'&&typeof f.value==='string'&&Array.from(f.value).length<=200)table.filters.push({field:f.field,op:'contains',value:f.value});
+    if(f.op==='in'&&f.field==='archived'&&Array.isArray(f.values)){const values=[...new Set<boolean>(f.values.filter((v:unknown):v is boolean=>typeof v==='boolean'))];if(values.length)table.filters.push({field:'archived',op:'in',values});}
     if(f.op==='in'&&['ngdu_id','department_id','state'].includes(f.field)&&Array.isArray(f.values)&&f.values.length<=10000){
      const values=[...new Set<string>(f.values.filter((v:unknown):v is string=>typeof v==='string'&&(f.field==='state'?operatingStates.includes(v as OperatingState):/^[1-9]\d*$/.test(v)&&BigInt(v)<=9223372036854775807n)))];
      if(values.length)table.filters.push({field:f.field,op:'in',values});
@@ -102,6 +103,14 @@ export function readOperatingSelection(search:string):{mode:'current'|'period';f
    for(const s of value.table.sort.slice(0,3))if(s&&['well_id','well_number','ngdu_name','department_name','state'].includes(s.field)&&['asc','desc'].includes(s.direction)&&!table.sort.some(x=>x.field===s.field))table.sort.push({field:s.field,direction:s.direction});
   }
   if(table.sort.filter(s=>s.field!=='well_id').length>2)table.sort=defaultOperatingTableQuery().sort;
-  return {mode:value.mode==='period'?'period':'current',from:typeof value.from==='string'&&value.from.length<64?value.from:'',to:typeof value.to==='string'&&value.to.length<64?value.to:'',archive:value.archive===true,table};
+  if(!table.filters.some(f=>f.field==='archived')&&value.archive!==true)table.filters.push({field:'archived',op:'in',values:[false]});
+  return {pageSize:[10,20,50,100].includes(value.pageSize)?value.pageSize:50,mode:value.mode==='period'?'period':'current',from:typeof value.from==='string'&&value.from.length<64?value.from:'',to:typeof value.to==='string'&&value.to.length<64?value.to:'',archive:value.archive===true,table};
  }catch{return fallback;}
+}
+
+/** Only the Ant pager receives this bounded display projection; the server count stays a string. */
+export function operatingPaginationTotal(value:string):number|null {
+    if(!/^\d+$/.test(value))return null;
+    const count=BigInt(value);
+    return count<=10000n?Number(count):null;
 }
