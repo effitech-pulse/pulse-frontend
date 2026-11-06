@@ -7,7 +7,7 @@ import {LocalEntityTable} from '@/components/common/LocalEntityTable';
 import {useAuth} from '@/auth/AuthProvider';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams, useLocation, useNavigate } from 'react-router-dom';
 import { Alert, App, Button, Card, Checkbox, Col, Drawer, Form, Input, InputNumber, Modal, Radio, Row, Select, Space, Steps, Tabs, Tag, Typography } from 'antd';
 import { ApiOutlined, DatabaseOutlined, ExperimentOutlined, FileExcelOutlined } from '@ant-design/icons';
 import { integrationsApi, type Mapping, type Source, type SourceInput, type SourceKind } from '@/api/integrations';
@@ -27,10 +27,11 @@ export function IntegrationsPage() {
   const {can,canFull}=useAuth();
   const { message } = App.useApp(); const cache = useQueryClient();
   const sources = useQuery({ enabled:can('integrations.read'), queryKey: ['integrations'], queryFn: integrationsApi.list, refetchInterval: 30000 });
-  const [search] = useSearchParams();
+  const [search] = useSearchParams(); const location=useLocation(),navigate=useNavigate();
   const ml = useQuery({ enabled:can('risks.read'), queryKey: ['ml-wells'], queryFn: () => mlApi.wells(false) });
   const linksReadOnly = !ml.isSuccess || ml.data.profile === 'cohort';
-  const [tab, setTab] = useState<string>(()=>integrationTab(search.get('tab'))), [wizard, setWizard] = useState(false), [step, setStep] = useState(0), [editing, setEditing] = useState<string>();
+  const tab=integrationTab(search.get('tab'));
+  const [wizard, setWizard] = useState(false), [step, setStep] = useState(0), [editing, setEditing] = useState<string>();
   const [draft, setDraft] = useState<SourceInput>(newSource), [sample, setSample] = useState(''), [checked, setChecked] = useState(''), [checkError, setCheckError] = useState('');
   const [preview, setPreview] = useState<unknown[]>([]), [importing, setImporting] = useState(false), [detail, setDetail] = useState<Source | null>(null);
 
@@ -57,7 +58,7 @@ export function IntegrationsPage() {
   return <div className="pulse-stack pulse-system-page pulse-system-integrations">
     <div className="pulse-page-heading"><h1>Источники данных</h1><p>Подключайте телеметрию, проверяйте качество и управляйте сбором.</p></div>
     {sources.isError && <Alert type="warning" showIcon message="API интеграций недоступен" description={toApiError(sources.error).message} action={<Button onClick={() => sources.refetch()}>Повторить</Button>} />}
-    <Tabs className="pulse-system-tabs" activeKey={tab} onChange={setTab} items={[
+    <Tabs className="pulse-system-tabs" activeKey={tab} onChange={next=>{const params=new URLSearchParams(search);params.set('tab',next);navigate({pathname:location.pathname,search:`?${params}`,hash:location.hash},{state:location.state});}} items={[
       { key: 'sources', label: 'Источники', children: <div className="pulse-stack">
         <div className="pulse-toolbar"><Typography.Title level={4} style={{ margin: 0 }}>Подключения организации</Typography.Title><Space wrap><Button onClick={() => setImporting(true)}>Загрузить файл</Button><Button type="primary" disabled={!canFull('integrations.create')} onClick={() => open()}>Добавить источник</Button></Space></div>
         <div className="pulse-system-metrics">{[
@@ -66,7 +67,7 @@ export function IntegrationsPage() {
           ['Ошибки сбора', list.filter(s => s.status === 'error').length, 'Требуют проверки'],
           ['На паузе', list.filter(s => s.status === 'paused').length, 'Сбор приостановлен'],
         ].map(([title, value, hint]) => <div className="pulse-system-metric" key={String(title)}><span>{title}</span><strong>{sources.isSuccess ? value : '—'}</strong><small>{hint}</small></div>)}</div>
-        <Card className="pulse-system-table-card" title="Подключённые источники"><LocalEntityTable<Source> onRefresh={()=>void sources.refetch()} refreshing={sources.isFetching} refreshDisabled={!can('integrations.read')} tableKey="sources" exportSpec={localReport('sources',list,can('integrations.read'))} rowActionLabel={s=>`Действия с источником ${s.name}`} rowActions={s=>[{key:'open',label:'Открыть',onClick:()=>setDetail(s)}]} fields={[
+        <Card className="pulse-system-table-card" title="Подключённые источники"><LocalEntityTable<Source> shareSelection={can('integrations.read')} onRefresh={()=>void sources.refetch()} refreshing={sources.isFetching} refreshDisabled={!can('integrations.read')} tableKey="sources" exportSpec={localReport('sources',list,can('integrations.read'))} rowActionLabel={s=>`Действия с источником ${s.name}`} rowActions={s=>[{key:'open',label:'Открыть',onClick:()=>setDetail(s)}]} fields={[
  {key:'name',label:'Название источника',column:'Источник',primary:true,kind:'text',read:r=>r.name},
  {key:'kind',label:'Тип источника',column:'Тип',kind:'enum',options:Object.entries(kinds).map(([value,label])=>({value,label})),read:r=>r.kind},
  {key:'status',label:'Состояние',kind:'enum',options:Object.entries(statusUI).map(([value,labels])=>({value,label:labels[0]})),read:r=>r.status},
@@ -80,9 +81,9 @@ export function IntegrationsPage() {
         <div className="pulse-system-callout"><Button type="link" onClick={() => setImporting(true)}>Нужен разовый анализ?</Button><p>Загрузите Excel, CSV или Parquet. Перед импортом проверьте колонки и свяжите их со словарём. Графики доступны в <Link to="/structure">карточке скважины</Link>.</p></div>
       </div> },
 
-      { key: 'mapping', label: 'Словарь полей', children: <Card title="Профили сопоставления"><LocalEntityTable<Source> onRefresh={()=>void sources.refetch()} refreshing={sources.isFetching} refreshDisabled={!can('integrations.read')} tableKey="mapping-profiles" fields={[
+      { key: 'mapping', label: 'Словарь полей', children: <Card title="Профили сопоставления"><LocalEntityTable<Source> shareSelection={can('integrations.read')} onRefresh={()=>void sources.refetch()} refreshing={sources.isFetching} refreshDisabled={!can('integrations.read')} tableKey="mapping-profiles" fields={[
  {key:'name',label:'Источник',kind:'text',read:r=>r.name},{key:'count',label:'Параметры',kind:'number',read:r=>r.mappings.length}]} defaultSort={[{field:'name',direction:'asc'}]} rowKey="id" scroll={{ x: 700 }} dataSource={list} columns={[{ title: 'Источник', dataIndex: 'name' }, { title: 'Параметры', render: (_, s) => s.mappings.length }, { title: '', key:'actions', render: (_, s) => <Button disabled={!canFull('integrations.update')} onClick={() => { open(s); setStep(2); }}>Редактировать словарь</Button> }]} /><Typography.Text type="secondary">Профиль задаёт поля времени и скважины, коэффициенты, маркеры датчиков и уставки. Новые каналы не расширяют автоматически вход модели.</Typography.Text></Card> },
-      { key:'logs',label:'Журнал сбора',children:<Card title="Циклы сбора"><ServerEntityTable<{id:string;timestamp:string;source_id:string;accepted:number;duplicates:number;rejected:number;message:string}> tableKey="collection-logs" exportSpec={serverReport('ingestlogs',{},can('integrations.logs.read'))} enabled={can('integrations.logs.read')&&tab==='logs'} read={(q,s)=>getTablePage('/api/v1/integrations/logs',q,s)} rowKey="id" scroll={{x:900}}
+      { key:'logs',label:'Журнал сбора',children:<Card title="Циклы сбора"><ServerEntityTable<{id:string;timestamp:string;source_id:string;accepted:number;duplicates:number;rejected:number;message:string}> shareSelection={can('integrations.logs.read')} tableKey="collection-logs" exportSpec={serverReport('ingestlogs',{},can('integrations.logs.read'))} enabled={can('integrations.logs.read')&&tab==='logs'} read={(q,s)=>getTablePage('/api/v1/integrations/logs',q,s)} rowKey="id" scroll={{x:900}}
  fields={[{key:'timestamp',label:'Время · МСК',kind:'datetime',read:r=>r.timestamp},{key:'source_id',label:'Источник',kind:'enum',options:list.map(s=>({value:s.id,label:s.name})),read:r=>r.source_id},
  {key:'accepted',label:'Принято',kind:'number',read:r=>r.accepted},{key:'duplicates',label:'Повторы',kind:'number',read:r=>r.duplicates},{key:'rejected',label:'Отклонено',kind:'number',read:r=>r.rejected},{key:'message',label:'Результат',kind:'text',read:r=>r.message}]}
  columns={serverColumns<{id:string;timestamp:string;source_id:string;accepted:number;duplicates:number;rejected:number;message:string}>([{title:'Время · МСК',dataIndex:'timestamp',render:date},{title:'Источник',dataIndex:'source_id'},{title:'Принято',dataIndex:'accepted'},{title:'Повторы',dataIndex:'duplicates'},{title:'Отклонено',dataIndex:'rejected'},{title:'Результат',dataIndex:'message'}],['timestamp', 'source_id', 'accepted', 'duplicates', 'rejected', 'message'])}/></Card>},

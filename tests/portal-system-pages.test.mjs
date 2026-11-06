@@ -34,7 +34,7 @@ function usersHtml(){
   '@/api/client':{toApiError:e=>e},
   '@/auth/AuthProvider':{useAuth:()=>({...legacyAuth('admin'),privateEpoch:0,privateBlocked:false})},
  });
- const cache=client();cache.setQueryData(['table','users',0,{version:1,filters:[],sort:[]},undefined,undefined],{items:[account(11,'Артём Ветров',true),account(1,'Прежний пользователь',false)],next_cursor:null,total_visible:2,graph_revision:'1'});
+ const cache=client();cache.setQueryData(['table','users',0,{version:1,filters:[],sort:[]},undefined,undefined,25],{items:[account(11,'Артём Ветров',true),account(1,'Прежний пользователь',false)],next_cursor:null,total_visible:2,graph_revision:'1'});
  return render(UsersPanel,cache,{open:()=>{throw Error('No writes while rendering');}});
 }
 test('System shows server-authorized users including disabled historical authors without local status filtering',()=>{
@@ -103,7 +103,7 @@ test('anonymous and shared-key directory never reveal cached private colleague p
 });
 test('safe directory zero-permission list uses safe profile links without administrative fields',()=>{
  const {PeoplePage}=load('../src/pages/PeoplePage.tsx',{'@/api/people':{peopleApi:{list:()=>{throw Error('Unexpected network');}}},'@/auth/AuthProvider':{useAuth:()=>directoryAuth()},'@/components/access/UsersPanel':{AccessError:()=>null}});
- const cache=client();cache.setQueryData(['table','people',0,{version:1,sort:[],filters:[{field:'active',op:'in',values:[true]}]},undefined,undefined],{items:[colleague],next_cursor:null});const html=render(PeoplePage,cache);
+ const cache=client();cache.setQueryData(['table','people',0,{version:1,sort:[],filters:[{field:'active',op:'in',values:[true]}]},undefined,undefined,25],{items:[colleague],next_cursor:null});const html=render(PeoplePage,cache);
  assert.match(html,/href="\/users\/23"/);assert.match(html,/Безопасный коллега/);assert.doesNotMatch(html,/PRIVATE_LOGIN|PRIVATE_LAST_LOGIN|users.update|777|Настроить/);
 });
 
@@ -121,7 +121,7 @@ test('employee profile back navigation is a single semantic link across its whol
 test('mobile directory preserves safe manager name, link and inactive status',()=>{
  const {PeoplePage}=load('../src/pages/PeoplePage.tsx',{'@/api/people':{peopleApi:{list:()=>{throw Error('Unexpected network');}}},'@/auth/AuthProvider':{useAuth:()=>directoryAuth()},'@/components/access/UsersPanel':{AccessError:()=>null}});
  for(const manager of [colleague.manager,null]){
- const cache=client();cache.setQueryData(['table','people',0,{version:1,sort:[],filters:[{field:'active',op:'in',values:[true]}]},undefined,undefined],{items:[{...colleague,manager}],next_cursor:null});const html=render(PeoplePage,cache);const mobile=html;
+ const cache=client();cache.setQueryData(['table','people',0,{version:1,sort:[],filters:[{field:'active',op:'in',values:[true]}]},undefined,undefined,25],{items:[{...colleague,manager}],next_cursor:null});const html=render(PeoplePage,cache);const mobile=html;
  assert.match(mobile,/Руководитель/);
  if(manager){assert.match(mobile,/href="\/users\/24"/);assert.match(mobile,/Учётная запись отключена/);}else assert.match(mobile,/Не указан/);
  assert.doesNotMatch(mobile,/PRIVATE_LOGIN|PRIVATE_LAST_LOGIN|users.update|777/);

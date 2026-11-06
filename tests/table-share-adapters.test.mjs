@@ -20,17 +20,17 @@ test('common export header exposes adjacent compact share even without export ri
  const copy=html.match(/<button[^>]*aria-label="Скопировать параметры выборки"[^>]*>/)?.[0];assert.ok(copy);assert.doesNotMatch(copy,/disabled/);
  assert.equal((html.match(/aria-label="Скопировать параметры выборки"/g)??[]).length,1);
 });
-for(const [name,file] of [['EquipmentPassportHistory','equipment/EquipmentPassportHistory'],['WorkRecordHistory','work-records/WorkRecordHistory']])test(`${name} retains history filters without offering a link to an unaddressable local view`,()=>{
+for(const [name,file] of [['EquipmentPassportHistory','equipment/EquipmentPassportHistory'],['WorkRecordHistory','work-records/WorkRecordHistory']])test(`${name} requires history read permission before offering its addressable selection`,()=>{
  let captured;const state={query,page:2,pageSize:20,cursors:['history'],setQuery:()=>{},selectionLink:()=>'/wells/7?history-query'};
  const Component=loadDependency(`@/components/${file}`,parent,{'../../hooks/useServerTable':{useServerTable:()=>({state,data:{items:[],next_cursor:null},pagination:{canPrevious:false,onPrevious:()=>{},onNext:()=>{}},refresh:()=>{}})},'../common/PulseTable':{PulseTable:props=>{captured=props;return null;}}})[name];
  renderToStaticMarkup(React.createElement(Component,{wellId:'7',workId:'11',canUpdate:false,canExport:false,busy:false,onBack:()=>{},onExport:()=>{},onEdit:()=>{},onFailure:()=>{}}));
  assert.equal(captured.selectionLink,undefined);assert.equal(captured.query,query);assert.equal(typeof captured.onQueryChange,'function');
 });
-for(const name of ['Ngdu','Departments'])test(`${name} reference tab keeps history state without sharing an unaddressable management subtab`,async()=>{
+for(const name of ['Ngdu','Departments'])test(`${name} reference tab shares its addressable management subtab`,async()=>{
  let captured;const {MemoryRouter}=await import('react-router-dom');
  const Component=loadDependency(`@/components/structure/${name}Panel`,parent,{'@/hooks/useWells':{useNgdus:()=>({data:[],isLoading:false}),useDepartments:()=>({data:[],isLoading:false}),useDeleteNgdu:()=>({}),useDeleteDepartment:()=>({})},'@/components/structure/NgduModal':{NgduModal:()=>null},'@/components/departments/DepartmentModal':{DepartmentModal:()=>null},'./PulseTable':{PulseTable:props=>{captured=props;return null;}}})[`${name}Panel`];
  renderToStaticMarkup(React.createElement(MemoryRouter,null,React.createElement(Component)));
- assert.equal(captured.selectionLink,undefined);assert.deepEqual(captured.query,{version:1,filters:[],sort:[]});
+ assert.equal(typeof captured.selectionLink,'function');assert.deepEqual(captured.query,{version:1,filters:[],sort:[]});
 });
 
 for(const name of ['WellsPage','MlRiskPage'])test(`${name} explicitly enables approved selection sharing`,async()=>{

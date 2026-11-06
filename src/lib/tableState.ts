@@ -1,8 +1,8 @@
 import {createEmptyTableQuery, validateTableFilter} from './tableQuery.ts';
 import type {FieldSchema, TableFilter, TableQuery, TableSort} from './tableQuery.ts';
 export interface TableState {query:TableQuery;page:number;pageSize:number;cursors:string[];revision?:string}
-export function readTableState<T>(params:URLSearchParams,key:string,fields:FieldSchema<T>[],initial?:TableQuery):TableState {
- const empty:TableState={query:initial??createEmptyTableQuery(),page:1,pageSize:20,cursors:[]};
+export function readTableState<T>(params:URLSearchParams,key:string,fields:FieldSchema<T>[],initial?:TableQuery,defaultPageSize=20):TableState {
+ const empty:TableState={query:initial??createEmptyTableQuery(),page:1,pageSize:defaultPageSize,cursors:[]};
  try {
   const raw=JSON.parse(params.get(`table.${key}`)??'null');if(!raw||raw.query?.version!==1)return empty;
   const seen=new Set<string>();
@@ -36,18 +36,40 @@ export function importTableLocation(location:TableLocation,owner:string):TableLo
  for(const name of [...params.keys()])if(name.startsWith('table.'))params.delete(name);
  return {...location,search:params.size?`?${params}`:'',state:{...record(location.state),[HISTORY_KEY]:stored}};
 }
-export function readHistoryTableState<T>(value:unknown,key:string,fields:FieldSchema<T>[],owner:string,initial?:TableQuery):TableState {
+export function readHistoryTableState<T>(value:unknown,key:string,fields:FieldSchema<T>[],owner:string,initial?:TableQuery,defaultPageSize=20):TableState {
  const params=new URLSearchParams();params.set(`table.${key}`,JSON.stringify(history(value,owner).tables[key]??null));
- return readTableState(params,key,fields,initial);
+ return readTableState(params,key,fields,initial,defaultPageSize);
 }
 export function updateTableLocation(location:TableLocation,key:string,state:TableState,owner:string):TableLocation {
  const clean=importTableLocation(location,owner),stored=history(clean.state,owner);stored.tables[key]=state;
  return {...clean,state:{...record(clean.state),[HISTORY_KEY]:stored}};
 }
-export function tableSelectionLink<T>(origin:string,location:TableLocation,key:string,state:TableState,fields:FieldSchema<T>[]):string {
+export function tableSelectionLink<T>(origin:string,location:TableLocation,key:string,state:TableState,fields:FieldSchema<T>[],context:Record<string,string>={}):string {
  const params=new URLSearchParams(location.search);
  for(const name of [...params.keys()])if(name.startsWith('table.'))params.delete(name);
+ if(key==='groups'||key==='roles'){for(const name of ['entity','id','copy'])params.delete(name);}
  const validated=readTableState(writeTableState(new URLSearchParams(),key,state),key,fields);
  const shared={query:validated.query,page:1,pageSize:validated.pageSize,cursors:[]};
+ for(const [name,value] of Object.entries({...reportRouteContext(key),...context}))params.set(name,value);
  const url=new URL(location.pathname,origin);url.search=writeTableState(params,key,shared).toString();url.hash=location.hash;return url.href;
+}
+
+/** Only persisted report identity is shared; drafts and server cursors stay private. */
+export function reportRouteContext(key:string):Record<string,string>{
+ if(key==='wells-management')return {view:'manage',management_tab:'wells'};
+ if(key.startsWith('run-snapshot-')&&key!=='run-snapshot-undefined')return {run_id:key.slice(13)};
+ if(key==='NgduPanel'||key==='DepartmentsPanel')return {view:'manage',management_tab:key==='NgduPanel'?'ngdu':'departments'};
+ const integrations:Record<string,string>={sources:'sources','mapping-profiles':'mapping','collection-logs':'logs',connections:'wells'};
+ if(integrations[key])return {tab:integrations[key]};
+ if(key.startsWith('equipmenthistory-'))return {tab:'equipment',equipment_view:'history'};
+ const work=/^work-record-history\.([^.]+)\.(.+)$/.exec(key);
+ if(work)return {tab:'history',history_mode:'works',work_view:'history',work_id:work[2]};
+ if(key.startsWith('work-records.'))return {tab:'history',history_mode:'works',work_view:'list'};
+ if(key.startsWith('well-history-'))return {tab:'history',history_mode:'card'};
+ if(key.startsWith('complications-'))return {tab:'details'};
+ if(key.startsWith('incidents-'))return {tab:'failures'};
+ if(key.startsWith('manual-checks-')||key.startsWith('file-jobs-'))return {tab:'checks'};
+ const members=/^group-members-(.+)-members$/.exec(key);
+ if(members&&members[1]!=='new')return {tab:'groups',entity:'groups',id:members[1]};
+ return {};
 }

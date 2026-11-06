@@ -358,3 +358,14 @@
 .organization-chart-card :is(a,button):focus-visible {outline:2px solid var(--pulse-blue);outline-offset:2px;}
 
 .user-page .user-editor-section .ant-picker {width:100%;min-width:0;min-height:44px;border-color:var(--pulse-muted);border-radius:4px;}
+
+/* Assignment options alone use five variable-height rows and no manual pager. */
+.access-assignment-options-popup .ant-select-item-option {min-height:44px;align-items:center;padding:10px 12px;}
+.access-assignment-options-popup .ant-select-item-option-content {white-space:normal;overflow-wrap:anywhere;line-height:20px;}
+.access-assignment-options-popup .access-assignment-menu:empty {display:none;}
+.access-assignment-options-popup .access-assignment-menu {margin:0;padding:0;border:0;}
+.access-assignment-options-popup .access-assignment-menu p {margin:0;padding:12px;line-height:20px;}
+.access-assignment-options-popup .access-assignment-menu button {min-height:44px;margin:0 12px 8px;}
+
+.access-assignment-options-content {max-height:220px;overflow-y:auto;overscroll-behavior:contain;}
+.access-assignment-options-popup .rc-virtual-list-holder {max-height:none!important;overflow-y:visible!important;}

@@ -13,7 +13,7 @@ const published={
  'src/components/access/UsersPanel.tsx':['access-users'], 'src/components/access/RolesPanel.tsx':['access-roles'], 'src/components/access/GroupsPanel.tsx':['access-groups'],
  'src/components/integrations/WellConnections.tsx':['connections'], 'src/components/work-records/WorkRecordsPanel.tsx':['workrecords'],
  'src/components/work-records/WorkRecordHistory.tsx':['workhistory'], 'src/components/telemetry/FileJobResult.tsx':['file-timeline','file-contributions'],
- 'src/components/telemetry/DailyFlowTable.tsx':['daily-flow'], 'src/components/telemetry/FileJobs.tsx':['filejobs'],
+ 'src/components/telemetry/DailyFlowTable.tsx':['daily-flow','daily-flow'], 'src/components/telemetry/FileJobs.tsx':['filejobs'],
  'src/components/telemetry/TelemetryWorkspace.tsx':['telemetry'], 'src/components/telemetry/ManualChecks.tsx':['manualchecks','check-contributions'],
  'src/components/events/EventDetailView.tsx':['event-timeline','event-contributions'], 'src/components/structure/DepartmentsPanel.tsx':['departments'],
  'src/components/structure/NgduPanel.tsx':['ngdu'], 'src/components/equipment/EquipmentPassportHistory.tsx':['equipmenthistory'],

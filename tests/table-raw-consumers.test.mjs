@@ -4,7 +4,8 @@ import React from 'react';
 import * as Ant from 'antd';
 import {readFileSync} from 'node:fs';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {loadDependency} from './load-dependency.mjs';
+import {loadDependency as loadActualDependency} from './load-dependency.mjs';
+const loadDependency=(id,parent,boundaries={})=>loadActualDependency(id,parent,{'@/hooks/useTableState':{useTableState:()=>({query:{version:1,filters:[],sort:[]},page:1,pageSize:20,setPage:()=>{},selectionLink:()=>"https://pulse.test/wells/1004"})},...boundaries});
 const parent=new URL(import.meta.url).pathname;
 const nodes=(tree,out=[])=>{React.Children.forEach(tree,n=>{if(React.isValidElement(n)){out.push(n);nodes(n.props.children,out);}});return out;};
 test('daily static table keeps row headers, all dates and one export without query controls or pagination',()=>{

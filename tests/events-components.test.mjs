@@ -57,7 +57,7 @@ function harness(url){
 }
 function queryClient(){return new QueryClient({defaultOptions:{queries:{retry:false,gcTime:Infinity,staleTime:Infinity,retryOnMount:false}}});}
 function putDetail(client,data,id=data.event.event_id){client.setQueryData(logic.eventQueryKey('detail',auth.privateEpoch,id),data);}
-const tableListKey=()=>['events',auth.privateEpoch,'table',{version:1,sort:[],filters:[]},undefined,undefined];
+const tableListKey=()=>['events',auth.privateEpoch,'table',{version:1,sort:[],filters:[]},undefined,undefined,25];
 function putList(client,data,filters={}){client.setQueryData(logic.eventQueryKey('list',auth.privateEpoch,logic.buildEventsURL(filters)),{pages:[data],pageParams:[undefined]});client.setQueryData(tableListKey(),data);}
 function stream(element){return new Promise((resolve,reject)=>{let html='';const out=new Writable({write(chunk,_encoding,done){html+=chunk.toString();done();}});out.on('finish',()=>resolve(html.replaceAll('<!-- -->','')));out.on('error',reject);const rendering=renderToPipeableStream(element,{onAllReady(){rendering.pipe(out);},onError:reject});});}
 async function renderRoute(url,client=queryClient()){

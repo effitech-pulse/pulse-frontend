@@ -1116,3 +1116,45 @@ Readonly SavedAssignments отделён от query/options, disabled и full ID
 Проверки `assignment-inline`, `assignment-overflow`, `assignment-checkboxes`
 покрывают состояние/события/фокус/значения; реальная геометрия и темы проверяются
 координатором отдельно по1304:7637 и1304:7727.
+
+
+### Подгрузка вариантов назначений · 04.11.2026
+
+Источник — [первые пять](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1308-7686),
+[подгрузка](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1308-7712),
+[ошибка следующей порции](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1308-7738),
+[поиск Dark mobile](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1308-7764)
+и [пустой поиск](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1308-7783).
+Редакторский AssignmentSelector получает первые5 вариантов, затем следующие5 по
+намерению прокрутить нижнюю границу или ArrowDown на последнем варианте. Отдельный
+infinite reader сохраняет cursor/revision, отменяет прежний поиск и отделяет
+kind/privateEpoch. Ввод виден сразу, серверный поиск отложен на250ms; IME не
+публикует промежуточный запрос. Сервер ищет по названию и описанию.
+
+Options содержат только принятые серверные страницы без повторных ID. Полный
+массив выбранных ID и подписи тегов сохраняются независимо от выдачи через
+labelRender. Строки имеют минимум44px и перенос названий20px, viewport до220px;
+загрузка/ошибка находятся в том же scroll content и не выбираются. Ручных
+«Назад/Далее» и счётчика здесь нет. Ошибка следующей порции сохраняет список и
+ждёт явного «Повторить» с тем же cursor;409 требует обновления с первой страницы,
+403 закрывает варианты до восстановления доступа. После append активный ID
+восстанавливается штатной mousemove-активацией rc-select без выбора и смены фокуса.
+Общие useAccessPage/PageControls других панелей, readonly-поля, inline раскрытие
+тегов и Preview/Apply сохраняют прежнее поведение.
+
+### Отчётные ссылки и одинаковые действия · 04.11.2026
+
+Источник — [1284:7239](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1284-7239),
+desktop Light7245/Dark7299 и mobile7281/7331. Export/Copy32px desktop,
+44px до767px и на coarse/touch, SVG16px; utility120px и gap8px сохранены.
+Ant Button/Tooltip используют прежние токены; Tab/Enter/Space, aria-label,
+manual-copy Modal/focus return остаются общими. На загрузке маска блокирует
+данные таблицы, сохраняя доступ к Copy; обычная ошибка показывает feedback.
+
+Общие adapters по-прежнему opt-in. Владелец каждого отчёта задаёт read-политику;
+useTableState создаёт ссылку с query/sort/pageSize и адресуемым контекстом
+(см. DESIGN). Вложенные Equipment/Work read modes синхронизированы с URL,
+work ID загружается отдельным защищённым GET и сверяется с well ID. Телеметрия
+восстанавливает period/channels/zoom до defaults; суточный pinned range читает
+указанную версию dataset. Static saved results сохраняют исходный порядок.
+Не сериализуются draft, server cursor/revision, candidates и preview.

@@ -186,8 +186,8 @@ export function WellDetailPage() {
               <Row gutter={16}>
                 <Col xs={24}>
                   <Card title="Осложнения">
-                    <PageSpin loading={complications.isLoading} error={complications.error}>
-                      <LocalEntityTable onRefresh={()=>void complications.refetch()} refreshing={complications.isFetching} refreshDisabled={!can('risks.read')||Number(wellId)<=0} tableKey={`complications-${wellId}`} exportSpec={localReport('complications',complications.data??[],can('risks.read'),'default',{well_id:String(wellId)})} fields={[
+                    <PageSpin keepReport={can('risks.read')} loading={complications.isLoading} error={complications.error}>
+                      <LocalEntityTable loading={complications.isLoading} reportError={(complications.error)?'Не удалось загрузить данные':undefined} shareSelection={can('risks.read')} onRefresh={()=>void complications.refetch()} refreshing={complications.isFetching} refreshDisabled={!can('risks.read')||Number(wellId)<=0} tableKey={`complications-${wellId}`} exportSpec={localReport('complications',complications.data??[],can('risks.read'),'default',{well_id:String(wellId)})} fields={[
  {key:'code',label:'Код',kind:'text',read:r=>r.code},{key:'name',label:'Название',kind:'text',read:r=>r.name},{key:'category',label:'Категория',kind:'enum',read:r=>r.category}]} defaultSort={[{field:'code',direction:'asc'}]}
                         rowKey="id"
                         columns={reportColumns<Complication>([

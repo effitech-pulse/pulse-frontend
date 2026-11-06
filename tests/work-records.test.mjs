@@ -25,7 +25,8 @@ test('409 retains draft and explicit null until explicit reread; edits cannot re
 import {readFileSync} from 'node:fs';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {loadDependency} from './load-dependency.mjs';
+import {loadDependency as loadActualDependency} from './load-dependency.mjs';
+const loadDependency=(id,parent,boundaries={})=>loadActualDependency(id,parent,{'react-router-dom':{useSearchParams:()=>[new URLSearchParams()],useLocation:()=>({pathname:'/wells/7',search:'',hash:'',state:null}),useNavigate:()=>()=>{}},...boundaries});
 import {toWorkChangeSet,workPreviewRows,PASSPORT_PRESERVED} from '../src/lib/workRecordDraft.ts';
 const fixture=name=>JSON.parse(readFileSync(new URL(`./fixtures/work-records/${name}.json`,import.meta.url),'utf8'));
 const ui=()=>loadDependency('@/components/work-records/WorkRecordPreview',new URL('../src/components/work-records/WorkRecordPreview.tsx',import.meta.url).pathname);

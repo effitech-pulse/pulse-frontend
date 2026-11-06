@@ -2,81 +2,69 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 import {loadDependency} from './load-dependency.mjs';
-function harness(){
- let pointer=0,effects=[],query={isPending:false,isError:false,isFetching:false,data:{items:[],next_cursor:null,total_visible:0}},queries=[];
+function harness(deferFrames=false){
+ const frames=[]; const schedule=fn=>{if(deferFrames)frames.push(fn);else fn();return frames.length;};
+ let pointer=0,effects=[],page={isPending:false,isError:false,isFetching:false,data:{items:[],next_cursor:null}},more=0,retries=0;
  const state=[];
- const boundaries={
-  react:{useId:()=> 'assignment-tags-test',useRef(initial){const index=pointer++;if(!(index in state))state[index]={current:initial};return state[index];},useState(initial){const index=pointer++;if(!(index in state))state[index]=initial;return[state[index],value=>{state[index]=typeof value==='function'?value(state[index]):value;}];},useEffect(fn){effects.push(fn);}},
-  antd:{Alert:'Alert',Button:'Button',Card:'Card',Input:'Input',Select:'Select',Skeleton:'Skeleton',Space:'Space'},
-  'react-router-dom':{useLocation:()=>({pathname:'/users',search:'',hash:'',state:null}),useNavigate:()=>()=>{},Link:'Link',useSearchParams:()=>[new URLSearchParams(),()=>{}]},
-  '@tanstack/react-query':{useQuery:config=>{queries.push(config);return {...query,refetch(){}};}},
-  '@/auth/AuthProvider':{useAuth:()=>({can:()=>true,privateEpoch:0,privateBlocked:false})},
-  '@/api/access':{managementApi:{roles:async()=>{throw Error('No real network');},groups:async()=>{throw Error('No real network');}}},
-  '@/components/common/ServerEntityTable':{ServerEntityTable:'ServerEntityTable'},
-  './tableFields':{accountFields:()=>[]},
- };
+ const react={useId:()=> 'assignment-tags-test',useRef(initial){const index=pointer++;if(!(index in state))state[index]={current:initial};return state[index];},useState(initial){const index=pointer++;if(!(index in state))state[index]=initial;return [state[index],value=>{state[index]=typeof value==='function'?value(state[index]):value;}];},useEffect(fn){effects.push(fn);}};
+ const boundaries={react,antd:{Alert:'Alert',Button:'Button',Card:'Card',Input:'Input',Select:'Select',Space:'Space'},'react-router-dom':{useLocation:()=>({pathname:'/users',search:'',hash:'',state:null}),useNavigate:()=>()=>{},Link:'Link',useSearchParams:()=>[new URLSearchParams(),()=>{}]},'@tanstack/react-query':{useQuery:()=>page},'@/auth/AuthProvider':{useAuth:()=>({can:()=>true,privateEpoch:0,privateBlocked:false})},'@/hooks/useAssignmentOptions':{useAssignmentOptions(kind,disabled){const [search,setSearch]=react.useState('');return {items:disabled||page.forbidden?[]:page.data?.items??[],search,setSearch,compose(){},allowed:!disabled,forbidden:!!page.forbidden,labelIdentity:`${kind}:0`,labelsAllowed:!disabled&&!page.forbidden,isPending:page.isPending,isError:page.isError,isFetching:page.isFetching,isFetchingNextPage:false,hasMore:!!page.data?.next_cursor,loadMore(){more++;},retry:async()=>{retries++;return true;}};}},'@/api/client':{toApiError:e=>e},'@/components/common/ServerEntityTable':{ServerEntityTable:'ServerEntityTable'},'./tableFields':{accountFields:()=>[]}};
  const {AssignmentSelector}=loadDependency('../src/components/access/UsersPanel.tsx',fileURLToPath(import.meta.url),boundaries);
  function nodes(element,out=[]){if(Array.isArray(element))element.forEach(item=>nodes(item,out));else if(element?.props){if(element.type?.name==='AssignmentPresentation'){nodes(element.type(element.props),out);return out;}out.push(element);nodes(element.props.children,out);}return out;}
- return {setPage(next){query=next;},render(props){pointer=0;effects=[];queries=[];const changes=[];const result=nodes(AssignmentSelector({kind:'roles',disabled:false,...props,onChange:value=>changes.push(value)}));const original=globalThis.requestAnimationFrame;globalThis.requestAnimationFrame=fn=>{fn();return 0;};try{effects.forEach(fn=>fn());}finally{globalThis.requestAnimationFrame=original;}return {nodes:result,changes,queries,checkboxes:result.filter(node=>node.type==='input'&&node.props.type==='checkbox'),labels:result.filter(node=>node.type==='label')};}};
+ return {flushFrame(){const fn=frames.shift();if(!fn)return;const original=globalThis.requestAnimationFrame;globalThis.requestAnimationFrame=schedule;try{fn();}finally{globalThis.requestAnimationFrame=original;}},setPage(next){page=next;},more:()=>more,retries:()=>retries,render(props){pointer=0;effects=[];const changes=[];const result=nodes(AssignmentSelector({kind:'roles',disabled:false,...props,onChange:value=>changes.push(value)}));const original=globalThis.requestAnimationFrame;globalThis.requestAnimationFrame=schedule;try{effects.forEach(fn=>fn());}finally{globalThis.requestAnimationFrame=original;}return {nodes:result,changes,dropdown:select=>nodes(select.props.dropdownRender('MENU'))};}};
 }
-for(const kind of ['roles','groups'])test(`${kind}: searchable multiple select owns all tags and exact string options, with full-array change semantics`,()=>{
- const h=harness();h.setPage({isPending:false,isError:false,isFetching:false,data:{items:[{id:'11',name:'Текущая'},{id:'12',name:'Новая'},{id:'11',name:'Текущая'}],next_cursor:'opaque',total_visible:3}});
- const form=h.render({kind,value:['11','9007199254740993'],labels:{'9007199254740993':'Сохранённая'}});
- const select=form.nodes.find(n=>n.type==='Select');assert.ok(select);assert.equal(select.props.mode,'multiple');assert.deepEqual(select.props.value,['11','9007199254740993']);
- assert.equal(select.props.showSearch,true);assert.equal(select.props.filterOption,false);assert.equal(select.props.autoClearSearchValue,false);
- assert.equal(select.props.labelInValue,undefined);assert.equal(select.props.searchValue,'');
- assert.deepEqual(select.props.options,[{value:'11',label:'Текущая'},{value:'12',label:'Новая'},{value:'9007199254740993',label:'Сохранённая'}]);
- select.props.onChange(['12']);assert.deepEqual(form.changes,[['12']]);
- select.props.onSearch('нов');const searched=h.render({kind,value:['11','9007199254740993']});assert.equal(searched.nodes.find(n=>n.type==='Select').props.searchValue,'нов');
- assert.equal(form.nodes.some(n=>n.type==='Input'||n.props.type==='checkbox'||n.props.className==='access-chip'),false);
+for(const kind of ['roles','groups'])test(`${kind}: only server options enter dropdown, while off-page chips keep full string IDs and labels`,()=>{
+ const h=harness();h.setPage({isPending:false,isError:false,isFetching:false,data:{items:[{id:'11',name:'Текущая'},{id:'12',name:'Новая'}],next_cursor:'opaque'}});const form=h.render({kind,value:['11','9007199254740993'],labels:{'9007199254740993':'Сохранённая'}});const select=form.nodes.find(n=>n.type==='Select');assert.deepEqual(select.props.options,[{value:'11',label:'Текущая'},{value:'12',label:'Новая'}]);assert.equal(select.props.labelRender({value:'9007199254740993'}),'Сохранённая');assert.equal(select.props.labelInValue,undefined);select.props.onChange(['11','9007199254740993','12']);assert.deepEqual(form.changes,[['11','9007199254740993','12']]);select.props.onSearch('нов');assert.equal(h.render({kind,value:select.props.value}).nodes.find(n=>n.type==='Select').props.searchValue,'нов');assert.equal(select.props.filterOption,false);
 });
-test('pending, refetch and failed menus retain selected cached or fallback options without stale unselected options',()=>{
- const h=harness();h.setPage({isPending:false,isError:false,data:{items:[{id:'1',name:'Запомненная'}]}});h.render({value:['1']});
- for(const status of [{isPending:true,isFetching:true},{isPending:false,isFetching:true},{isError:true,error:Error('Controlled')}]){
-  h.setPage({...status,data:{items:[{id:'2',name:'Устаревшая'}]}});const form=h.render({value:['1','9007199254740993']});const select=form.nodes.find(n=>n.type==='Select');
-  assert.deepEqual(select.props.options,[{value:'1',label:'Запомненная'},{value:'9007199254740993',label:'ID 9007199254740993'}]);
-  assert.equal(select.props.loading,!!(status.isPending||status.isFetching));
-  select.props.onChange(['9007199254740993']);assert.deepEqual(form.changes.at(-1),['9007199254740993']);
-  const popup=select.props.dropdownRender('MENU');const popupChildren=popup.props.children;assert.equal(popupChildren[0],'MENU');
-  const footer=popupChildren[1];const children=footer.props.children.flat().filter(Boolean);
-  assert.ok(children.some(n=>n.type?.name==='PageControls'));
-  if(status.isError)assert.ok(children.some(n=>n.type?.name==='AccessError'));
-  let prevented=false,stopped=false;footer.props.onMouseDown({target:{closest:()=>null},preventDefault(){prevented=true;},stopPropagation(){stopped=true;}});assert.equal(prevented,true);assert.equal(stopped,true);
-  prevented=false;stopped=false;footer.props.onMouseDown({target:{closest:()=>({tagName:'BUTTON'})},preventDefault(){prevented=true;},stopPropagation(){stopped=true;}});assert.equal(prevented,false);assert.equal(stopped,false);
-  footer.props.onKeyDown({key:'Escape',stopPropagation(){stopped=true;}});assert.equal(stopped,false);footer.props.onKeyDown({key:'Enter',stopPropagation(){stopped=true;}});assert.equal(stopped,true);
- }
+test('tag labels remember accepted pages, while access loss clears variants and ignores cached option labels',()=>{
+ const h=harness();h.setPage({data:{items:[{id:'1',name:'Запомненная'}]},isPending:false});h.render({value:['1']});h.setPage({data:{items:[]},isError:true});let form=h.render({value:['1','9007199254740993']});let select=form.nodes.find(n=>n.type==='Select');assert.deepEqual(select.props.options,[]);assert.equal(select.props.labelRender({value:'1'}),'Запомненная');assert.equal(select.props.labelRender({value:'9007199254740993'}),'ID 9007199254740993');h.setPage({forbidden:true,data:{items:[{id:'2',name:'Закрытая'}]}});form=h.render({value:['1'],labels:{1:'Сохранённая'}});select=form.nodes.find(n=>n.type==='Select');assert.deepEqual(select.props.options,[]);assert.equal(select.props.labelRender({value:'1'}),'Сохранённая');
 });
-test('disabled multiselect exposes only selected labels and prevents reads; pagination and search stay inside editable popup',()=>{
- const h=harness();h.setPage({isPending:false,isError:false,data:{items:[{id:'2',name:'Не выбрана'}]}});
- h.setPage({isPending:true,isFetching:false});const form=h.render({disabled:true,value:['1'],labels:{1:'Назначена'}});const select=form.nodes.find(n=>n.type==='Select');
- assert.equal(select.props.disabled,true);assert.equal(select.props.loading,false);assert.deepEqual(select.props.options,[{value:'1',label:'Назначена'}]);assert.equal(form.queries[0].enabled,false);
- assert.equal(h.render({disabled:true,value:[]}).nodes.find(n=>n.type==='Select').props.placeholder,'Нет назначений');
- assert.equal(form.nodes.some(n=>n.type==='Input'||n.type?.name==='PageControls'),false);
+test('wheel intent and final ArrowDown load a page without selection, while Space remains untouched',()=>{
+ const h=harness();h.setPage({data:{items:[{id:'1',name:'Одна'}],next_cursor:'next'},isPending:false});let form=h.render({value:['9007199254740993']});let select=form.nodes.find(n=>n.type==='Select');select.props.onDropdownVisibleChange(true);form=h.render({value:select.props.value});select=form.nodes.find(n=>n.type==='Select');const popup=form.dropdown(select)[0];popup.ref.current={scrollTop:0,scrollHeight:220,clientHeight:220,querySelectorAll:()=>[{classList:{contains:()=>true}}]};popup.props.onWheelCapture({deltaY:1});assert.equal(h.more(),1);let prevented=false;select.props.onInputKeyDown({key:'ArrowDown',nativeEvent:{isComposing:false},preventDefault(){prevented=true;},stopPropagation(){}});assert.equal(prevented,true);assert.equal(h.more(),2);prevented=false;select.props.onInputKeyDown({key:' ',nativeEvent:{isComposing:false},preventDefault(){prevented=true;},stopPropagation(){}});assert.equal(prevented,false);assert.deepEqual(form.changes,[]);
+});
+test('open menu preserves native Tab and Escape focus behavior and has no pager',()=>{
+ const h=harness();let form=h.render({value:['11']}),select=form.nodes.find(n=>n.type==='Select');select.props.onDropdownVisibleChange(true);form=h.render({value:['11']});select=form.nodes.find(n=>n.type==='Select');const wrapper=form.nodes[0];let stopped=false;wrapper.props.onKeyDownCapture({key:'Tab',stopPropagation(){stopped=true;}});assert.equal(stopped,true);let focused=0;select.ref.current={focus(){focused++;}};wrapper.props.onKeyDownCapture({key:'Escape',stopPropagation(){}});assert.equal(focused,1);assert.equal(h.render({value:['11']}).nodes.find(n=>n.type==='Select').props.open,false);assert.ok(form.dropdown(select).every(node=>node.type?.name!=='PageControls'));
+});
+for(const kind of ['roles','groups'])test(`${kind}: inline expansion survives new server page and removal without opening options`,()=>{
+ const h=harness(),labels={'9007199254740993':'Вне страницы'};let form=h.render({kind,value:['11','9007199254740993'],labels});let select=form.nodes.find(n=>n.type==='Select');select.props.maxTagPlaceholder([{value:'9007199254740993'}]).props.onExpand();form=h.render({kind,value:select.props.value,labels});select=form.nodes.find(n=>n.type==='Select');assert.equal(select.props.maxTagCount,undefined);assert.equal(select.props.open,false);select.props.onChange(['9007199254740993']);assert.deepEqual(form.changes,[['9007199254740993']]);h.setPage({data:{items:[{id:'99',name:'Другая страница'}]},isPending:false});form=h.render({kind,value:['9007199254740993'],labels});select=form.nodes.find(n=>n.type==='Select');assert.equal(select.props.maxTagCount,undefined);assert.equal(select.props.labelRender({value:'9007199254740993'}),'Вне страницы');assert.deepEqual(select.props.options,[{value:'99',label:'Другая страница'}]);assert.deepEqual(form.changes,[]);
 });
 
-test('open multiselect Tab preserves selections and native focus, footer pagination keeps popup open and Escape restores combobox focus',()=>{
- const h=harness(),props={value:['11']};let form=h.render(props),select=form.nodes.find(n=>n.type==='Select');
- select.props.onDropdownVisibleChange(true);form=h.render(props);select=form.nodes.find(n=>n.type==='Select');assert.equal(select.props.open,true);
- const wrapper=form.nodes[0];let stopped=false,prevented=false;
- wrapper.props.onKeyDownCapture({key:'Tab',stopPropagation(){stopped=true;},preventDefault(){prevented=true;}});assert.equal(stopped,true);assert.equal(prevented,false);assert.deepEqual(form.changes,[]);
- const popup=select.props.dropdownRender('MENU'),footer=popup.props.children[1];let focused=0;select.ref.current={focus(){focused++;}};
- footer.props.onClickCapture({target:{closest:()=>({tagName:'BUTTON'})}});assert.equal(focused,1);assert.equal(h.render(props).nodes.find(n=>n.type==='Select').props.open,true);
- const original=globalThis.document;globalThis.document={activeElement:{tagName:'BUTTON'}};footer.ref.current={contains:()=>true};
- try{select.props.onDropdownVisibleChange(false);assert.equal(h.render(props).nodes.find(n=>n.type==='Select').props.open,true);}finally{globalThis.document=original;}
- wrapper.props.onKeyDownCapture({key:'Escape',stopPropagation(){},preventDefault(){}});assert.equal(focused,2);assert.equal(h.render(props).nodes.find(n=>n.type==='Select').props.open,false);
- select.props.onDropdownVisibleChange(true);form=h.render(props);form.nodes[0].props.onBlurCapture({currentTarget:{contains:()=>false},relatedTarget:{}});assert.equal(h.render(props).nodes.find(n=>n.type==='Select').props.open,false);
- assert.equal(select.props.getPopupContainer({parentElement:wrapper}),wrapper);
+
+test('outer scroll reaching bottom preserves the active exact ID across the third page append',()=>{
+ const h=harness();const items=Array.from({length:15},(_,i)=>({id:String(i+1),name:`Роль ${i+1}`}));
+ h.setPage({data:{items:items.slice(0,10),next_cursor:'third'},isPending:false});
+ let form=h.render({value:['9007199254740993']}),select=form.nodes.find(n=>n.type==='Select');select.props.onDropdownVisibleChange(true);
+ form=h.render({value:select.props.value});select=form.nodes.find(n=>n.type==='Select');const popup=form.dropdown(select)[0],events=[];
+ const rows=items.map((item,index)=>({classList:{contains:name=>name==='ant-select-item-option-active'&&index===9},ownerDocument:{defaultView:{MouseEvent:class{constructor(type){this.type=type;}}}},dispatchEvent:event=>events.push([item.id,event.type]),scrollIntoView:()=>{}}));
+ const holder={scrollTop:100,scrollHeight:440,clientHeight:220,querySelectorAll:()=>rows};popup.ref.current=holder;
+ popup.props.onWheelCapture({deltaY:120});assert.equal(h.more(),0,'wheel precedes the actual bottom');
+ holder.scrollTop=220;popup.props.onScroll({currentTarget:holder});assert.equal(h.more(),1);
+ h.setPage({data:{items,next_cursor:null},isPending:false});form=h.render({value:select.props.value});
+ assert.deepEqual(events,[['10','mousemove']],'append restores the previously active ID without clicking');
+ assert.deepEqual(form.changes,[]);
 });
 
-for(const kind of ['roles','groups'])test(`${kind}: inline overflow reveals every selected value without opening options or changing IDs`,()=>{
- const h=harness(),props={kind,value:['11','9007199254740993']};let form=h.render(props);let select=form.nodes.find(n=>n.type==='Select');const overflow=select.props.maxTagPlaceholder([{value:'9007199254740993'}]);
- assert.equal(typeof overflow.props.onExpand,'function');overflow.props.onExpand();form=h.render(props);select=form.nodes.find(n=>n.type==='Select');assert.equal(select.props.maxTagCount,undefined);assert.equal(select.props.open,false);assert.deepEqual(select.props.value,props.value);assert.deepEqual(form.changes,[]);
- select.props.onSearch('поиск');form=h.render(props);select=form.nodes.find(n=>n.type==='Select');assert.equal(select.props.searchValue,'поиск');assert.equal(select.props.maxTagCount,undefined);
- select.props.onDropdownVisibleChange(true);form=h.render(props);select=form.nodes.find(n=>n.type==='Select');assert.equal(select.props.open,true);form.nodes[0].props.onKeyDownCapture({key:'Escape',stopPropagation(){}});form=h.render(props);select=form.nodes.find(n=>n.type==='Select');assert.equal(select.props.open,false);assert.equal(select.props.maxTagCount,undefined,'menu Escape does not collapse chips');
- form.nodes.find(n=>n.props.className==='access-assignment-collapse').props.onClick({stopPropagation(){}});form=h.render(props);assert.equal(form.nodes.find(n=>n.type==='Select').props.maxTagCount,'responsive');assert.deepEqual(form.changes,[]);
- const locked=h.render({...props,disabled:true});const lockedSelect=locked.nodes.find(n=>n.type==='Select');lockedSelect.props.maxTagPlaceholder([{value:'9007199254740993'}]).props.onExpand();const expandedLocked=h.render({...props,disabled:true}).nodes.find(n=>n.type==='Select');assert.equal(expandedLocked.props.disabled,true);assert.equal(expandedLocked.props.maxTagCount,undefined);assert.equal(expandedLocked.props.open,false);
+
+test('explicit next-page retry captures the current active ID after pointer movement cleared its old anchor',async()=>{
+ const h=harness();const items=Array.from({length:10},(_,i)=>({id:String(i+1),name:`Роль ${i+1}`}));
+ h.setPage({isError:true,isFetching:false,data:{items:items.slice(0,5),next_cursor:'next'}});
+ let form=h.render({value:['9007199254740993']}),select=form.nodes.find(n=>n.type==='Select');select.props.onDropdownVisibleChange(true);
+ form=h.render({value:select.props.value});select=form.nodes.find(n=>n.type==='Select');const nodes=form.dropdown(select),popup=nodes[0],events=[];
+ const rows=items.map((item,index)=>({classList:{contains:name=>name==='ant-select-item-option-active'&&index===3},ownerDocument:{defaultView:{MouseEvent:class{constructor(type){this.type=type;}}}},dispatchEvent:event=>events.push([item.id,event.type]),scrollIntoView:()=>{}}));
+ popup.ref.current={querySelectorAll:()=>rows};popup.props.onMouseMoveCapture();
+ const retry=nodes.find(node=>node.type==='Button');assert.ok(retry);retry.props.onClick();await Promise.resolve();assert.equal(h.retries(),1);
+ h.setPage({data:{items,next_cursor:null},isPending:false});form=h.render({value:select.props.value});
+ assert.deepEqual(events,[['4','mousemove']]);assert.deepEqual(form.changes,[]);
 });
 
-test('expanded assignments keep selected IDs and labels across a new options page and explicit removal',()=>{
- const h=harness(),labels={'11':'Первая','9007199254740993':'Вне страницы','0':'Нулевая'};let value=['11','9007199254740993','0'];let form=h.render({value,labels});let select=form.nodes.find(n=>n.type==='Select');select.props.maxTagPlaceholder([{value:'0'}]).props.onExpand();form=h.render({value,labels});select=form.nodes.find(n=>n.type==='Select');select.props.onChange(['9007199254740993','0']);assert.deepEqual(form.changes,[['9007199254740993','0']]);value=form.changes[0];h.setPage({isPending:false,isError:false,isFetching:false,data:{items:[{id:'99',name:'Другая страница'}],next_cursor:null,total_visible:1}});form=h.render({value,labels});select=form.nodes.find(n=>n.type==='Select');assert.equal(select.props.maxTagCount,undefined);assert.deepEqual(select.props.value,['9007199254740993','0']);assert.equal(select.props.options.find(o=>o.value==='9007199254740993').label,'Вне страницы');assert.equal(select.props.options.find(o=>o.value==='0').label,'Нулевая');assert.deepEqual(form.changes,[]);
+
+test('append activation waits for the child reset commit before dispatching native move',()=>{
+ const h=harness(true);const items=Array.from({length:15},(_,i)=>({id:String(i+1),name:`Роль ${i+1}`}));
+ h.setPage({data:{items:items.slice(0,10),next_cursor:'third'},isPending:false});
+ let form=h.render({value:[]}),select=form.nodes.find(n=>n.type==='Select');select.props.onDropdownVisibleChange(true);
+ form=h.render({value:[]});select=form.nodes.find(n=>n.type==='Select');const popup=form.dropdown(select)[0],events=[];let oldChildClosure=true;
+ const rows=items.map((item,index)=>({classList:{contains:name=>name==='ant-select-item-option-active'&&index===9},ownerDocument:{defaultView:{MouseEvent:class{constructor(type){this.type=type;}}}},dispatchEvent:event=>{if(!oldChildClosure)events.push([item.id,event.type]);},scrollIntoView:()=>{}}));
+ const holder={scrollTop:220,scrollHeight:440,clientHeight:220,querySelectorAll:()=>rows};popup.ref.current=holder;popup.props.onScroll({currentTarget:holder});
+ h.setPage({data:{items,next_cursor:null},isPending:false});h.render({value:[]});
+ h.flushFrame();oldChildClosure=false;h.flushFrame();
+ assert.deepEqual(events,[['10','mousemove']],'mousemove must run after the queued rc-select reset has committed');
 });

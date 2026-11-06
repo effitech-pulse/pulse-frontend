@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {loadDependency} from './load-dependency.mjs';
+import {loadDependency as loadActualDependency} from './load-dependency.mjs';
+const loadDependency=(id,parent,boundaries={})=>loadActualDependency(id,parent,{'@/hooks/useTableState':{useTableState:()=>({query:{version:1,filters:[],sort:[]},page:1,pageSize:20,setPage:()=>{},selectionLink:()=>"https://pulse.test/wells/1004"})},...boundaries});
 const parent=new URL('../src/lib/tableReport.ts',import.meta.url).pathname;
 const {tableExportSchemas,tableExportSchemaSHA256}=loadDependency('@/lib/tableExportSchemas.generated',parent,{});
 const fixture=JSON.parse(readFileSync(new URL('./fixtures/table-export-schemas.json',import.meta.url),'utf8'));

@@ -32,7 +32,7 @@ export function ManualChecks({wellId,periodEnabled=true}: {wellId: string;period
     <h2>Проверки за период</h2>
     {selected.kind==='invalid'&&<Alert type="warning" message="Некорректная ссылка на проверку"/>}
     <Typography.Text type="secondary">Сохранённые ручные проверки телеметрии. Для новой проверки выберите период от 30 суток во вкладке «Телеметрия» → «⋯» → «Проверить моделью».</Typography.Text>
-    <ServerEntityTable<ManualCheck> tableKey={`manual-checks-${wellId}`} exportSpec={serverReport('manualchecks',{well_id:wellId},can('checks.read')&&periodEnabled)} read={(q,s)=>getTablePage(`/api/v1/wells/${wellId}/checks`,q,s)} enabled={can('checks.read')&&periodEnabled}
+    <ServerEntityTable<ManualCheck> shareSelection={can('checks.read')} tableKey={`manual-checks-${wellId}`} exportSpec={serverReport('manualchecks',{well_id:wellId},can('checks.read')&&periodEnabled)} read={(q,s)=>getTablePage(`/api/v1/wells/${wellId}/checks`,q,s)} enabled={can('checks.read')&&periodEnabled}
  fields={[{key:'created_at',label:'Проверка, МСК',kind:'datetime',read:r=>r.created_at},
  {key:'period',label:'Период, МСК',kind:'datetime',read:r=>r.start,readEnd:r=>r.end},
  {key:'verdict',label:'Результат',kind:'enum',options:Object.entries(verdicts).map(([value,label])=>({value,label})),read:r=>r.result.verdict},

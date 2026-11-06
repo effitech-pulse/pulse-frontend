@@ -1,3 +1,4 @@
+import {useSearchParams,useLocation,useNavigate} from 'react-router-dom';
 import {readWorkCapabilities} from '../../api/workRecords';
 import {WorkRecordDetails} from '../work-records/WorkRecordPreview';
 import {useCallback,useEffect,useReducer,useRef,useState} from 'react';
@@ -33,9 +34,14 @@ function Receipt({receipt,filename,onBack}:{receipt:PassportReceipt;filename?:st
 }
 /** Единственный well seam: private owner state не попадает в URL или browser storage. */
 export function EquipmentPassportPanel({wellId}:{wellId:string}){
- const auth=useAuth();const client=useQueryClient();
+ const auth=useAuth();const client=useQueryClient();const [route]=useSearchParams();const location=useLocation(),navigate=useNavigate();
  const [draft,dispatch]=useReducer(reducePassportDraft,undefined,()=>createPassportDraft());
- const [mode,setMode]=useState<Mode>('current'),[file,setFile]=useState<File|null>(null),[selected,setSelected]=useState<string[]>([wellId]);
+ const [mode,setLocalMode]=useState<Mode>(()=>route.get('equipment_view')==='history'&&auth.can('equipment_passports.history.read')?'history':'current'),[file,setFile]=useState<File|null>(null),[selected,setSelected]=useState<string[]>([wellId]);
+ useEffect(()=>{if(route.get('equipment_view')==='history'&&auth.can('equipment_passports.history.read'))setLocalMode('history');else setLocalMode(current=>current==='history'?'current':current);},[route.get('equipment_view')]);
+ function setMode(next:Mode){
+  setLocalMode(next);
+  if((next==='current'||next==='history')&&!auth.privateBlocked){const params=new URLSearchParams(route);params.set('equipment_view',next);navigate({pathname:location.pathname,search:`?${params}`,hash:location.hash},{state:location.state});}
+ }
  const [original,setOriginal]=useState<PassportInstallation>(),[linkedId,setLinkedId]=useState<string>();
  const [openActions,setOpenActions]=useState<PassportSlot|null>(null);
  const actionTriggers=useRef(new Map<PassportSlot,HTMLButtonElement|HTMLAnchorElement>()),returnToSlot=useRef<PassportSlot|null>(null);
@@ -48,7 +54,7 @@ export function EquipmentPassportPanel({wellId}:{wellId:string}){
   if(axios.isCancel(error)||(error instanceof DOMException&&error.name==='AbortError'))return;
   const status=axios.isAxiosError(error)?error.response?.status:undefined;
   if(status===401||status===403||status===404){
-   clearWork();dispatch({type:'private_reset'});setFile(null);setSelected([]);setOriginal(undefined);setLinkedId(undefined);setMode('current');setFailure(null);setPending('');setAmbiguous(false);setDenied(true);
+   clearWork();dispatch({type:'private_reset'});setFile(null);setSelected([]);setOriginal(undefined);setLinkedId(undefined);setLocalMode('current');setFailure(null);setPending('');setAmbiguous(false);setDenied(true);
    const owns=(key:readonly unknown[])=>String(key[0]).startsWith('equipment-passport')||(key[0]==='table'&&String(key[1]).startsWith('equipmenthistory-'));
    void client.cancelQueries({predicate:query=>owns(query.queryKey)});client.removeQueries({predicate:query=>owns(query.queryKey)});return;
   }

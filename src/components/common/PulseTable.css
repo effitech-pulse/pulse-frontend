@@ -107,5 +107,17 @@
 .pulse-table .ant-table-wrapper .ant-table .ant-table-tbody > tr.ant-table-row > th {padding:12px 8px;height:auto;vertical-align:top;font-variant-numeric:tabular-nums;}
 
 .pulse-table-selection-actions { display:flex; align-items:center; gap:8px; justify-content:center; min-height:44px; }
-.pulse-table .pulse-table-selection-copy.ant-btn { width:44px; min-width:44px; height:44px; padding:0; color:var(--pulse-table-muted); }
+/* Figma1284:7239: compact desktop, identical coarse-pointer hit areas. */
+.pulse-table :is(.pulse-table-export-trigger,.pulse-table-selection-copy).ant-btn { display:inline-flex; align-items:center; justify-content:center; flex:0 0 32px; width:32px; min-width:32px; height:32px; min-height:32px; padding:0; border-radius:4px; color:var(--pulse-table-muted); }
+.pulse-table-selection-actions .anticon { font-size:16px; }
+.pulse-table :is(.pulse-table-export-trigger,.pulse-table-selection-copy) .anticon svg { width:16px; height:16px; }
+.pulse-table :is(.pulse-table-export-trigger,.pulse-table-selection-copy):not(:disabled):hover { background:var(--pulse-table-canvas); }
+.pulse-table :is(.pulse-table-export-trigger,.pulse-table-selection-copy):not(:disabled):active { background:var(--pulse-table-selected); }
+@media (max-width:767px), (any-pointer:coarse) {
+ .pulse-table :is(.pulse-table-export-trigger,.pulse-table-selection-copy).ant-btn { flex-basis:44px; width:44px; min-width:44px; height:44px; min-height:44px; }
+}
 .pulse-table-share-owner { display:inline-flex; }
+
+/* Keep the header action group reachable; the loading mask still protects rows. */
+.pulse-table .ant-spin-container.ant-spin-blur { z-index:5; }
+.pulse-table .ant-spin-blur .pulse-table-selection-actions { position:relative; z-index:11; pointer-events:auto; }

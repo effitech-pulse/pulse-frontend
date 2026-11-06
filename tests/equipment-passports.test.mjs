@@ -67,7 +67,8 @@ test('409 requires explicit reread even after editing; a refreshed basis release
 
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {loadDependency} from './load-dependency.mjs';
+import {loadDependency as loadActualDependency} from './load-dependency.mjs';
+const loadDependency=(id,parent,boundaries={})=>loadActualDependency(id,parent,{'react-router-dom':{useSearchParams:()=>[new URLSearchParams()],useLocation:()=>({pathname:'/wells/7',search:'',hash:'',state:null}),useNavigate:()=>()=>{}},...boundaries});
 test('full React diff renders both replacement episodes with readable statuses and unknown values',()=>{
  const {PassportFullDiff}=loadDependency('@/components/equipment/EquipmentPassportPreview',new URL('../src/components/equipment/EquipmentPassportPreview.tsx',import.meta.url).pathname);
  const before={id:'4012',component_id:'3017',slot:'pump',status:'current',installed_on:'2025-01-01',removed_on:null,predecessor_id:null,attributes:{model:'A'}};
