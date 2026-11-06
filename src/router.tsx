@@ -3,6 +3,7 @@ import { Navigate, createBrowserRouter, useLocation } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
 
 // Lazy pages → каждый экран в своём чанке (antd/charts грузятся по требованию).
+const OperatingReportsPage=lazy(()=>import('@/pages/OperatingReportsPage').then(m=>({default:m.OperatingReportsPage})));
 const Dashboard = lazy(() => import('@/pages/Dashboard').then((m) => ({ default: m.Dashboard })));
 // Список скважин теперь — вкладка внутри «Структуры добычи» (StructurePage).
 const WellEventRoute = lazy(() => import('@/pages/WellEventRoute').then(m => ({default:m.WellEventRoute})));
@@ -69,6 +70,7 @@ export const router = createBrowserRouter([
       { path: 'notifications', element: <NotificationsPage /> },
       { path: 'calculation-runs', element: <CalculationRunsPage /> },
       { path: 'analytics', element: <AnalyticsPage /> },
+      { path:'operating-reports',element:<OperatingReportsPage/> },
       { path:'integrations/source-overview',element:<NotificationSourcePage/> },
       { path: 'integrations', element: <IntegrationsPage /> },
       { path: 'telemetry/:wellId', element: <TelemetryPage /> },

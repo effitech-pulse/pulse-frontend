@@ -2,6 +2,9 @@ import type {Principal, AccessFields} from '../api/access';
 
 /** Fixed catalogue shipped with this client. Prerequisites are checked after server union. */
 const prerequisites = {
+ "operating_reports.read": ["wells.read"],
+ "operating_states.update": ["operating_reports.read"],
+ "operating_reports.export": ["operating_reports.read"],
  "work_records.read": ["wells.read"],
  "work_records.update": ["work_records.read"],
  "work_records.history.read": ["work_records.read"],
@@ -352,6 +355,7 @@ export function routeAccess(principal: Principal | null, path: string): boolean 
  if (path.startsWith('/upload-check')) return canAny(principal, ['filechecks.read'], ['filechecks.run']) || canFull(principal,'filechecks.legacy.run');
  if (path.startsWith('/ml-risk')) return can(principal, 'risks.read');
  if (path.startsWith('/audit')) return false;
+ if (path.startsWith('/operating-reports')) return can(principal,'operating_reports.read');
  if (path.startsWith('/analytics')) return can(principal, 'analytics.read');
  if (path.startsWith('/integrations')) return can(principal, 'integrations.read');
  if(path==='/structure')return canAny(principal,['wells.read'],['references.read']);

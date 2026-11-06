@@ -1158,3 +1158,29 @@ work ID загружается отдельным защищённым GET и с
 восстанавливает period/channels/zoom до defaults; суточный pinned range читает
 указанную версию dataset. Static saved results сохраняют исходный порядок.
 Не сериализуются draft, server cursor/revision, candidates и preview.
+
+## WO-R1 — эксплуатационные отчёты (04.11.2026)
+
+Новый scoped source: [За период Light1312:7732](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1312-7732),
+[На момент1313:8037](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1313-8037),
+[Timeline1313:8403](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1313-8403),
+[Форма1313:8589](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1313-8589),
+[Пять команд/состояния1313:8704](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1313-8704).
+Dark1314:8291, mobile1314:7879; полный node map — в внешней передаче задачи.
+
+React `/operating-reports` использует текущие shell, PulseTable и токены.
+API даёт50/page (макетные значения иллюстративны), отдельные ID/номер controls
+следуют singular field binding существующей таблицы. Сводки/группы/Excel —
+серверные, только manual intervals, без inference из работ или телеметрии.
+
+Согласованная адаптация: специфическая работа открывается existing same-well GET
+в read-only WorkRecordDetails с подписью «текущая запись на момент открытия»,
+вне frozen report/Excel; общего deep-link на work ID в старом WO-X нет.
+Общая ссылка работ использует `tab=history&history_mode=works`.
+Runtime visual QA и единое независимое ревью выполняются отдельно;
+этот источник и сборка не означают публикацию или выдачу production grants.
+
+User override04.11.2026: для пункта «Эксплуатация» согласована `ControlOutlined`
+(контурные регуляторы) вместо `BarChartOutlined`; designer и architect-analyst
+подтвердили замену. «Аналитика» сохраняет `BarChartOutlined`. Live Figma в этой
+узкой правке не изменялась; остальная навигация и поведение сохранены.

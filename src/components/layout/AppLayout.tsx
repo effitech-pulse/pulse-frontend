@@ -1,6 +1,6 @@
 import { Button, Layout, Menu, Space, Spin, Tooltip, Result } from 'antd';
 import { Fragment, Suspense, useEffect, useRef, useState, type RefObject } from 'react';
-import { ApartmentOutlined, BarChartOutlined, DashboardOutlined, AuditOutlined, CalculatorOutlined, FileSearchOutlined, AlertOutlined, ApiOutlined, BulbOutlined, MoonOutlined, UserOutlined, SettingOutlined, MenuOutlined, CloseOutlined } from '@ant-design/icons';
+import { ApartmentOutlined, BarChartOutlined, ControlOutlined, DashboardOutlined, AuditOutlined, CalculatorOutlined, FileSearchOutlined, AlertOutlined, ApiOutlined, BulbOutlined, MoonOutlined, UserOutlined, SettingOutlined, MenuOutlined, CloseOutlined } from '@ant-design/icons';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { WorkspaceProfile } from './WorkspaceMenu';
 import {routeAccess} from '@/auth/authorization';
@@ -16,6 +16,7 @@ const NAVIGATION_GROUPS = [
     { key: '/', icon: <DashboardOutlined />, label: <Link to="/">Обзор фонда</Link>, title: 'Обзор фонда' },
     { key: '/structure', icon: <ApartmentOutlined />, label: <Link to="/structure">Скважины</Link>, title: 'Скважины' },
     { key: '/ml-risk', icon: <AlertOutlined />, label: <Link to="/ml-risk">Тревоги</Link>, title: 'Тревоги' },
+    { key:'/operating-reports',icon:<ControlOutlined/>,label:<Link to="/operating-reports">Эксплуатация</Link>,title:'Эксплуатация' },
     { key: '/analytics', icon: <BarChartOutlined />, label: <Link to="/analytics">Аналитика</Link>, title: 'Аналитика' },
   ]},
   {key:'history', label:'Проверки и история', items:[

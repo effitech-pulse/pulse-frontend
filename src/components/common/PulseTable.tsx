@@ -22,7 +22,7 @@ export type PulseColumn<T> = Omit<ColumnType<T>, 'sorter' | 'filters' | 'sortOrd
 export type PulseLocalPagination = {page:number; pageSize:number; onPageChange:(page:number,pageSize:number)=>void; showSizeChanger?:boolean};
 export type PulseTablePresentationProps<T> = Pick<TableProps<T>, 'rowKey' | 'scroll' | 'size' | 'locale' | 'rowClassName' | 'onRow' | 'components' | 'sticky' | 'tableLayout'> & {
   columns:PulseColumn<T>[]; loading?:boolean; error?:ReactNode; emptyText?:ReactNode;
-  headerActions?:ReactNode; className?:string; ariaLabel?:string;
+  headerActions?:ReactNode; serviceHeaderActions?:ReactNode; className?:string; ariaLabel?:string;
   rowActions?:(row:T)=>RowAction[]; rowActionLabel?:(row:T)=>string; exportSpec?:TableExportSpec<T>; exportDisabledReason?:string; selectionLink?:()=>string;
 };
 type PulseTableRefreshProps = {onRefresh?:()=>void; refreshing?:boolean; refreshDisabled?:boolean};
@@ -257,7 +257,7 @@ export function PulseTable<T extends object>(props: PulseTableProps<T>) {
   </div>;
   const sourceColumns=columns;
   const exportButton=props.exportSpec?<TableExportButton controller={exporter} disabledReason={auth.privateBlocked?'Сеанс недоступен. Войдите повторно':props.exportDisabledReason??(loading||props.refreshing?'Дождитесь загрузки данных':props.error?'Не удалось загрузить данные. Повторите загрузку':!props.exportSpec.enabled?'Недостаточно прав для экспорта':!filtered.length?'Нет данных для экспорта':columns.some(column=>column.export===undefined)?'Не все колонки отчёта описаны для экспорта':undefined)} disabled={props.exportDisabledReason!==undefined||!props.exportSpec.enabled||auth.privateBlocked||loading||!!props.error||!filtered.length||columns.some(column=>column.export===undefined)}/>:null;
-  const first:PulseColumn<T>={key:'pulse-table-first',title:props.selectionLink?<div className="pulse-table-selection-actions">{exportButton}<CopyTableSelectionButton getLink={props.selectionLink}/></div>:exportButton,width:120,export:false,render:(_,row)=>props.rowActions?<TableActionMenu label={props.rowActionLabel?.(row)??`Действия со строкой ${schema.rowId(row)}`} actions={props.rowActions(row)}/>:null};
+  const first:PulseColumn<T>={key:'pulse-table-first',title:props.serviceHeaderActions??(props.selectionLink?<div className="pulse-table-selection-actions">{exportButton}<CopyTableSelectionButton getLink={props.selectionLink}/></div>:exportButton),width:120,export:false,render:(_,row)=>props.rowActions?<TableActionMenu label={props.rowActionLabel?.(row)??`Действия со строкой ${schema.rowId(row)}`} actions={props.rowActions(row)}/>:null};
   const utility=props.mode!=='static'||!!props.exportSpec||!!props.rowActions||!!props.selectionLink;
   const displayColumns:PulseColumn<T>[]=utility?[first,...sourceColumns]:sourceColumns;
   const flexibleIndex=displayColumns.reduce((last,column,index)=>column.export?index:last,-1);
