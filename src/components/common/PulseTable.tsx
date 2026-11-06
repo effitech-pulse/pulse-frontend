@@ -22,7 +22,7 @@ export type PulseColumn<T> = Omit<ColumnType<T>, 'sorter' | 'filters' | 'sortOrd
 export type PulseLocalPagination = {page:number; pageSize:number; onPageChange:(page:number,pageSize:number)=>void; showSizeChanger?:boolean};
 export type PulseTablePresentationProps<T> = Pick<TableProps<T>, 'rowKey' | 'scroll' | 'size' | 'locale' | 'rowClassName' | 'onRow' | 'components' | 'sticky' | 'tableLayout'> & {
   columns:PulseColumn<T>[]; loading?:boolean; error?:ReactNode; emptyText?:ReactNode;
-  headerActions?:ReactNode; serviceHeaderActions?:ReactNode; className?:string; ariaLabel?:string;
+  headerActions?:ReactNode; serviceHeaderActions?:ReactNode; hideRefresh?:boolean; className?:string; ariaLabel?:string;
   rowActions?:(row:T)=>RowAction[]; rowActionLabel?:(row:T)=>string; exportSpec?:TableExportSpec<T>; exportDisabledReason?:string; selectionLink?:()=>string;
 };
 type PulseTableRefreshProps = {onRefresh?:()=>void; refreshing?:boolean; refreshDisabled?:boolean};
@@ -251,7 +251,7 @@ export function PulseTable<T extends object>(props: PulseTableProps<T>) {
   const filtered = useMemo(() => props.mode === 'local' ? applyTableQuery(props.rows, schema, query) : rows, [props.mode, rows, schema, query]);
   const change = onQueryChange;
   const actionButtons = <div className="pulse-table-filter-actions">
-    <Tooltip title="Обновить"><Button type="text" className="pulse-table-action" aria-label="Обновить" aria-busy={props.refreshing || undefined} disabled={!props.onRefresh || props.refreshDisabled === true || props.refreshing === true} onClick={props.onRefresh} icon={<ReloadOutlined spin={props.refreshing} aria-hidden="true" />} /></Tooltip>
+    {!props.hideRefresh?<Tooltip title="Обновить"><Button type="text" className="pulse-table-action" aria-label="Обновить" aria-busy={props.refreshing || undefined} disabled={!props.onRefresh || props.refreshDisabled === true || props.refreshing === true} onClick={props.onRefresh} icon={<ReloadOutlined spin={props.refreshing} aria-hidden="true" />} /></Tooltip>:null}
     <Tooltip title="Сбросить сортировку"><Button type="text" className="pulse-table-action" aria-label="Сбросить сортировку" disabled={!query.sort.length} onClick={() => change(resetSort(query))} icon={<span className="pulse-table-reset-icon" aria-hidden="true"><SortAscendingOutlined /><CloseOutlined className="pulse-table-reset-x" /></span>} /></Tooltip>
     <Tooltip title="Сбросить фильтры"><Button type="text" className="pulse-table-action" aria-label="Сбросить фильтры" disabled={!query.filters.length} onClick={() => change(resetFilters(query))} icon={<span className="pulse-table-reset-icon" aria-hidden="true"><FilterOutlined /><CloseOutlined className="pulse-table-reset-x" /></span>} /></Tooltip>
   </div>;

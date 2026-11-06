@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Checkbox, Input, Result } from 'antd';
+import { Alert, Button, Checkbox, DatePicker, Input, Result } from 'antd';
+import type { Dayjs } from 'dayjs';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { useOperatingReports } from '@/hooks/useOperatingReports';
 import type { OperatingAction, OperatingInterval, OperatingQuery, OperatingReceipt, ReportRow, ReportSummary } from '@/api/operatingReports';
 import type { TableQuery } from '@/lib/tableQuery';
 import { createOperatingDraft, toOperatingCommand } from '@/lib/operatingStateDraft';
-import { displayDecimal, operatingErrorText, operatingProblem, operatingStateLabels, operatingStates, operatingSummaryMetrics, readOperatingSelection, splitOperatingTableQuery, validateOperatingRange } from '@/lib/operatingReports';
+import { displayDecimal, operatingErrorText, operatingProblem, operatingStateLabels, operatingStates, operatingSummaryMetrics, readOperatingSelection, operatingFilterQuery, splitOperatingTableQuery, validateOperatingRange } from '@/lib/operatingReports';
 import { OperatingReportTable } from '@/components/operating/OperatingReportTable';
 import { OperatingTimeline } from '@/components/operating/OperatingTimeline';
 import { OperatingStateEditor } from '@/components/operating/OperatingStateEditor';
+import { operatingCalendarBoundary, operatingCalendarText, operatingCalendarValue } from '@/lib/operatingPeriod';
 import '@/components/operating/OperatingReports.css';
 export function OperatingSummary({ summary }: {
     summary: ReportSummary;
-}) { const metrics = operatingSummaryMetrics(summary); return <section className="operating-panel operating-summary"><div className="operating-four">{operatingStates.map(state => <div key={state} className={`operating-stat operating-${state}`}><span>{operatingStateLabels[state]}</span><strong>{summary.period ? `${displayDecimal(summary.period.hours[state])} ч` : `${summary.state_counts[state]} скважин`}</strong><span>{displayDecimal(metrics.percent[state])}{metrics.percent[state] === null ? '' : '%'}</span></div>)}</div><div className="operating-summary-foot"><span>{`Покрытие подтверждениями: ${displayDecimal(metrics.coverage)}${metrics.coverage === null ? '' : '%'}`}</span><span>{summary.well_count} скважин{metrics.hours ? ` · ${displayDecimal(metrics.hours)} скважино-часов` : null}</span></div>{summary.well_count === '0' ? <p>Нет скважин в выбранных условиях. Проценты и покрытие — неизвестны.</p> : null}{summary.period ? <small>Неизвестное время входит в общий итог. Часы и доли рассчитаны без округления промежуточных значений.</small> : null}</section>; }
+}) { const metrics = operatingSummaryMetrics(summary); return <section className="operating-panel operating-summary"><div className="operating-four">{operatingStates.map(state => <div key={state} className={`operating-stat operating-${state}`}><span>{operatingStateLabels[state]}</span><strong>{summary.period ? `${displayDecimal(summary.period.hours[state])} ч` : `${summary.state_counts[state]} скважин`}</strong><span>{displayDecimal(metrics.percent[state])}{metrics.percent[state] === null ? '' : '%'}</span></div>)}</div><div className="operating-summary-foot"><span>{`Покрытие подтверждениями: ${displayDecimal(metrics.coverage)}${metrics.coverage === null ? '' : '%'}`}</span><span>{summary.well_count} скважин{metrics.hours ? ` · ${displayDecimal(metrics.hours)} скважино-часов` : null}</span></div>{summary.well_count === '0' ? <p>Нет скважин в выбранных условиях. Проценты и покрытие — неизвестны.</p> : null}</section>; }
 /** The receipt describes stored validity/boundaries, not an inferred operating-state transition. */
 export function OperatingReceiptContent({receipt}:{receipt:OperatingReceipt}){
     const closed=(change:OperatingReceipt['changes'][number])=>change.after.validity==='recorded'&&change.before?.effective_to===null&&change.after.effective_to!==null&&change.before.state===change.after.state&&change.before.effective_from===change.after.effective_from;
@@ -32,9 +34,16 @@ export function OperatingReceiptContent({receipt}:{receipt:OperatingReceipt}){
 export function OperatingReportsPage() {
     const auth = useAuth(), location = useLocation();
     const [initial] = useState(() => readOperatingSelection(location.search));
-    const initialSplit = splitOperatingTableQuery(initial.table);
-    const api = useOperatingReports({ mode: initial.mode, timezone: 'Europe/Moscow', ...(initial.mode === 'period' ? {...(initial.from?{from:initial.from}:{}),...(initial.to?{to:initial.to}:{})} : {}), selection: { ...initialSplit.selection, include_archived: initial.archive }, query: initialSplit.query }), { owner, state } = api;
-    const [mode, setMode] = useState<'current' | 'period'>(initial.mode), [from, setFrom] = useState(initial.from), [to, setTo] = useState(initial.to), [archive, setArchive] = useState(initial.archive), [table, setTable] = useState<TableQuery>(initial.table);
+    const [from, setFrom] = useState(initial.from), [to, setTo] = useState(initial.to), [archive, setArchive] = useState(initial.archive), [table, setTable] = useState<TableQuery>(initial.table);
+    const [calendarText,setCalendarText] = useState<{from:string|null;to:string|null}>({from:null,to:null}), [periodBlurred,setPeriodBlurred] = useState(false);
+    let query:OperatingQuery|null=null, periodError='', queryFrom=from, queryTo=to;
+    try {
+        queryFrom=calendarText.from===null?from:operatingCalendarText(calendarText.from);
+        queryTo=calendarText.to===null?to:operatingCalendarText(calendarText.to);
+        query=operatingFilterQuery(queryFrom,queryTo,archive,table);
+    } catch(error) { periodError=(error as Error).message; }
+    const mode=query?.mode??(queryFrom||queryTo?'period':'current');
+    const api = useOperatingReports(query), {owner,state} = api;
     const [well, setWell] = useState<ReportRow | null>(null), [range, setRange] = useState({ from: '', to: '' }), [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
     const [validation, setValidation] = useState(''), [compared, setCompared] = useState(false), [orgIDControls,setOrgIDControls]=useState(()=>initial.table.filters.some(filter=>['ngdu_id','department_id'].includes(filter.field)&&filter.op==='contains'));
     useEffect(()=>{if(state.capabilities?.can_read&&!state.report&&state.error)setOrgIDControls(true);},[state.capabilities,state.report,state.error]);
@@ -46,26 +55,23 @@ export function OperatingReportsPage() {
     } }, [state.error, state.denied]);
     const busy = !!state.pending, report = state.report, freshReport=state.reportFresh?report:null, cap = state.capabilities;
     const canUpdate = !!cap?.can_update && auth.can('operating_states.update'), canWork = auth.can('work_records.read'), canTelemetry = auth.can('telemetry.read');
-    const selected = splitOperatingTableQuery(table);
-    function buildQuery(): OperatingQuery { if (mode === 'period')
-        validateOperatingRange(from, to); return { mode, timezone: 'Europe/Moscow', ...(mode === 'period' && from && to ? { from, to } : {}), selection: { ...selected.selection, include_archived: archive }, query: selected.query }; }
-    async function refresh() { try {
-        const query = buildQuery();
-        setValidation('');
-        setWell(null);
-        setCursors([undefined]);
+    useEffect(()=>{if(state.receipt)setCursors([undefined]);},[state.receipt?.request_id]);
+    const filterIdentity=JSON.stringify(query);
+    useEffect(()=>{setWell(null);setRange({from:'',to:''});setCursors([undefined]);},[filterIdentity]);
+    async function refresh() {
+        if(!query) {setPeriodBlurred(true);return;}
+        setValidation('');setWell(null);setCursors([undefined]);
         await api.report(query);
     }
-    catch (error) {
-        setValidation((error as Error).message);
-    } }
-    async function changeTable(query:TableQuery){
-        try {
-            const split=splitOperatingTableQuery(query);
-            const next={...buildQuery(),selection:{...split.selection,include_archived:archive},query:split.query};
-            setTable({...query,sort:split.query.sort});setCursors([undefined]);setWell(null);setValidation('');
-            await api.report(next);
-        }catch(error){setValidation((error as Error).message);}
+    function changeTable(next:TableQuery){
+        try {const split=splitOperatingTableQuery(next);setTable({...next,sort:split.query.sort});setValidation('');}
+        catch(error){setValidation((error as Error).message);}
+    }
+    function selectBoundary(field:'from'|'to',value:Dayjs|Dayjs[]|null){
+        if(Array.isArray(value))return;
+        const raw=operatingCalendarBoundary(value);
+        if(field==='from')setFrom(raw);else setTo(raw);
+        setCalendarText(previous=>({...previous,[field]:null}));
     }
     function editTimelineRange(next:{from:string;to:string}){setRange(next);owner.invalidateTimeline();}
     function timelineInput(cursor?: string) { return { from: range.from, to: range.to, ...(cursor ? { cursor } : {}), ...(report ? { report_context: { query: report.normalized_query, expected_view_id: report.view_id } } : {}) }; }
@@ -129,17 +135,17 @@ export function OperatingReportsPage() {
         setValidation('Целевая запись не найдена в перечитанном диапазоне. Расширьте историю и сравните запись.');
         return;
     } owner.set({ draft: { ...draft, timeline_revision: timeline.timeline_revision, current_interval:timeline.current_interval, target, confirm_continuing: false }, command: null, conflict: false, error: null }); setCompared(false); }
-    const copyLink = () => { const url = new URL('/operating-reports', window.location.origin); url.searchParams.set('selection', JSON.stringify({ mode, from: mode === 'period' ? from : '', to: mode === 'period' ? to : '', archive, table })); return url.toString(); };
+    const copyLink = () => { const url = new URL('/operating-reports', window.location.origin); url.searchParams.set('selection', JSON.stringify({ mode, from: queryFrom, to: queryTo, archive, table })); return url.toString(); };
     if (!auth.can('operating_reports.read') || auth.privateBlocked)
         return <Result status="403" title="Эксплуатация недоступна"/>;
     if (state.denied)
         return <Result status="403" title="Эксплуатация недоступна" extra={<Button onClick={() => void auth.refreshSession()}>Проверить сеанс</Button>}/>;
     return <main className="operating-page">
-  <div className="operating-heading"><h1 ref={heading} tabIndex={-1}>{well ? `Скважина ${well.well_number ?? ''} · ID Pulse ${well.well_id}` : 'Эксплуатация'}</h1>{!well ? <Button disabled={busy} onClick={() => void refresh()}>Обновить</Button> : <Button disabled={busy || state.unknown} onClick={() => { setWell(null); owner.set({ timeline: null, selected: null, history: null, draft: null, command: null }); requestAnimationFrame(() => heading.current?.focus()); }}>К отчёту</Button>}</div>
+  <div className="operating-heading"><h1 ref={heading} tabIndex={-1}>{well ? `Скважина ${well.well_number ?? ''} · ID Pulse ${well.well_id}` : 'Эксплуатация'}</h1>{well ? <Button disabled={busy || state.unknown} onClick={() => { setWell(null); owner.set({ timeline: null, selected: null, history: null, draft: null, command: null }); requestAnimationFrame(() => heading.current?.focus()); }}>К отчёту</Button> : null}</div>
   {state.pending ? <p role="status" aria-live="polite">{state.pending}</p> : null}
   {state.error ? <Alert type="error" showIcon message={operatingErrorText(state.error)} action={!state.draft ? <Button disabled={busy} onClick={() => void (well ? loadTimeline() : cap ? refresh() : api.initialize())}>Повторить</Button> : undefined}/> : null}
   {validation && !state.draft ? <Alert type="error" message={validation}/> : null}
-  {state.receipt ? <section ref={receipt} tabIndex={-1} className="operating-panel" role="status"><OperatingReceiptContent receipt={state.receipt}/><Button onClick={() => { owner.set({ receipt: null }); void refresh(); }}>Обновить отчёт</Button></section> : null}
+  {state.receipt ? <section ref={receipt} tabIndex={-1} className="operating-panel" role="status"><OperatingReceiptContent receipt={state.receipt}/><Button onClick={() => owner.set({receipt:null})}>Закрыть</Button></section> : null}
   {cap && !cap.can_read ? <Alert type="warning" message="Нет права чтения эксплуатации"/> : null}
   {state.draft ? <>
    <OperatingStateEditor draft={state.draft} onChange={draft => { owner.set({ draft, command: null, receipt: null }); setValidation(''); }} onSubmit={() => void save()} onCancel={cancelDraft} onReread={() => void reread()} canReadWork={canWork} pending={busy} unknown={state.unknown} conflict={state.conflict} validation={validation} issues={operatingProblem(state.error).issues}/>
@@ -148,16 +154,24 @@ export function OperatingReportsPage() {
    <div className="operating-controls"><label className="operating-field" htmlFor="operating-history-from">История с · RFC3339<Input id="operating-history-from" value={range.from} disabled={busy} onChange={e => editTimelineRange({ ...range, from: e.target.value })}/></label><label className="operating-field" htmlFor="operating-history-to">До · не включительно<Input id="operating-history-to" value={range.to} disabled={busy} onChange={e => editTimelineRange({ ...range, to: e.target.value })}/></label><Button disabled={busy} onClick={() => void loadTimeline()}>Показать интервалы</Button></div><small>Диапазон истории выбирается отдельно. Текущий момент отчёта не заменяет диапазон.</small>
    {state.timeline ? <OperatingTimeline timeline={state.timeline} selected={state.selected} history={state.history} canUpdate={canUpdate} canReadWork={canWork} canReadTelemetry={canTelemetry} pending={busy} range={range} onSelect={interval => void api.history(well.well_id, interval)} onCommand={begin} onMore={() => void api.timeline(well.well_id, timelineInput(state.timeline?.next_cursor ?? undefined), true)} onMoreHistory={() => state.selected && void api.history(well.well_id, state.selected, state.history?.next_cursor ?? undefined)}/> : null}
   </> : <>
-   <div className="operating-controls" role="group" aria-label="Режим отчёта"><Button type={mode === 'current' ? 'primary' : 'default'} disabled={busy} onClick={() => { setMode('current'); owner.set({ report: null }); }}>На момент</Button><Button type={mode === 'period' ? 'primary' : 'default'} disabled={busy} onClick={() => { setMode('period'); owner.set({ report: null }); }}>За период</Button></div>
-   {mode === 'current' ? <div className="operating-controls"><div><strong>Момент зафиксирован сервером · Europe/Moscow</strong><p>{freshReport?.normalized_query.as_of ?? 'Будет зафиксирован при формировании'}</p></div><Button type="primary" disabled={busy} onClick={() => void refresh()}>Сформировать заново</Button></div> : <div className="operating-controls"><label className="operating-field" htmlFor="operating-report-from">Период с · Europe/Moscow<Input id="operating-report-from" value={from} placeholder={report?.normalized_query.from ?? 'Начало месяца задаст сервер'} disabled={busy} onChange={e => { setFrom(e.target.value); owner.set({ report: null }); }}/></label><label className="operating-field" htmlFor="operating-report-to">До · не включительно<Input id="operating-report-to" value={to} placeholder={report?.normalized_query.to ?? 'Сейчас задаст сервер'} disabled={busy} onChange={e => { setTo(e.target.value); owner.set({ report: null }); }}/></label><Button type="primary" disabled={busy} onClick={() => void refresh()}>Сформировать</Button></div>}
-   <p>Текущая доступная выборка и текущая оргструктура для всего периода</p>
-   <div className="operating-controls"><Checkbox checked={archive} disabled={busy} onChange={e => { setArchive(e.target.checked); owner.set({ report: null }); }}>Включая архивные</Checkbox>{freshReport ? <small>Срез зафиксирован: {freshReport.captured_at} · {freshReport.normalized_query.from ?? freshReport.normalized_query.as_of} {freshReport.normalized_query.to ? `— ${freshReport.normalized_query.to}` : ''}</small> : null}</div>
+   <div className="operating-controls operating-report-filters">
+    <div className="operating-period" role="group" aria-labelledby="operating-period-label" onInputCapture={event=>{
+        const input=event.target as HTMLInputElement;
+        if(input.id==='operating-report-from'||input.id==='operating-report-to'){
+            const field=input.id==='operating-report-from'?'from':'to';
+            setCalendarText(previous=>({...previous,[field]:input.value}));setPeriodBlurred(false);
+        }
+    }}><span id="operating-period-label">Период · МСК</span><div className="operating-period-fields">
+     <DatePicker classNames={{popup:{root:'operating-date-popup'}}} id="operating-report-from" aria-label="Начало периода" aria-describedby={periodBlurred&&periodError?'operating-period-error':undefined} aria-invalid={periodBlurred&&!!periodError} value={operatingCalendarValue(from)} onChange={value=>selectBoundary('from',value)} onCalendarChange={value=>selectBoundary('from',value)} onBlur={()=>setPeriodBlurred(true)} placeholder="С" format="DD.MM.YYYY HH:mm" showTime={{format:'HH:mm'}} needConfirm={false} preserveInvalidOnBlur status={periodBlurred&&periodError?'error':undefined}/>
+     <DatePicker classNames={{popup:{root:'operating-date-popup'}}} id="operating-report-to" aria-label="Конец периода" aria-describedby={periodBlurred&&periodError?'operating-period-error':undefined} aria-invalid={periodBlurred&&!!periodError} value={operatingCalendarValue(to)} onChange={value=>selectBoundary('to',value)} onCalendarChange={value=>selectBoundary('to',value)} onBlur={()=>setPeriodBlurred(true)} placeholder="До" format="DD.MM.YYYY HH:mm" showTime={{format:'HH:mm'}} needConfirm={false} preserveInvalidOnBlur status={periodBlurred&&periodError?'error':undefined}/>
+    </div>{periodBlurred&&periodError?<span id="operating-period-error" role="alert">{periodError}</span>:null}</div>
+    <Checkbox checked={archive} onChange={e=>setArchive(e.target.checked)}>Включая архивные</Checkbox>
+   </div>
    {report || cap?.enabled&&cap.can_read ? <>{freshReport?<OperatingSummary summary={freshReport.totals}/>:null}<OperatingReportTable report={report} mode={mode} orgIDControls={orgIDControls||!report&&!!state.error} fresh={state.reportFresh} query={table} onQueryChange={query => void changeTable(query)} onOpen={row => void open(row)} onExport={() => void api.export()} canExport={!!cap?.can_export && auth.can('operating_reports.export')} pending={busy} canPrevious={cursors.length > 1} onPrevious={() => { const next = cursors.slice(0, -1); setCursors(next); void api.page(next.at(-1)); }} onNext={() => { if (report?.next_cursor) {
             setCursors([...cursors, report.next_cursor]);
             void api.page(report.next_cursor);
-        } }} selectionLink={copyLink}/></> : !busy && !state.error ? <p>Сформируйте отчёт с выбранными условиями.</p> : null}
-   <aside className="operating-notice"><strong>Только ручные подтверждения</strong><p>Журнал работ и телеметрия не задают состояние автоматически. Пробелы остаются «Неизвестно».</p></aside><small>Выгрузка включает весь отфильтрованный отчёт, а не только открытую страницу.</small>
-   {freshReport && freshReport.groups.length ? <section className="operating-panel"><h2>По НГДУ и ЦДНГ</h2>{freshReport.groups.map((group, index) => <div key={group.ngdu?.id ?? `null-${index}`} className="operating-group"><h3>{group.ngdu?.name ?? 'Не указано'} · {group.summary.well_count} скважин · покрытие {displayDecimal(operatingSummaryMetrics(group.summary).coverage)}{operatingSummaryMetrics(group.summary).coverage === null ? '' : '%'}</h3><p>{operatingStates.map(s => `${operatingStateLabels[s]} ${group.summary.period ? `${displayDecimal(group.summary.period.hours[s])} ч / ${displayDecimal(group.summary.period.percent[s])}%` : group.summary.state_counts[s]}`).join(' · ')}</p>{group.departments.map((department, i) => <div key={department.department?.id ?? i}><strong>{department.department?.name ?? 'Не указано'} · {department.summary.well_count} скважин · покрытие {displayDecimal(operatingSummaryMetrics(department.summary).coverage)}{operatingSummaryMetrics(department.summary).coverage === null ? '' : '%'}</strong><p>{operatingStates.map(s => `${operatingStateLabels[s]} ${department.summary.period ? `${displayDecimal(department.summary.period.hours[s])} ч / ${displayDecimal(department.summary.period.percent[s])}%` : department.summary.state_counts[s]}`).join(' · ')}</p><Button type="link" disabled={busy || !group.ngdu && !department.department} onClick={() => { const query = { ...table, filters: [...table.filters.filter(f => !['ngdu_id', 'department_id'].includes(f.field)), ...(group.ngdu ? [{ field: 'ngdu_id', op: 'in' as const, values: [group.ngdu.id] }] : []), ...(department.department ? [{ field: 'department_id', op: 'in' as const, values: [department.department.id] }] : [])] }; void changeTable(query); }}>Уточнить выборку по группе</Button></div>)}</div>)}</section> : null}
+        } }} selectionLink={copyLink}/></> : null}
+
   </>}
  </main>;
 }

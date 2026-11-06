@@ -1,26 +1,53 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { OperatingController } from '../lib/operatingController';
 import { applyOperatingCommand, exportOperatingReport, queryOperatingReport, queryOperatingTimeline, readOperatingCapabilities, readOperatingHistory } from '../api/operatingReports';
 import type { OperatingInterval, OperatingQuery, OperatingTimelineRequest } from '../api/operatingReports';
-import { reportContinuation, reportExport } from '../lib/operatingReports';
+import { operatingProblem, reportContinuation, reportExport } from '../lib/operatingReports';
 import { downloadTableBlob } from '../lib/tableExport';
-export function useOperatingReports(initialQuery: OperatingQuery = { mode: 'current', timezone: 'Europe/Moscow' }) {
+export function useOperatingReports(query: OperatingQuery|null = { mode: 'current', timezone: 'Europe/Moscow' }) {
     const auth = useAuth();
     const owner = useMemo(() => { const ticket = auth.capturePrivate(); return new OperatingController(ticket.current, () => { void auth.refreshSession(); }); }, [auth.privateEpoch]);
     const state = useSyncExternalStore(owner.subscribe, owner.snapshot, owner.snapshot);
     useEffect(() => () => owner.reset(), [owner]);
     useEffect(() => { if (auth.privateBlocked)
         owner.reset(); }, [owner, auth.privateBlocked]);
+    const queryKey = JSON.stringify(query), latest = useRef(query);
+    latest.current = query;
+    const tracking = useMemo(()=>({applied:'',recovered:false,receiptID:''}),[owner]);
     const initialize = async () => {
         owner.set({capabilities:null});
-        await owner.run('Загружаем возможности…', readOperatingCapabilities, capabilities => owner.set({capabilities}));
-        if(owner.state.capabilities?.enabled && owner.state.capabilities.can_read && !owner.state.denied)
-            await owner.run('Загружаем эксплуатацию…', signal => queryOperatingReport(initialQuery,signal), report => owner.set({report,reportFresh:true}));
+        await owner.run('Загружаем…', readOperatingCapabilities, capabilities => owner.set({capabilities}));
     };
     useEffect(() => { if (!auth.privateBlocked && auth.can('operating_reports.read'))
         void initialize(); }, [owner]);
-    return { owner, state, initialize,
+    const enabled = !!state.capabilities?.enabled && state.capabilities.can_read && !state.denied && !auth.privateBlocked && auth.can('operating_reports.read');
+    const suspended = !!state.draft || state.unknown;
+    if (state.receipt) tracking.receiptID = state.receipt.request_id;
+    const receiptID = tracking.receiptID;
+    useEffect(() => {
+        if (!enabled || suspended) return;
+        const identity = `${queryKey}/${receiptID}`;
+        if (tracking.applied === identity) return;
+        tracking.applied = '';
+        tracking.recovered = false;
+        owner.invalidateReport();
+        if (!latest.current) return;
+        const timer = setTimeout(() => {
+            tracking.applied = identity;
+            const input = latest.current;
+            if (input) void owner.loadReport(signal => queryOperatingReport({...input,page_size:50},signal));
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [owner, enabled, suspended, queryKey, receiptID]);
+    useEffect(() => {
+        const {code} = operatingProblem(state.error);
+        if (!enabled || suspended || tracking.recovered || !latest.current || !['report_changed','source_changed'].includes(code??'')) return;
+        tracking.recovered = true;
+        const input = latest.current;
+        void owner.loadReport(signal => queryOperatingReport({...input,page_size:50},signal));
+    }, [owner, enabled, suspended, state.error]);
+    return { owner, state: {...state,pending:state.pending||(enabled&&!suspended&&query&&tracking.applied!==`${queryKey}/${receiptID}`?'Загружаем…':''),reportFresh:state.reportFresh && tracking.applied === `${queryKey}/${receiptID}`}, initialize,
         report: (query: OperatingQuery) => owner.loadReport(s=>queryOperatingReport({...query,page_size:50},s)),
         page: (cursor?: string) => { const report = state.report; if (!report)
             return Promise.resolve(); return owner.run('Загружаем страницу…', s => queryOperatingReport(cursor ? reportContinuation(report, cursor) : { ...reportExport(report), page_size: 50 }, s), report => owner.set({ report })); },

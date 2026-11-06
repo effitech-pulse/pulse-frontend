@@ -44,6 +44,12 @@ export function splitOperatingTableQuery(input: TableQuery) {
     const sort = [...nonID, ids ?? { field: 'well_id', direction: 'asc' as const }];
     return { selection, query: { version: 1 as const, filters: input.filters.filter(f => f.field === 'state'), sort } };
 }
+/** Empty range means current; partial/invalid controls cannot silently select another report. */
+export function operatingFilterQuery(from:string,to:string,archive:boolean,table:TableQuery):import('../api/operatingReports.ts').OperatingQuery {
+    validateOperatingRange(from,to);
+    const split=splitOperatingTableQuery(table);
+    return {mode:from&&to?'period':'current',timezone:'Europe/Moscow',...(from&&to?{from,to}:{}),selection:{...split.selection,include_archived:archive},query:split.query};
+}
 export function operatingProblem(error: unknown) { const e = error as {
     response?: {
         status?: number;
@@ -61,7 +67,7 @@ export function operatingProblem(error: unknown) { const e = error as {
 export function operatingErrorText(error: unknown) { const { status, code } = operatingProblem(error); if ([401, 403, 404].includes(status ?? 0))
     return 'Эксплуатация недоступна. Проверьте сеанс и права доступа.'; if (code === 'report_changed' || code === 'source_changed')
     return 'Данные отчёта изменились. Обновите отчёт.'; if (code === 'cursor_restart_required')
-    return 'Страница устарела. Сформируйте отчёт заново.'; if (code === 'report_too_large')
+    return 'Страница устарела. Повторите запрос.'; if (code === 'report_too_large')
     return 'Сузьте период или выборку: превышен лимит отчёта.'; if (status === 409)
     return 'Конфликт: черновик сохранён. Перечитайте интервалы и сравните изменения.'; if (status === 422)
     return 'Проверьте поля и точные границы интервала.'; return 'Эксплуатация временно недоступна. Повторите запрос.'; }

@@ -73,12 +73,17 @@ export class OperatingController {
             }
         }
     }
-    /** Keep filter components mounted; replace in-flight reads instead of dropping keystrokes. */
-    async loadReport(work:(signal:AbortSignal)=>Promise<OperatingReport>) {
+    /** Keep controls mounted while invalidating all output belonging to the previous filters. */
+    invalidateReport() {
         if(!this.current() || this.state.draft || this.state.unknown)return;
         this.generation++;this.aborter?.abort();this.aborter=null;
         this.set({pending:'',reportFresh:false,timeline:null,selected:null,history:null,blob:null});
-        await this.run('Формируем отчёт…',work,report=>this.set({report,reportFresh:true}));
+    }
+    /** A replacement query supersedes pagination and every earlier report read. */
+    async loadReport(work:(signal:AbortSignal)=>Promise<OperatingReport>) {
+        if(!this.current() || this.state.draft || this.state.unknown)return;
+        this.invalidateReport();
+        await this.run('Загружаем…',work,report=>this.set({report,reportFresh:true}));
     }
     invalidateTimeline(){this.generation++;this.aborter?.abort();this.aborter=null;this.set({pending:'',timeline:null,selected:null,history:null});}
     async command(send: (input: OperatingCommand, signal: AbortSignal) => Promise<OperatingReceipt>) { const input = this.state.command; if (!input || this.state.conflict)
