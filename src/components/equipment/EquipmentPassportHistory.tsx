@@ -1,7 +1,7 @@
 import {NavigationAction} from '../common/NavigationAction';
 import {formatRecordTime} from '@/lib/displayTime';
 import {serverColumns,serverReport} from '@/lib/tableReport';
-import {useCallback,useState} from 'react';
+import {useCallback,useEffect,useState} from 'react';
 import {Button,Card,Space} from 'antd';
 import {useAuth} from '../../auth/AuthProvider';
 import {readEquipmentPassportHistory} from '../../api/equipmentPassports';
@@ -24,10 +24,13 @@ const fields:EntityField<PassportEvent>[]=[
  {key:'reason',label:'Причина',column:'Причина',kind:'text',read:event=>event.reason},
 ];
 const initialQuery:TableQuery={version:1,filters:[],sort:[]};
-export function EquipmentPassportHistory({wellId,canUpdate,canExport,onBack,onEdit,onFailure}:{wellId:string;canUpdate:boolean;canExport:boolean;onBack:()=>void;onEdit:(action:PassportAction,target:PassportInstallation,linked?:string)=>void;onFailure:(error:unknown)=>void}){
+export function EquipmentPassportHistory({wellId,canUpdate,canExport,onBack,onEdit,onFailure,onReadyChange}:{wellId:string;canUpdate:boolean;canExport:boolean;onBack:()=>void;onEdit:(action:PassportAction,target:PassportInstallation,linked?:string)=>void;onFailure:(error:unknown)=>void;onReadyChange?:(ready:boolean)=>void}){
  const auth=useAuth();const [selected,setSelected]=useState<PassportEvent>();
  const read=useCallback(async(request:TablePageRequest,signal:AbortSignal)=>{try{return await readEquipmentPassportHistory(wellId,request,signal);}catch(error){if(!signal.aborted)onFailure(error);throw error;}},[wellId,onFailure]);
  const table=useServerTable(`equipmenthistory-${wellId}`,fields,read,auth.can('equipment_passports.history.read'),initialQuery);
+ const ready=auth.can('equipment_passports.history.read')&&!auth.privateBlocked&&!table.refreshDisabled&&table.data!==undefined&&!table.isLoading&&!table.isError;
+ useEffect(()=>()=>onReadyChange?.(false),[onReadyChange]);
+ useEffect(()=>{onReadyChange?.(ready);},[ready,onReadyChange]);
  return <><NavigationAction direction="back" onClick={onBack}>Актуальное</NavigationAction>
  <Card className="passport-surface" title="История оборудования">
   <p>Время записи — МСК (UTC+03:00). Фильтры выполняются сервером по всей доступной истории. Редакция — справочное значение. Экспорт: не более 1000 событий.</p>
