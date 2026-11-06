@@ -1,3 +1,4 @@
+import {uaHeadersOptions} from '../lib/uaIntents';
 import {apiClient} from './client';
 import {parseLosslessJSON, validPulseId} from '../lib/fileJobs.ts';
 export type FileJobState='pending_dispatch'|'queued'|'running'|'retry_wait'|'cancel_requested'|'succeeded'|'failed'|'quarantined'|'cancelled'|'expired'|'revoked';
@@ -26,9 +27,9 @@ export function fileJobPath(well:string,job?:string):string {
 const options=(signal?:AbortSignal)=>({signal,transformResponse:[parseLosslessJSON]});
 export const fileJobsApi={
  capabilities:async(signal?:AbortSignal)=>(await apiClient.get<FileCapabilities>('/api/v1/file-check-capabilities',options(signal))).data,
- submit:async(well:string,file:File,spec:FileParseSpec,key:string,signal?:AbortSignal)=>{const data=new FormData();data.append('request_id',key);data.append('parse_spec',JSON.stringify(spec));data.append('file',file);return(await apiClient.post<FileJobStatus>(fileJobPath(well),data,{...options(signal),headers:{'Content-Type':'multipart/form-data'}})).data;},
+ submit:async(well:string,file:File,spec:FileParseSpec,key:string,signal?:AbortSignal,uaHeaders?:Record<string,string>)=>{const data=new FormData();data.append('request_id',key);data.append('parse_spec',JSON.stringify(spec));data.append('file',file);return(await apiClient.post<FileJobStatus>(fileJobPath(well),data,{...options(signal),headers:{...uaHeaders,'Content-Type':'multipart/form-data'}})).data;},
  list:async(well:string,before?:string,signal?:AbortSignal)=>(await apiClient.get<FileJobPage>(fileJobPath(well),{...options(signal),params:{before}})).data,
  status:async(well:string,job:string,signal?:AbortSignal)=>(await apiClient.get<FileJobStatus>(fileJobPath(well,job),options(signal))).data,
- result:async(well:string,job:string,signal?:AbortSignal)=>(await apiClient.get<FileJobResult>(`${fileJobPath(well,job)}/result`,options(signal))).data,
+ result:async(well:string,job:string,signal?:AbortSignal,headers?:Record<string,string>)=>(await apiClient.get<FileJobResult>(`${fileJobPath(well,job)}/result`,{...options(signal),...uaHeadersOptions(headers)})).data,
  cancel:async(well:string,job:string,revision:number,signal?:AbortSignal)=>(await apiClient.post<FileJobStatus>(`${fileJobPath(well,job)}/cancel`,{revision},options(signal))).data,
 };

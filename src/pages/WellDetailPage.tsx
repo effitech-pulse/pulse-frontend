@@ -1,3 +1,5 @@
+import {recordUAUse} from '@/lib/uaIntents';
+import {useUAView} from '@/hooks/useUA';
 import type {Complication} from '@/api/types';
 import {reportColumns,localReport} from '@/lib/tableReport';
 import {EquipmentPassportPanel} from '@/components/equipment/EquipmentPassportPanel';
@@ -35,6 +37,7 @@ export function WellDetailPage() {
   const selectedRun=Number(search.get('run_id')) || undefined;
   const well = useWell(wellId);
   const {can}=useAuth();
+  useUAView('well_card',!!well.data&&!well.isLoading&&!well.error);
   const complications = useWellComplications(wellId);
   const classification = useQuery({
     queryKey: ['well', wellId, 'classification'],
@@ -94,6 +97,7 @@ export function WellDetailPage() {
         activeKey={activeTab}
         destroyInactiveTabPane={false}
         onChange={tab => {
+          recordUAUse('well_card.open_tab');
           const next = new URLSearchParams(search);
           next.set('tab', tab);
           navigate({ pathname: location.pathname, search: next.toString(), hash: location.hash }, {state:location.state});
@@ -158,11 +162,11 @@ export function WellDetailPage() {
               </div>
             ),
           },
-          { key: 'telemetry', disabled:!can('telemetry.read'), label: 'Телеметрия', children: can('telemetry.read') && well.data ? <TelemetryWorkspace key={wellId} wellId={String(wellId)} /> : <PageSpin loading={well.isLoading} error={well.error}><span /></PageSpin> },
+          { key: 'telemetry', disabled:!can('telemetry.read'), label: 'Телеметрия', children: can('telemetry.read') && well.data ? <TelemetryWorkspace key={wellId} wellId={String(wellId)} visible={activeTab==='telemetry'} /> : <PageSpin loading={well.isLoading} error={well.error}><span /></PageSpin> },
           { key: 'checks', disabled:!can('checks.read')&&!can('filechecks.read'), label: 'Проверки', children: <ManualChecks key={exactWellId} wellId={exactWellId} periodEnabled={Number(wellId)>0} /> },
           { key: 'failures', disabled:!can('incidents.read'), label: 'Отказы', children: <IncidentsTab wellId={wellId} /> },
           { key: 'history', disabled:!(can('wells.history.read')||can('work_records.read')), label: 'История', children: <WellHistoryWorkspace key={exactWellId} wellId={exactWellId} /> },
-          { key: 'equipment', disabled:!can('equipment_passports.read'), label: 'Оборудование', children: <EquipmentPassportPanel key={exactWellId} wellId={exactWellId} /> },
+          { key: 'equipment', disabled:!can('equipment_passports.read'), label: 'Оборудование', children: <EquipmentPassportPanel key={exactWellId} wellId={exactWellId} visible={activeTab==='equipment'} /> },
           { key: 'details', label: 'Сведения', children: (
             <div className="pulse-stack">
               <Card title="Паспорт скважины">

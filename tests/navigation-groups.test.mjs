@@ -12,12 +12,13 @@ function nodes(value, result = []) {
 }
 const admin = {...legacyAuth('admin').principal, mechanism: 'session'};
 const modern = keys => ({...admin, access_model: 'rbac_v1', permission_keys: keys});
-function layout(path = '/', principal = admin) {
+function layout(path = '/', principal = admin, capabilities = null) {
   const [pathname, search = ''] = path.split('?');
   const {AppLayout} = loadDependency('@/components/layout/AppLayout', parent, {
     react: {...React, useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}], useRef: value => ({current: value}), useEffect() {}},
     antd: {Button: 'Button', Layout: Object.assign(() => null, {Header: 'Header', Content: 'Content'}), Menu: 'Menu', Space: 'Space', Spin: 'Spin', Tooltip: 'Tooltip', Result: 'Result'},
     'react-router-dom': {Link: 'Link', Outlet: 'Outlet', useLocation: () => ({pathname, search: search ? `?${search}` : '', key: path}), useNavigate: () => () => {}},
+    '@/hooks/useUA': {useUA:()=>({capabilities})},
     '@/auth/AuthProvider': {useAuth: () => ({principal})},
     '@/theme/ThemeProvider': {useTheme: () => ({dark: false, toggle() {}})},
     './WorkspaceMenu': {WorkspaceProfile: 'Profile'},
@@ -77,4 +78,12 @@ test('denied route metadata remains available even when its navigation group is 
   assert.deepEqual(labels(tree), ['Управление']);
   assert.equal(tree.find(node => node.props.className === 'app-breadcrumb').props.children.join(''), 'Контроль фонда / Аналитика');
   assert.equal(tree.find(node => node.type === 'Result').props.status, '403');
+});
+
+test('UA navigation uses current capabilities and employee work does not follow personal grant',()=>{
+ const on={enabled:true,reason:'enabled'},off={enabled:false,reason:'permission_required'};
+ const caps={tasks:on,self_history:off,self_usage:off,manager_work:off,manager_usage:off};
+ const items=menus(layout('/work',modern(['ua.tasks.self']),caps)).flatMap(menu=>menu.props.items.map(item=>item.key));
+ assert.ok(items.includes('/work'));assert.ok(!items.includes('/work/team'));
+ const granted=menus(layout('/work/team',modern(['ua.work.employee.read']),{...caps,manager_work:on})).flatMap(menu=>menu.props.items.map(item=>item.key));assert.ok(granted.includes('/work/team'));
 });

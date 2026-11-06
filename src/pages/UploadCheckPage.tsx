@@ -1,3 +1,4 @@
+import {useUAView} from '@/hooks/useUA';
 import { Alert, Button, Card, Spin, Typography, Upload } from 'antd';
 import { useRef, useState } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
@@ -66,7 +67,8 @@ export function FileCheckResult({ result }: { result: UploadResult }) {
 
 export function UploadCheckPage(){
   const capability=useFileCapabilities();
-  const {privateBlocked}=useAuth();
+  const {privateBlocked,can}=useAuth();
+  useUAView('checks',!privateBlocked&&!capability.isLoading&&(capability.enabled?can('filechecks.run'):can('filechecks.legacy.run')));
   const durableOpened=useRef(false);
   if(capability.enabled)durableOpened.current=true;
   if(privateBlocked)return <Alert type="warning" message="Проверка недоступна"/>;

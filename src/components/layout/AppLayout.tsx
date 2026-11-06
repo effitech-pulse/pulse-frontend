@@ -1,3 +1,4 @@
+import {useUA} from '@/hooks/useUA';
 import { Button, Layout, Menu, Space, Spin, Tooltip, Result } from 'antd';
 import { Fragment, Suspense, useEffect, useRef, useState, type RefObject } from 'react';
 import { ApartmentOutlined, BarChartOutlined, ControlOutlined, DashboardOutlined, AuditOutlined, CalculatorOutlined, FileSearchOutlined, AlertOutlined, ApiOutlined, BulbOutlined, MoonOutlined, UserOutlined, SettingOutlined, MenuOutlined, CloseOutlined } from '@ant-design/icons';
@@ -18,6 +19,11 @@ const NAVIGATION_GROUPS = [
     { key: '/ml-risk', icon: <AlertOutlined />, label: <Link to="/ml-risk">Тревоги</Link>, title: 'Тревоги' },
     { key:'/operating-reports',icon:<ControlOutlined/>,label:<Link to="/operating-reports">Эксплуатация</Link>,title:'Эксплуатация' },
     { key: '/analytics', icon: <BarChartOutlined />, label: <Link to="/analytics">Аналитика</Link>, title: 'Аналитика' },
+  ]},
+  {key:'work',label:'Работа в Pulse',items:[
+    {key:'/work',icon:<SettingOutlined/>,label:<Link to="/work">Моя работа</Link>,title:'Моя работа'},
+    {key:'/work/team',icon:<SettingOutlined/>,label:<Link to="/work/team">Работа сотрудников</Link>,title:'Работа сотрудников'},
+    {key:'/product/usage',icon:<SettingOutlined/>,label:<Link to="/product/usage">Использование Pulse</Link>,title:'Использование Pulse'},
   ]},
   {key:'history', label:'Проверки и история', items:[
     { key: '/upload-check', icon: <FileSearchOutlined />, label: <Link to="/upload-check">Проверка файла</Link>, title: 'Проверка файла' },
@@ -48,6 +54,7 @@ export function NavigationToggle({collapsed, onToggle, buttonRef}: {collapsed:bo
 
 export function AppLayout({supersetPilotEnabled = false}: {supersetPilotEnabled?: boolean}) {
   const { principal } = useAuth();
+  const ua=useUA();
   const location = useLocation(), navigate = useNavigate();
   const { dark, toggle } = useTheme();
   const eventsOpen = location.pathname === '/notifications';
@@ -113,7 +120,7 @@ export function AppLayout({supersetPilotEnabled = false}: {supersetPilotEnabled?
     : ITEMS.map(i => i.key).filter(k => k !== '/' && location.pathname.startsWith(k)).sort((a,b) => b.length-a.length)[0] ?? '/';
   const title = eventsOpen ? 'Уведомления' : eventRoute ? 'История событий' : location.pathname.startsWith('/telemetry/') ? 'Телеметрия' : location.pathname.startsWith('/wells/') ? 'Карточка скважины' : ITEMS.find(i => i.key === selectedKey)?.title;
   const group = NAVIGATION_GROUPS.find(group=>group.items.some(item=>item.key===selectedKey))?.label;
-  const visibleGroups = NAVIGATION_GROUPS.map(group=>({...group,items:group.items.filter(item=>routeAccess(principal,item.key))})).filter(group=>group.items.length>0);
+  const visibleGroups = NAVIGATION_GROUPS.map(group=>({...group,items:group.items.filter(item=>routeAccess(principal,item.key)&&(item.key==='/product/usage'?ua.capabilities?.product?.enabled===true:item.key==='/work'?!!ua.capabilities&&(ua.capabilities.tasks.enabled||ua.capabilities.self_history.enabled||ua.capabilities.self_usage.enabled):item.key==='/work/team'?!!ua.capabilities&&(ua.capabilities.manager_work.enabled||ua.capabilities.manager_usage.enabled):true))})).filter(group=>group.items.length>0);
   return <NotificationsPrivateContext.Provider value={{blocked:notifications.blocked,block:notifications.controller.deny,recheck:notifications.controller.refresh}}><NotificationNavigation.Provider value={{back:returnToNotifications,remember:id=>{sourceAction.current=id;},focusTarget:heading=>heading?.focus()}}><Layout hasSider className={`pulse-app${!mobile && collapsed?' app-navigation-compact':''}${overlayOpen?' app-mobile-navigation-open':''}`} >
     {overlayOpen && <button className="app-nav-backdrop" aria-label="Закрыть навигацию" tabIndex={-1} onClick={closeNavigation} />}
     <aside ref={navigationPanel} className="app-sidebar" aria-label="Навигация" role={overlayOpen?'dialog':undefined} aria-modal={overlayOpen||undefined} aria-hidden={mobile&&!overlayOpen?true:undefined} onKeyDown={event=>{

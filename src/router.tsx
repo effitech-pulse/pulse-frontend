@@ -4,6 +4,10 @@ import { AppLayout } from '@/components/layout/AppLayout';
 
 // Lazy pages → каждый экран в своём чанке (antd/charts грузятся по требованию).
 const OperatingReportsPage=lazy(()=>import('@/pages/OperatingReportsPage').then(m=>({default:m.OperatingReportsPage})));
+const ProductUsagePage=lazy(()=>import('@/pages/ProductUsagePage').then(m=>({default:m.ProductUsagePage})));
+const WorkPage=lazy(()=>import('@/pages/WorkPage').then(m=>({default:m.WorkPage})));
+const TeamWorkPage=lazy(()=>import('@/pages/TeamWorkPage').then(m=>({default:m.TeamWorkPage})));
+const UATaskPage=lazy(()=>import('@/pages/UATaskPage').then(m=>({default:m.UATaskPage})));
 const Dashboard = lazy(() => import('@/pages/Dashboard').then((m) => ({ default: m.Dashboard })));
 // Список скважин теперь — вкладка внутри «Структуры добычи» (StructurePage).
 const WellEventRoute = lazy(() => import('@/pages/WellEventRoute').then(m => ({default:m.WellEventRoute})));
@@ -51,6 +55,10 @@ export const router = createBrowserRouter([
     element: <AppLayout supersetPilotEnabled={supersetPilotEnabled} />,
     children: [
       { index: true, element: <Dashboard /> },
+      {path:'product/usage',element:<ProductUsagePage/>},
+      {path:'work',element:<WorkPage/>},
+      {path:'work/team',element:<TeamWorkPage/>},
+      {path:'work/tasks/:id',element:<UATaskPage/>},
       { path: 'wells', element: <Navigate to="/structure" replace /> },
       { path:'wells/:wellId/alerts/:alertId',element:<NotificationAlertPage/> },
       { path: 'wells/:wellId', element: <WellEventRoute /> },

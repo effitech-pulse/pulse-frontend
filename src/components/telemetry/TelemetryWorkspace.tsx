@@ -1,4 +1,6 @@
 import {readTelemetrySelection} from '@/lib/reportSelection';
+import {recordUAUse,uaOperationHeaders} from '@/lib/uaIntents';
+import {useUAView} from '@/hooks/useUA';
 import {serverColumns,serverReport} from '@/lib/tableReport';
 import {LocalEntityTable} from '@/components/common/LocalEntityTable';
 import {useAuth} from '@/auth/AuthProvider';
@@ -21,7 +23,7 @@ import {dailySettings, dailySearch, type DailyPeriod} from '@/lib/dailyFlow';
 
 const { RangePicker } = DatePicker;
 type View = 'channels' | 'combined' | 'compare' | 'table';
-export function TelemetryWorkspace({wellId}:{wellId:string}) {
+export function TelemetryWorkspace({wellId,visible=true}:{wellId:string;visible?:boolean}) {
  const [search]=useSearchParams();const location=useLocation();const navigate=useNavigate();const {privateEpoch}=useAuth();
  const settings=dailySettings(search);
  const dailyStart=search.get('daily_start'),dailyEnd=search.get('daily_end'),dailyDataset=search.get('daily_dataset');
@@ -29,9 +31,9 @@ export function TelemetryWorkspace({wellId}:{wellId:string}) {
  function change(next:{mode:'daily'|'parameters';period:DailyPeriod}) {navigate({pathname:location.pathname,search:`?${dailySearch(search,next)}`,hash:location.hash},{state:location.state});}
  return <><div className="daily-mode"><DailyChoice label="Режим телеметрии" value={settings.mode} options={[{value:'parameters',label:'Параметры'},{value:'daily',label:'Суточный дебит'}]} onChange={mode=>change({...settings,mode})}/></div>
   <DailyFlowPanel pinned={pinned} key={`${wellId}:${privateEpoch}`} wellId={wellId} active={settings.mode==='daily'} period={settings.period} onPeriod={period=>change({...settings,period})} onParameters={()=>change({...settings,mode:'parameters'})}/>
-  <div hidden={settings.mode!=='parameters'}><ParametersWorkspace key={`${wellId}:${privateEpoch}`} wellId={wellId} isVisible={settings.mode==='parameters'}/></div></>;
+  <div hidden={settings.mode!=='parameters'}><ParametersWorkspace key={`${wellId}:${privateEpoch}`} wellId={wellId} isVisible={settings.mode==='parameters'} analyticsVisible={visible}/></div></>;
 }
-function ParametersWorkspace({ wellId,isVisible }: { wellId: string;isVisible:boolean }) {
+function ParametersWorkspace({ wellId,isVisible,analyticsVisible=true }: { wellId: string;isVisible:boolean;analyticsVisible?:boolean }) {
   const {can,capturePrivate}=useAuth();
   const { message } = App.useApp(); const client = useQueryClient();
   const [search] = useSearchParams();
@@ -62,7 +64,7 @@ function ParametersWorkspace({ wellId,isVisible }: { wellId: string;isVisible:bo
         request.current = {period:key, id:id ?? crypto.randomUUID()};
         try { sessionStorage.setItem(key, request.current.id); } catch { /* повтор в текущей вкладке сохраняется в ref */ }
       }
-      const saved = await integrationsApi.createCheck(wellId, start, end, request.current.id);
+      const saved = await integrationsApi.createCheck(wellId, start, end, request.current.id,uaOperationHeaders('checks.submit_period',request.current.id));
       if(!ticket.current())return;
       setScore(saved);
       await Promise.all([client.invalidateQueries({queryKey:['manual-checks', wellId]}),client.invalidateQueries({queryKey:['table',`manual-checks-${wellId}`]})]);
@@ -90,6 +92,7 @@ function ParametersWorkspace({ wellId,isVisible }: { wellId: string;isVisible:bo
   },[search.get('telemetry_selection')]);
   const query = useQuery({ enabled:isVisible && can('telemetry.read'), queryKey: ['telemetry', wellId, period[0].toISOString(), period[1].toISOString()], queryFn: () => integrationsApi.telemetry(wellId, period[0].toISOString(), period[1].toISOString()), refetchInterval: isVisible ? refreshSeconds * 1000 : false });
   const other = useQuery({ queryKey: ['telemetry', wellId, compare[0].toISOString(), compare[1].toISOString()], queryFn: () => integrationsApi.telemetry(wellId, compare[0].toISOString(), compare[1].toISOString()), enabled: isVisible && can('telemetry.read') && view === 'compare' });
+  useUAView('telemetry',analyticsVisible&&isVisible&&can('telemetry.read')&&!!query.data&&!query.isLoading&&!query.isError);
   const live = query.data?.points ?? [];
   const otherPoints = other.data?.points ?? [];
   const modelReady = live.length > 1 && Date.parse(live[live.length-1].timestamp)-Date.parse(live[0].timestamp) >= 30*86400000;
@@ -107,14 +110,14 @@ function ParametersWorkspace({ wellId,isVisible }: { wellId: string;isVisible:bo
   const visibleRows = subset(live);
   const [displayA, displayB] = alignComparison(live, otherPoints, alignment, [[period[0].toISOString(), live.at(-1)?.timestamp ?? period[1].toISOString()], [compare[0].toISOString(), compare[1].toISOString()]]);
   const chart = (ps: Measurement[], keys = active, shared = false) => <TelemetryChart points={ps} selected={keys} normalized={view !== 'channels' && normalized} dual={normalization === 'dual' && units.length === 2} elapsed={view === 'compare' && alignment === 'elapsed'} zoom={zoom} onZoom={setZoom} cursor={cursor} onCursor={setCursor} sharedBounds={shared && commonAxes ? commonBounds : undefined} />;
-  const periodControl = (value: typeof period, onChange: (v: typeof period) => void) => <RangePicker showTime format="DD.MM.YYYY HH:mm" value={value} allowClear={false} onChange={v => { if (v?.[0] && v[1]) { setLiveMode(false); onChange([v[0], v[1]]); } }} />;
+  const periodControl = (value: typeof period, onChange: (v: typeof period) => void) => <RangePicker showTime format="DD.MM.YYYY HH:mm" value={value} allowClear={false} onChange={v => { if (v?.[0] && v[1]) { recordUAUse('telemetry.apply'); setLiveMode(false); onChange([v[0], v[1]]); } }} />;
   const exportA = subset(view === 'compare' ? displayA : live).filter(p => Object.keys(p.values).length), exportB = view === 'compare' ? subset(displayB).filter(p => Object.keys(p.values).length) : [];
   const exportNow = async () => { setBusy(true); try { await exportTelemetry([...exportA, ...exportB], active, format, view === 'compare' ? [...exportA.map(() => 'A'), ...exportB.map(() => 'B')] : undefined); setExportOpen(false); } catch (e) { message.error(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); } };
   // Mode hiding retains the modal; only deliberate close/success resets its draft.
   function closeImport(){setImportOpen(false);setImportGeneration(generation=>generation+1);}
   return <div className="pulse-stack">
     <div className="pulse-toolbar">
-      <Segmented aria-label="Вид телеметрии" value={view === 'channels' ? 'combined' : view} onChange={v => setView(v as View)} options={[{ value: 'combined', label: 'График' }, { value: 'compare', label: 'Сравнение' }, { value: 'table', label: 'Таблица' }]} />
+      <Segmented aria-label="Вид телеметрии" value={view === 'channels' ? 'combined' : view} onChange={v => {if(v==='compare')recordUAUse('telemetry.compare');setView(v as View);}} options={[{ value: 'combined', label: 'График' }, { value: 'compare', label: 'Сравнение' }, { value: 'table', label: 'Таблица' }]} />
       <Space><Switch checked={liveMode} onChange={setLiveMode} checkedChildren="Онлайн" unCheckedChildren="Архив" aria-label="Автообновление периода" /><Button icon={<SettingOutlined />} onClick={() => setSettings(true)}>Настройки</Button><Dropdown menu={{ items: [{key:'import',label:'Импорт файла',disabled:!can('telemetry.import')}, {key:'export',label:'Экспорт выбранного интервала',disabled:!active.length || !live.length}, {key:'model',label:scoring ? 'Проверка моделью…' : 'Проверить моделью (от 30 суток)',disabled:!can('checks.run') || !modelReady || query.data?.truncated || scoring}, {key:'save',label:'Сохранить набор каналов'}, {key:'reset',label:'Сбросить масштаб'}], onClick: ({key}) => { if(key==='model' && can('checks.run')) { void runCheck(); } if(key==='import' && can('telemetry.import')) setImportOpen(true); if(key==='export') setExportOpen(true); if(key==='reset') setZoom([0,1]); if(key==='save') { try { localStorage.setItem(`pulse-telemetry-view-${wellId}`,JSON.stringify({selected})); message.success('Набор каналов сохранён'); } catch { message.error('Не удалось сохранить набор'); } } } }} trigger={['click']}><Button aria-label="Действия с телеметрией" icon={<MoreOutlined />} /></Dropdown></Space>
     </div>
     {query.isError && <Alert type="error" message={toApiError(query.error).message} action={<Button onClick={() => query.refetch()}>Повторить</Button>} />}
@@ -137,7 +140,7 @@ function ParametersWorkspace({ wellId,isVisible }: { wellId: string;isVisible:bo
     <Slider range min={0} max={1000} value={[zoom[0] * 1000, zoom[1] * 1000]} onChange={v => { if (Array.isArray(v) && v[1] - v[0] >= 2) setZoom([v[0] / 1000, v[1] / 1000]); }} aria-label="Временной интервал графика" />
     <Typography.Text type="secondary">Выделите участок мышью · колесо — масштаб · двойной щелчок или Escape — сброс · пропуски не интерполируются</Typography.Text>
     <Drawer title="Настройки графика" open={isVisible && settings} onClose={() => setSettings(false)} width={420}><div className="pulse-stack"><Typography.Text>Размещение каналов</Typography.Text><Radio.Group value={view === 'channels' ? 'channels' : 'combined'} onChange={e => setView(e.target.value)} options={[{value:'combined',label:'Один график'},{value:'channels',label:'По отдельности'}]} /><Typography.Text>Шкала значений</Typography.Text><Select value={normalization} onChange={setNormalization} options={[{value:'raw',label:'Исходные единицы'},{value:'relative',label:'Изменение от начала, %'},{value:'dual',label:'Две оси Y',disabled:units.length!==2}]} /><Typography.Text>Обновление данных</Typography.Text><Select value={refreshSeconds} onChange={setRefreshSeconds} options={[{value:5,label:'Каждые 5 секунд'},{value:60,label:'Раз в минуту'},{value:900,label:'Раз в 15 минут'}]} /><Typography.Text type="secondary">Интервал опроса интерфейса. Частота сбора настраивается у источника в разделе «Интеграции».</Typography.Text></div></Drawer>
-    <Drawer title="Параметры телеметрии" open={isVisible && picker} onClose={() => setPicker(false)} width={480} extra={<Button onClick={() => setPicker(false)} type="primary">Применить</Button>}><Checkbox.Group value={selected} onChange={v => setSelected(v as string[])}><div className="pulse-stack">{[...new Set(channels.map(c => c.group))].map(group => <div key={group}><Typography.Title level={5}>{group}</Typography.Title><div className="pulse-stack">{channels.filter(c => c.group === group).map(c => <Checkbox value={c.key} key={c.key}>{c.label} · {c.unit}</Checkbox>)}</div></div>)}</div></Checkbox.Group></Drawer>
+    <Drawer title="Параметры телеметрии" open={isVisible && picker} onClose={() => setPicker(false)} width={480} extra={<Button onClick={() => {recordUAUse('telemetry.apply');setPicker(false);}} type="primary">Применить</Button>}><Checkbox.Group value={selected} onChange={v => setSelected(v as string[])}><div className="pulse-stack">{[...new Set(channels.map(c => c.group))].map(group => <div key={group}><Typography.Title level={5}>{group}</Typography.Title><div className="pulse-stack">{channels.filter(c => c.group === group).map(c => <Checkbox value={c.key} key={c.key}>{c.label} · {c.unit}</Checkbox>)}</div></div>)}</div></Checkbox.Group></Drawer>
     <Modal title="Импорт телеметрии" open={isVisible && importOpen} onCancel={closeImport} footer={null} width={1100}><ImportTelemetry key={importGeneration} onImport={async ps => { if (ps.some(p => p.well_id !== wellId)) throw new Error(`В файле есть другие скважины. Для этой карточки нужен ID Pulse ${wellId}`); await integrationsApi.ingest(ps); await client.invalidateQueries({ queryKey: ['telemetry', wellId] }); closeImport(); }} /></Modal>
     <Modal title="Экспорт выбранной телеметрии" open={isVisible && exportOpen} onCancel={() => setExportOpen(false)} onOk={exportNow} confirmLoading={busy} okText="Скачать файл"><div className="pulse-stack"><Alert type="info" message={`${active.length} каналов · ${exportA.length} строк периода A${view === 'compare' ? ` и ${exportB.length} строк периода B` : ''}`} description="Исходные значения, UTC в ISO 8601, качество и метка периода. Выгружается выделенный интервал." /><Select value={format} onChange={setFormat} options={[{ value: 'csv', label: 'CSV' }, { value: 'xlsx', label: 'Excel (.xlsx)' }, { value: 'parquet', label: 'Parquet' }]} /></div></Modal>
   </div>;

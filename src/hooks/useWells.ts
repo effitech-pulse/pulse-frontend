@@ -1,3 +1,4 @@
+import {recordUAUse,uaIntentHeaders} from '../lib/uaIntents';
 import {guardTablePage} from '@/lib/tableTransport';
 import {useAuth} from '@/auth/AuthProvider';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -17,7 +18,7 @@ export const useUpdateWell = () => {
   const qc = useQueryClient();
   const { message } = App.useApp();
   return useMutation({
-    mutationFn: ({ id, data }: { id: number|string; data: WellUpdate }) => {if(!can('wells.update'))throw new Error('Недостаточно прав');return wellsApi.update(id, data);},
+    mutationFn: ({ id, data }: { id: number|string; data: WellUpdate }) => {if(!can('wells.update'))throw new Error('Недостаточно прав');return wellsApi.update(id, data,uaIntentHeaders(recordUAUse('well_card.save_metadata')));},
     onSuccess: () => {
       message.success('Сохранено');
       qc.invalidateQueries({ queryKey: ['wells'] });

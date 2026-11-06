@@ -1,3 +1,4 @@
+import {UAProvider} from '@/hooks/useUA';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -26,7 +27,7 @@ createRoot(rootElement).render(
     <ThemeProvider>
       <AntApp>
         <QueryClientProvider client={queryClient}>
-          <AuthProvider><FundFiltersProvider><RouterProvider router={router} /></FundFiltersProvider></AuthProvider>
+          <AuthProvider><UAProvider><FundFiltersProvider><RouterProvider router={router} /></FundFiltersProvider></UAProvider></AuthProvider>
         </QueryClientProvider>
       </AntApp>
     </ThemeProvider>

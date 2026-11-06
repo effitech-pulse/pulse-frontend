@@ -1222,3 +1222,22 @@ filter имеет приоритет. Новые ссылки сохраняют
 Standalone общее N и повторный footer таблицы убраны; четыре state metrics/coverage
 сохранены. Согласование designer/architect опирается на прежний Pulse kit;
 новой live Figma композиции и backend/grant миграций в FE нет.
+## UA · Task 9 · 04.11.2026
+
+Реализованы `/work` и `/work/team` с заданиями/доступными результатами и деталь `/work/tasks/:id`. Figma источники: My Light `1321:8357`, Dark `1322:14010`; Team Light `1321:8528`, Dark `1322:14181`; task/form/history states Light `1321:8962`, Dark `1322:14615`; create `1321:8991`, complete `1321:9017`, reason/due/reassign `1321:9031`; policy `1321:9204`. Существующие sidebar208/rail64/header, theme tokens и PulseTable остаются общими.
+
+Новый typed client читает current capabilities/policy, разрешённый employee directory, task history и exact source readers. Формы используют server actions и обязательную заметку без доступного результата. Lost-response retry сохраняет UUID/payload; 409 не подставляет новую revision автоматически. Private epoch и UA generation очищают память/формы, отменяют запросы и отбрасывают поздние ответы. Q1 `check_id` имеет существующий вид `q1_<32 lower hex>`; file review читает bare hex job и точную decimal review revision. Source receipts не получают расширенных прав через UA.
+
+Проверка браузера выполнена с синтетическими перехваченными HTTP-ответами: начало, обязательная заметка, конфликт/сохранение draft/retry UUID; Light/Dark1440, manager1024, mobile390/320 без page overflow. Это проверка frontend и визуальных состояний; она не подтверждает работоспособность backend, реальные grants, PostgreSQL, source ACL или end-to-end приёмку. Полный pixel/WCAG gate всех состояний и 200% zoom остаётся отдельной проверкой с настоящим API. Временные scripts/screenshots хранятся у координатора вне product checkout.
+
+Task 10 отдельно добавляет usage-инструментацию, self/manager usage, `/product/usage` и feedback. Персональный экспорт UA отсутствует; существующие table/export/copy источников не менялись. Независимое frontend-review всего итогового scope назначает координатор после обоих этапов.
+
+## UA · Task10 implementation handoff · 04.11.2026
+
+Добавлены self/manager usage, product report и явный feedback по утверждённому scoped Figma package. Product Light/Dark `1321:8720`/`1322:14373`; summary `1321:9103`; feedback contact off/on/closed `1321:9168`/`1321:9189`/`1321:9198`. Переиспользуются общий PulseTable и theme; UA не получает export/report registry entry. Outcome-панель выбирает функцию локально, без нового server среза.
+
+Instrumentation подключена к именованным source handlers и optional explicit headers; generic HTTP interceptor/route observer отсутствуют. View hook учитывает только успешно загруженное видимое основное содержимое, сохраняет opening identity при рендерах. Token и события живут в памяти, уходят при private epoch/generation/offline/hidden/dispose; retry сохраняет event/intent IDs и исходный domain request_id. Очередь ограничена100/20/2s и тремя retry2/5/15s. Потери возможны и не превращаются в «0 использований» или source success. Глобальный next-read bridge удалён после review: query/cache-driven navigation и Apply учитывают UI-use без attribution произвольному фоновому запросу. Только явно переданные headers конкретной операции связывают read outcome; фиктивных GET нет.
+
+Синтетический Playwright browser run проверил7/28/90/server UTC window, suppression/low_use/insufficient, contact off/null и on/required validation, close/contact removal, Light/Dark1440,390/320 без page overflow и never-collected self summary. Снимки — во внешних артефактах координатора; реальные API/grants/PG/source outcomes и полный keyboard/contrast/reduced-motion/zoom matrix не объявляются принятыми. Единое независимое frontend review и реальная связка принадлежат общему Task11. Точный diff и source-level команды — в отчёте Task10 у координатора.
+
+Исправления UA review FE01–08: readiness видимого содержимого, purpose/cursor справочников, единое завершение по receipt и постоянный recovery, типизированные retry/restart списка/истории, explicit period A/B Apply, единственный main. Строка product table использует native45px геометрию с44px областью нажатия; исходы размещены компактными адаптивными колонками. Self-check и оставшиеся real API/visual ограничения описаны во внешнем frontend-fixes report; scoped recheck reviewer ещё требуется.

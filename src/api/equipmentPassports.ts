@@ -34,13 +34,13 @@ const ROOT='/api/v1/equipment-passports';
 const wellPath=(id:string)=>`/api/v1/wells/${encodeURIComponent(id)}/equipment-passport`;
 export const readEquipmentPassport=(wellId:string,signal?:AbortSignal)=>apiClient.get<PassportView>(wellPath(wellId),{signal}).then(r=>r.data);
 export const readEquipmentPassportHistory=(wellId:string,request:TablePageRequest,signal?:AbortSignal)=>getTablePage<PassportEvent>(`${wellPath(wellId)}/history`,request,signal);
-export const prepareEquipmentPassport=(input:PassportChangeSet,signal?:AbortSignal)=>apiClient.post<PassportPreview>(`${ROOT}/previews`,input,{signal}).then(r=>r.data);
-export function importEquipmentPassport(file:File,signal?:AbortSignal){const form=new FormData();form.append('file',file);return apiClient.post<PassportPreview>(`${ROOT}/import/previews`,form,{signal,headers:{'Content-Type':undefined}}).then(r=>r.data);}
+export const prepareEquipmentPassport=(input:PassportChangeSet,signal?:AbortSignal,headers?:Record<string,string>)=>apiClient.post<PassportPreview>(`${ROOT}/previews`,input,{signal,headers}).then(r=>r.data);
+export function importEquipmentPassport(file:File,signal?:AbortSignal,uaHeaders?:Record<string,string>){const form=new FormData();form.append('file',file);return apiClient.post<PassportPreview>(`${ROOT}/import/previews`,form,{signal,headers:{...uaHeaders,'Content-Type':undefined}}).then(r=>r.data);}
 export const readEquipmentPassportPreview=(id:string,signal?:AbortSignal)=>apiClient.get<PassportPreview>(`${ROOT}/previews/${encodeURIComponent(id)}`,{signal}).then(r=>r.data);
 export const cancelEquipmentPassportPreview=(id:string,signal?:AbortSignal)=>apiClient.delete(`${ROOT}/previews/${encodeURIComponent(id)}`,{signal}).then(()=>undefined);
-export const commitEquipmentPassport=(input:PassportCommitInput,signal?:AbortSignal)=>apiClient.post<PassportReceipt>(`${ROOT}/previews/${encodeURIComponent(input.preview_id)}/commit`,{digest:input.digest,acknowledge_warnings:input.acknowledge_warnings},{signal,headers:{'Idempotency-Key':input.idempotency_key}}).then(r=>r.data);
+export const commitEquipmentPassport=(input:PassportCommitInput,signal?:AbortSignal,uaHeaders?:Record<string,string>)=>apiClient.post<PassportReceipt>(`${ROOT}/previews/${encodeURIComponent(input.preview_id)}/commit`,{digest:input.digest,acknowledge_warnings:input.acknowledge_warnings},{signal,headers:{...uaHeaders,'Idempotency-Key':input.idempotency_key}}).then(r=>r.data);
 export const readEquipmentPassportReceipt=(id:string,signal?:AbortSignal)=>apiClient.get<PassportReceipt>(`${ROOT}/receipts/${encodeURIComponent(id)}`,{signal}).then(r=>r.data);
 // Axios's JSON transform must not consume binary downloads.
 const blobOptions=(signal?:AbortSignal)=>({signal,responseType:'blob' as const,transformResponse:[(value:Blob)=>value]});
 export const downloadEquipmentPassportTemplate=(wellIds:string[],signal?:AbortSignal)=>apiClient.post<Blob>(`${ROOT}/template`,{well_ids:wellIds},blobOptions(signal)).then(r=>r.data);
-export const exportEquipmentPassports=(input:{well_ids:string[];mode:'current_components'|'history';query?:TableQuery},signal?:AbortSignal)=>apiClient.post<Blob>(`${ROOT}/export`,input,blobOptions(signal)).then(r=>r.data);
+export const exportEquipmentPassports=(input:{well_ids:string[];mode:'current_components'|'history';query?:TableQuery},signal?:AbortSignal,headers?:Record<string,string>)=>apiClient.post<Blob>(`${ROOT}/export`,input,{...blobOptions(signal),headers}).then(r=>r.data);

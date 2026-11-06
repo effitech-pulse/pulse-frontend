@@ -21,6 +21,9 @@ const published={
 };
 const excluded={
  'src/components/operating/OperatingTimeline.tsx':{count:1,reason:'bounded chronological intervals/gaps for selected well; dedicated report XLSX owns the full frozen export'},
+ 'src/components/ua/UAUsageSummary.tsx':{count:1,reason:'private personal usage summary; no personal export under approved policy'},
+ 'src/components/ua/UAProductReport.tsx':{count:1,reason:'closed product query family; no generic export or personal drill-down'},
+ 'src/components/ua/UATaskList.tsx':{count:1,reason:'personal UA task projection; personal export prohibited by approved UA policy'},
  'src/components/access/UserAccessSummary.tsx':{count:1,reason:'saved access snapshot inside account editor; private diagnostic disclosure, not a published report'},
  'src/pages/IntegrationsPage.tsx':{count:2,reason:'mapping profile editor and mapping field input form'},
  'src/components/wells/WellImportModal.tsx':{count:1,reason:'import validation preview'},
