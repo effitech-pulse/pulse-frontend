@@ -25,3 +25,7 @@
 
 /* Same selected/background values as the existing Pulse account and navigation kit. */
 .ua-view,.ua-modal{--pulse-selected:#edf3ff}.ua-modal{--ua-muted:#5c6b7d}.ua-modal .ant-form-item-extra{color:var(--ua-muted)}:root[data-theme='dark'] .ua-view,:root[data-theme='dark'] .ua-modal{--pulse-selected:#1d3455}:root[data-theme='dark'] .ua-modal{--ua-muted:var(--pulse-muted)}.ua-card-footer>.ua-task-avatar{display:flex;width:28px;height:28px;flex:0 0 28px;border-radius:50%;background:var(--pulse-selected)}.ua-modal .ua-meta{color:var(--ua-muted)}
+
+/* Navigation polish: section tabs own their panels; PulseTable owns table geometry. */
+.app-content:has(.ua-product-usage){padding:24px}.ua-section-tabs{min-width:0;width:100%}.ua-section-tabs>.ant-tabs-nav{margin-bottom:24px}.ua-section-tabs>.ant-tabs-content-holder>.ant-tabs-content>.ant-tabs-tabpane-active{display:flex;flex-direction:column;gap:20px;min-width:0}.ua-section-tabs .ua-work-navigation{margin-bottom:4px}.ua-table .ant-select{min-width:0;width:100%}.ua-table .ua-stack{gap:8px}.ua-table .ant-input{width:100%}.ua-table a[data-task-id]{overflow-wrap:anywhere}
+@media(max-width:767px){.app-content:has(.ua-product-usage){padding:16px}.ua-section-tabs>.ant-tabs-nav{margin-bottom:16px}.ua-section-tabs>.ant-tabs-content-holder>.ant-tabs-content>.ant-tabs-tabpane-active{gap:16px}.ua-work-heading>.ant-btn-primary{flex:1 1 100%}.ua-section-tabs .ant-tabs-nav-list{max-width:100%}}

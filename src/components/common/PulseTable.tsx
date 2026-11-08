@@ -31,7 +31,7 @@ type PulseTableControlledQuery<T> = {schema:TableSchema<T>; query:TableQuery; on
 export type PulseTableProps<T> = PulseTablePresentationProps<T> & (
   | ({mode:'local'; rows:T[]; pagination:PulseLocalPagination|false} & PulseTableControlledQuery<T> & PulseTableRefreshProps)
   | ({mode:'server'; page:{items:T[];next_cursor:string|null}; pagination:{canPrevious:boolean;onPrevious:()=>void;onNext:()=>void;kind?:'cursor'}|PulseNumberedServerPagination} & PulseTableControlledQuery<T> & PulseTableRefreshProps)
-  | {mode:'static';rows:T[];rowKey:NonNullable<TableProps<T>['rowKey']>;pagination?:PulseLocalPagination|false;
+  | {mode:'static';controls?:{filters:Record<string,ReactNode>;actions:ReactNode};rows:T[];rowKey:NonNullable<TableProps<T>['rowKey']>;pagination?:PulseLocalPagination|false;
       schema?:never;query?:never;onQueryChange?:never;onRefresh?:never;refreshing?:never;refreshDisabled?:never}
 );
 
@@ -259,7 +259,8 @@ export function PulseTable<T extends object>(props: PulseTableProps<T>) {
   const sourceColumns=columns;
   const exportButton=props.exportSpec?<TableExportButton controller={exporter} disabledReason={auth.privateBlocked?'Сеанс недоступен. Войдите повторно':props.exportDisabledReason??(loading||props.refreshing?'Дождитесь загрузки данных':props.error?'Не удалось загрузить данные. Повторите загрузку':!props.exportSpec.enabled?'Недостаточно прав для экспорта':!filtered.length?'Нет данных для экспорта':columns.some(column=>column.export===undefined)?'Не все колонки отчёта описаны для экспорта':undefined)} disabled={props.exportDisabledReason!==undefined||!props.exportSpec.enabled||auth.privateBlocked||loading||!!props.error||!filtered.length||columns.some(column=>column.export===undefined)}/>:null;
   const first:PulseColumn<T>={key:'pulse-table-first',title:props.serviceHeaderActions??(props.selectionLink?<div className="pulse-table-selection-actions">{exportButton}<CopyTableSelectionButton getLink={props.selectionLink}/></div>:exportButton),width:120,export:false,render:(_,row)=>props.rowActions?<TableActionMenu label={props.rowActionLabel?.(row)??`Действия со строкой ${schema.rowId(row)}`} actions={props.rowActions(row)}/>:null};
-  const utility=props.mode!=='static'||!!props.exportSpec||!!props.rowActions||!!props.selectionLink;
+  const controls=props.mode==='static'?props.controls:undefined;
+ const utility=!!controls||props.mode!=='static'||!!props.exportSpec||!!props.rowActions||!!props.selectionLink;
   const displayColumns:PulseColumn<T>[]=utility?[first,...sourceColumns]:sourceColumns;
   const flexibleIndex=displayColumns.reduce((last,column,index)=>column.export?index:last,-1);
   const tableColumns: ColumnsType<T> = displayColumns.map((column,columnIndex) => {
@@ -274,7 +275,7 @@ export function PulseTable<T extends object>(props: PulseTableProps<T>) {
     const bound=filterKey===false?undefined:filterKey??column.key;
     const fields=props.mode==='static'?[]:schema.fields.filter(field=>field.key===bound);
     const sortLabel=typeof column.title==='string'?column.title:schema.fields.find(field=>field.key===fieldKey)?.label??fieldKey;
-    if(props.mode==='static')return {...base,fixed};
+    if(props.mode==='static'&&!controls)return {...base,fixed};
     const description = active ? `${active.direction === 'asc' ? 'По возрастанию' : 'По убыванию'}, приоритет ${index + 1}` : 'Без сортировки';
     return {key: `heading-${column.key}`, width: flexible?undefined:column.width, fixed,
       title: fieldKey ? <button className="pulse-table-sort" type="button" aria-label={`${sortLabel}. ${description}`}
@@ -285,7 +286,7 @@ export function PulseTable<T extends object>(props: PulseTableProps<T>) {
         const cell = column.onHeaderCell?.(leaf) ?? {};
         return {...cell, className: [cell.className, 'pulse-table-actions-sticky'].filter(Boolean).join(' ')};
       } : column.onHeaderCell, title: <div className="pulse-table-filter-cell" onClick={event => event.stopPropagation()}>
-        {isActions ? actionButtons : <ColumnFilters fields={fields} rows={rows} query={query} onChange={change} />}
+        {controls?(isActions?controls.actions:controls.filters[column.key]):isActions ? actionButtons : <ColumnFilters fields={fields} rows={rows} query={query} onChange={change} />}
       </div>}],
     };
   });
