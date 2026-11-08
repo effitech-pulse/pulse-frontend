@@ -2,7 +2,7 @@ import {UAHelpProvider,UAHelpMenu,UARequiredNotice} from '@/components/ua/UAHelp
 import {useUA} from '@/hooks/useUA';
 import { Button, Layout, Menu, Space, Spin, Tooltip, Result } from 'antd';
 import { Fragment, Suspense, useEffect, useRef, useState, type RefObject } from 'react';
-import { ApartmentOutlined, BarChartOutlined, ControlOutlined, DashboardOutlined, AuditOutlined, CalculatorOutlined, FileSearchOutlined, AlertOutlined, ApiOutlined, BulbOutlined, MoonOutlined, UserOutlined, SettingOutlined, MenuOutlined, CloseOutlined } from '@ant-design/icons';
+import { ApartmentOutlined, BarChartOutlined, ControlOutlined, CarryOutOutlined, TeamOutlined, LineChartOutlined, DashboardOutlined, AuditOutlined, CalculatorOutlined, FileSearchOutlined, AlertOutlined, ApiOutlined, BulbOutlined, MoonOutlined, UserOutlined, SettingOutlined, MenuOutlined, CloseOutlined } from '@ant-design/icons';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { WorkspaceProfile } from './WorkspaceMenu';
 import {routeAccess} from '@/auth/authorization';
@@ -22,9 +22,9 @@ const NAVIGATION_GROUPS = [
     { key: '/analytics', icon: <BarChartOutlined />, label: <Link to="/analytics">Аналитика</Link>, title: 'Аналитика' },
   ]},
   {key:'work',label:'Работа в Pulse',items:[
-    {key:'/work',icon:<SettingOutlined/>,label:<Link to="/work">Моя работа</Link>,title:'Моя работа'},
-    {key:'/work/team',icon:<SettingOutlined/>,label:<Link to="/work/team">Работа сотрудников</Link>,title:'Работа сотрудников'},
-    {key:'/product/usage',icon:<SettingOutlined/>,label:<Link to="/product/usage">Использование Pulse</Link>,title:'Использование Pulse'},
+    {key:'/work',icon:<CarryOutOutlined/>,label:<Link to="/work">Моя работа</Link>,title:'Моя работа'},
+    {key:'/work/team',icon:<TeamOutlined/>,label:<Link to="/work/team">Работа сотрудников</Link>,title:'Работа сотрудников'},
+    {key:'/product/usage',icon:<LineChartOutlined/>,label:<Link to="/product/usage">Использование Pulse</Link>,title:'Использование Pulse'},
   ]},
   {key:'history', label:'Проверки и история', items:[
     { key: '/upload-check', icon: <FileSearchOutlined />, label: <Link to="/upload-check">Проверка файла</Link>, title: 'Проверка файла' },
