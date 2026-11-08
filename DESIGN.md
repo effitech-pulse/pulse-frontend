@@ -494,3 +494,17 @@ Accepted additive Figma1361:9101/9428 (List Light/Dark),1361:9753/9855 (Work mob
 интервал24, статья до760; mobile: оглавление native details над статьёй.
 Локальный Ant Input44, явная очистка, body16/24 и токены темы. Состояния поиска,
 неизвестного адреса и загрузки — [Figma states](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1368-9527).
+
+## HELP · оболочка документации по прежнему образцу · 08.11.2026
+
+Коррекция по образцу business-handbook: справка использует собственные header76,
+sidebar288 с поиском и двумя группами21 статьи и широкую article до1160. Глобальная
+навигация продукта внутри `/help` не отображается; «В приложение» возвращает на `/`
+с прежними проверками доступа. `/help` и `/help/user-guide` сразу показывают статью
+«Начало работы и доступ», `/help/business-guide` — «Назначение системы и границы
+применения», сохраняя URL. Копируется каноническая ссылка показанной статьи.
+Поиск фильтрует sidebar и выводит результаты в документе; очистка возвращает
+содержимое текущего адреса. Используется native system stack образца; Dark —
+существующие semantic токены. Содержание JSON, права, модель поиска и menu
+feedback/policy не менялись. Новый источник: [Figma HELP reference](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1374-9301),
+[mobile390](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1374-9549).

@@ -125,7 +125,7 @@ export function AppLayout({supersetPilotEnabled = false}: {supersetPilotEnabled?
   const title = helpRoute ? 'Справка' : eventsOpen ? 'Уведомления' : eventRoute ? 'История событий' : location.pathname.startsWith('/telemetry/') ? 'Телеметрия' : location.pathname.startsWith('/wells/') ? 'Карточка скважины' : ITEMS.find(i => i.key === selectedKey)?.title;
   const group = NAVIGATION_GROUPS.find(group=>group.items.some(item=>item.key===selectedKey))?.label;
   const visibleGroups = NAVIGATION_GROUPS.map(group=>({...group,items:group.items.filter(item=>routeAccess(principal,item.key)&&(item.key==='/product/usage'?ua.capabilities?.product?.enabled===true:item.key==='/work'?!!ua.capabilities&&(ua.capabilities.tasks.enabled||ua.capabilities.self_history.enabled||ua.capabilities.self_usage.enabled):item.key==='/work/team'?!!ua.capabilities&&(ua.capabilities.manager_work.enabled||ua.capabilities.manager_usage.enabled):true))})).filter(group=>group.items.length>0);
-  return <UAHelpProvider><NotificationsPrivateContext.Provider value={{blocked:notifications.blocked,block:notifications.controller.deny,recheck:notifications.controller.refresh}}><NotificationNavigation.Provider value={{back:returnToNotifications,remember:id=>{sourceAction.current=id;},focusTarget:heading=>heading?.focus()}}><Layout hasSider className={`pulse-app${!mobile && collapsed?' app-navigation-compact':''}${overlayOpen?' app-mobile-navigation-open':''}`} >
+  return <UAHelpProvider><NotificationsPrivateContext.Provider value={{blocked:notifications.blocked,block:notifications.controller.deny,recheck:notifications.controller.refresh}}><NotificationNavigation.Provider value={{back:returnToNotifications,remember:id=>{sourceAction.current=id;},focusTarget:heading=>heading?.focus()}}>{helpRoute?<div className="help-docs-host"><UARequiredNotice/><Suspense fallback={<div role="status">Загрузка справки…</div>}>{forbidden?<Result status="403" title="Доступ ограничен"/>:<Outlet context={{notifications,helpRouteEnabled,helpActions:<UAHelpMenu/>}}/>}</Suspense></div>:<Layout hasSider className={`pulse-app${!mobile && collapsed?' app-navigation-compact':''}${overlayOpen?' app-mobile-navigation-open':''}`} >
     {overlayOpen && <button className="app-nav-backdrop" aria-label="Закрыть навигацию" tabIndex={-1} onClick={closeNavigation} />}
     <aside ref={navigationPanel} className="app-sidebar" aria-label="Навигация" role={overlayOpen?'dialog':undefined} aria-modal={overlayOpen||undefined} aria-hidden={mobile&&!overlayOpen?true:undefined} onKeyDown={event=>{
       if(!overlayOpen)return;
@@ -159,5 +159,5 @@ export function AppLayout({supersetPilotEnabled = false}: {supersetPilotEnabled?
         <UARequiredNotice/><Suspense fallback={<div className="app-loading"><Spin size="large" /></div>}>{forbidden?<Result status="403" title="Доступ ограничен" />:<Outlet context={{notifications,helpRouteEnabled}} />}</Suspense>
       </Content>
     </Layout>
-  </Layout></NotificationNavigation.Provider></NotificationsPrivateContext.Provider></UAHelpProvider>;
+  </Layout>}</NotificationNavigation.Provider></NotificationsPrivateContext.Provider></UAHelpProvider>;
 }
