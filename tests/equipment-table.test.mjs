@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+import {applyTableQuery} from '../src/lib/tableQuery.ts';
+import {mlRows} from '../src/lib/mlSnapshot.ts';
+import {tableExportSchemas} from '../src/lib/tableExportSchemas.generated.ts';
+import {tableSelectionLink,importTableLocation,readHistoryTableState} from '../src/lib/tableState.ts';
+import {loadDependency} from './load-dependency.mjs';
+import {fileURLToPath} from 'node:url';
+const source=readFileSync(new URL('../src/pages/MlRiskPage.tsx',import.meta.url),'utf8'),ast=ts.createSourceFile('MlRiskPage.tsx',source,99,true,ts.ScriptKind.TSX);
+let reader;
+function visit(n){if(ts.isObjectLiteralExpression(n)){const props=Object.fromEntries(n.properties.filter(ts.isPropertyAssignment).map(p=>[p.name.getText(ast),p.initializer]));if(props.key?.getText(ast)==="'diagnostics'"&&props.kind&&props.read)reader=props.read.getText(ast);}ts.forEachChild(n,visit);}visit(ast);
+const read=Function(ts.transpile('return ('+reader+');'))();
+const fields=[{key:'diagnostics',label:'Диагностика',kind:'enum',options:tableExportSchemas.diagnostics_values.map(value=>({value,label:value})),read}];
+const schema={fields,defaultSort:[],rowId:r=>String(r.app_well_id)};
+const fixture=JSON.parse(readFileSync(new URL('./fixtures/equipment/cohort-norm.json',import.meta.url)));
+const receipt=JSON.parse(readFileSync(new URL('./fixtures/equipment/query-export.json',import.meta.url)));
+test('actual diagnostics field filters full authorized outcomes before 15-row page',()=>{
+ const first=fixture.outcomes[0],response={...fixture,outcomes:Array.from({length:42},(_,i)=>{const o=structuredClone(first);o.app_well_id=i+1;if(i<40)delete o.result.equipment_diagnostics;return o;})};
+ const rows=mlRows(response),selected=applyTableQuery(rows,schema,receipt.body.table_query);
+ assert.deepEqual(selected.map(r=>r.app_well_id),[41,42]);assert.equal(selected.slice(0,15).length,2);
+ assert.ok(rows.every(r=>r.risk===first.result.latest_risk&&r.tier===null));
+});
+test('canonical share and server export retain identical diagnostics predicate; frozen registry enum matches',async()=>{
+ const {createTableExportController}=loadDependency('@/lib/tableExport',fileURLToPath(import.meta.url));
+ const query=receipt.body.table_query,state={query,page:3,pageSize:15,cursors:['private']};
+ const link=tableSelectionLink('http://localhost',{pathname:'/ml-risk',search:'?model=all&diagnostics=attention',hash:'',state:null},'alerts',state,fields,{run_id:'7'});
+ const location=importTableLocation({pathname:'/ml-risk',search:new URL(link).search,hash:'',state:null},'owner');
+ const restored=readHistoryTableState(location.state,'alerts',fields,'owner');assert.deepEqual(restored.query,query);assert.equal(restored.page,1);assert.deepEqual(restored.cursors,[]);
+ let request;
+ await createTableExportController({server:async(key,body)=>{assert.equal(key,'alerts');request=body;return null;}}).start({spec:{reportKey:'alerts',view:'default',schemaVersion:1,columns:[],source:{kind:'server',context:{run_id:'7'}},enabled:true},schema,query:restored.query,columns:receipt.body.columns.map(key=>({key,header:key,kind:'text'})),ticket:{current:()=>true},format:'csv'});
+ assert.deepEqual(request,receipt.body);
+ assert.deepEqual([...tableExportSchemas.diagnostics_values],['attention','ok','unreliable','unavailable']);
+ for(const key of receipt.body.columns)assert.ok(tableExportSchemas.reports.find(r=>r.report_key==='alerts').columns.some(c=>c.key===key));
+});

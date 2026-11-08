@@ -1,5 +1,5 @@
 {
-  "source_sha256": "8d76a7da6de8f3763646b4304163b34b57c16365c27ea7e17273753df107ab7f",
+  "source_sha256": "2c500e6727f82f6ac63258d4b8138f585c248a8f10ae8b93dab53a79c329138d",
   "reports": [
     {
       "report_key": "wells",
@@ -130,6 +130,11 @@
         {
           "key": "owner",
           "header": "Ответственный за скважину",
+          "kind": "text"
+        },
+        {
+          "key": "diagnostics",
+          "header": "Диагностика",
           "kind": "text"
         }
       ],
@@ -608,6 +613,11 @@
         {
           "key": "reason_code",
           "header": "Основание",
+          "kind": "text"
+        },
+        {
+          "key": "diagnostics",
+          "header": "Диагностика",
           "kind": "text"
         }
       ],

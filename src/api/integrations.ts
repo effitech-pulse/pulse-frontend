@@ -1,3 +1,4 @@
+import type {DiagnosticResult} from './equipmentDiagnostics';
 import {uaHeadersOptions} from '../lib/uaIntents';
 import { apiClient } from './client';
 
@@ -12,7 +13,7 @@ export interface Source {
 export interface SourceInput extends Omit<Source, 'id' | 'last_received' | 'last_measured' | 'error'> { secret?: string }
 export interface Measurement { well_id: string; timestamp: string; values: Record<string, number | null>; quality?: string }
 export interface CollectionLog { timestamp: string; source_id: string; accepted: number; duplicates: number; rejected: number; message: string }
-export interface TelemetryScore {
+export interface TelemetryScore extends DiagnosticResult {
   /** Optional last-window connection check; absent/null in historical results. */
   last_window_data_ok?: boolean | null;
   last_window_rule_findings?: string[] | null; model_name: string | null; model_version: string | null; model_saved_at: string | null; channels_used: number; features_total: number; features_unavailable: number; windows_running: number; windows_above_watch: number; windows_above_alert: number; peak_risk: number; peak_window_end: string; timeline: {window_end: string; risk: number}[]; contributions: {value_source?: string | null; feature: string; label: string; value: number; shap: number}[]; verdict: 'alert' | 'watch' | 'norm' | 'insufficient'; latest_risk: number; n_windows: number; span_days: number }

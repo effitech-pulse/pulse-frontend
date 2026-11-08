@@ -1,3 +1,5 @@
+import {EquipmentDiagnostics} from './EquipmentDiagnostics';
+import {equipmentView} from '@/lib/equipmentDiagnostics';
 import {useUAView} from '@/hooks/useUA';
 import {recordUAUse} from '@/lib/uaIntents';
 import {LocalReportTable} from '@/components/common/LocalReportTable';
@@ -60,14 +62,16 @@ export function ManualChecks({wellId,periodEnabled=true}: {wellId: string;period
           <Descriptions.Item label="Расчётные окна">{r.n_windows} всего · {r.windows_running} рабочих · {r.features_unavailable} недоступных признаков</Descriptions.Item>
           <Descriptions.Item label="Отпечаток входных данных"><Typography.Text copyable style={{overflowWrap:'anywhere'}}>{v.input_sha256}</Typography.Text></Descriptions.Item>
         </Descriptions>
+        <h2>Результат ML</h2>
         {r.verdict === 'insufficient' ? <Alert type="warning" message="Недостаточно данных для заключения модели" /> : <Typography.Text>Последний риск: {(r.latest_risk * 100).toFixed(1)}% · максимальный: {(r.peak_risk * 100).toFixed(1)}%{r.peak_window_end ? ` · ${dates(r.peak_window_end)} МСК` : ''}</Typography.Text>}
-        {!!r.timeline?.length && <Card title="Сохранённая динамика риска"><SavedRiskChart key={v.id} check={v} /><Typography.Text type="secondary">МСК · выделите участок для увеличения · колесо — масштаб · Escape — сброс.</Typography.Text></Card>}
-        <Card title="Признаки в окне максимального риска"><LocalReportTable key={v.id} reportKey="check-contributions" context={{well_id:wellId,check_id:v.id}} readPermission="checks.read" descriptors={[{key:'feature',read:c=>c.label||c.feature},{key:'value_source',read:c=>({computed:'Рассчитано по данным',training_median:'Медиана обучения',zero_fallback:'Заполнение нулём'}[c.value_source??'']??'Источник не передан')},{key:'value',read:c=>c.value},{key:'shap',read:c=>c.shap}]} size="small" rowKey="feature" pagination={false} dataSource={r.contributions ?? []} locale={{emptyText:'Модель не передала объяснение'}} columns={[
+        <EquipmentDiagnostics view={equipmentView(r,v.input_sha256)}/>
+        {r.verdict !== 'insufficient' && !!r.timeline?.length && <Card title="Сохранённая динамика риска"><SavedRiskChart key={v.id} check={v} /><Typography.Text type="secondary">МСК · выделите участок для увеличения · колесо — масштаб · Escape — сброс.</Typography.Text></Card>}
+        {r.verdict !== 'insufficient' && <Card title="Признаки в окне максимального риска"><LocalReportTable key={v.id} reportKey="check-contributions" context={{well_id:wellId,check_id:v.id}} readPermission="checks.read" descriptors={[{key:'feature',read:c=>c.label||c.feature},{key:'value_source',read:c=>({computed:'Рассчитано по данным',training_median:'Медиана обучения',zero_fallback:'Заполнение нулём'}[c.value_source??'']??'Источник не передан')},{key:'value',read:c=>c.value},{key:'shap',read:c=>c.shap}]} size="small" rowKey="feature" pagination={false} dataSource={r.contributions ?? []} locale={{emptyText:'Модель не передала объяснение'}} columns={[
           {title:'Признак', render: (_, c) => c.label || c.feature},
           {title:'Источник значения', dataIndex:'value_source', render:(source: string | null) => <Typography.Text type={source === 'computed' ? undefined : 'secondary'}>{({computed:'Рассчитано по данным',training_median:'Медиана обучения',zero_fallback:'Заполнение нулём'} as Record<string,string>)[source ?? ''] ?? 'Источник не передан'}</Typography.Text>},
           {title:'Значение', dataIndex:'value', render:(n: number) => n.toLocaleString('ru', {maximumFractionDigits:4})},
           {title:'Вклад SHAP', dataIndex:'shap', render:(n: number) => <Typography.Text type={n > 0 ? 'danger' : 'secondary'}>{n > 0 ? '+' : ''}{n.toFixed(4)}</Typography.Text>},
-        ]} /><Typography.Text type="secondary">Положительный вклад повышает оценку риска, отрицательный — снижает. Показан ответ модели на момент проверки.</Typography.Text></Card>
+        ]} /><Typography.Text type="secondary">Положительный вклад повышает оценку риска, отрицательный — снижает. Показан ответ модели на момент проверки.</Typography.Text></Card>}
       </div>}
     </Drawer>
   </div>;

@@ -1,11 +1,14 @@
+import {equipmentView} from './equipmentDiagnostics.ts';
 import type { CohortOutcome, MlDisplayWell, MlHistoryResponse, MlHistoryView, MlRiskResponse, MlWellsResponse } from '../api/ml';
 import type { Well } from '../api/types';
 import type { FundFilters } from './fundFilters';
 
 export function mlOutcomeRow(outcome: CohortOutcome): MlDisplayWell {
   // A diagnostic result never becomes a prediction merely because its risk defaults to zero.
+  const sourceResult = outcome.result;
   const result = outcome.status === 'scored' && outcome.result?.verdict !== 'insufficient' ? outcome.result : null;
   return {
+    diagnostics: equipmentView(sourceResult,outcome.input_sha256),
     well_id: null, app_well_id: outcome.app_well_id, unitek_id: outcome.metadata?.unitek_id ?? null,
     alert_id: outcome.alert_id ?? null, alert_status: outcome.alert_status ?? null, oilfield: outcome.metadata ? String(outcome.metadata.ngdu) : null,
     risk: result?.latest_risk ?? null, alert: result ? result.verdict === 'alert' : null,

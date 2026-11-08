@@ -1,3 +1,4 @@
+import type {DiagnosticResult} from './equipmentDiagnostics';
 import {uaHeadersOptions} from '../lib/uaIntents';
 import {apiClient} from './client';
 import {parseLosslessJSON, validPulseId} from '../lib/fileJobs.ts';
@@ -10,7 +11,7 @@ export interface FileThresholdRule {scale:string;comparison:string;threshold:num
 export interface FileDecisionRule {context_version:string;policy_id:string;rule_sha256:string;watch:FileThresholdRule|null;high:FileThresholdRule|null;high_enabled:boolean}
 export interface FileManifestEntry {name:string;version:string|null;sha256:string|null}
 export interface FileProvenance {envelope_version:string;snapshot_id:string;computed_at:string;model_name:string|null;model_version:string|null;model_saved_at:string|null;context_version:string|null;input_sha256:string|null;input_snapshot_id:string|null;as_of:string|null;feature_recipe_sha256:string|null;feature_schema_sha256:string|null;runtime_manifest_sha256:string|null;source_manifest_sha256:string|null;runtime_manifest:FileManifestEntry[]|null;source_manifest:FileManifestEntry[]|null;input_kind:string;context_completeness:string;provenance_status:string}
-export interface SavedFileResult {
+export interface SavedFileResult extends DiagnosticResult {
  filename?:string|null;verdict:'norm'|'watch'|'alert'|'insufficient';span_days?:Int64|null;n_windows?:Int64|null;windows_running?:Int64|null;channels_used?:Int64|null;features_total?:Int64|null;features_unavailable?:Int64|null;windows_above_watch?:Int64|null;windows_above_alert?:Int64|null;latest_risk?:number|null;peak_risk?:number|null;peak_window_end?:string|null;model_name?:string|null;model_version?:string|null;model_saved_at?:string|null;
  timeline?:{window_end:string;risk:number|null;raw_score?:number|null;watch_fired?:boolean|null;high_fired?:boolean|null}[]|null;
  contributions?:{feature:string;label?:string;value?:number|null;shap?:number|null;value_source?:string|null}[]|null;

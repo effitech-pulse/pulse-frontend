@@ -1,3 +1,5 @@
+import {EquipmentDiagnostics} from './EquipmentDiagnostics';
+import {equipmentView} from '@/lib/equipmentDiagnostics';
 import {LocalReportTable} from '@/components/common/LocalReportTable';
 import {Alert,Card,Descriptions,Typography} from 'antd';
 import type {FileSavedCheck,Int64,FileThresholdRule} from '@/api/fileJobs';
@@ -11,7 +13,7 @@ const verdicts={norm:'Норма',watch:'Наблюдение',alert:'Трево
 export function SavedFileCheckResult({check}:{check:FileSavedCheck}){
  const r=check.result;
  return <div className="pulse-stack pulse-monitoring-file-result">
-  <Card className="pulse-monitoring-result-card" title={verdicts[r.verdict]}>
+  <Card className="pulse-monitoring-result-card" title={`Результат ML · ${verdicts[r.verdict]}`}>
    {r.verdict==='insufficient'?<Alert type="warning" message="Недостаточно рабочих окон для оценки. Это не норма."/>:<p>Результат модели требует заключения технолога.</p>}
    <Descriptions column={1} size="small" bordered>
     <Descriptions.Item label="ID Pulse">{check.well_id}</Descriptions.Item><Descriptions.Item label="Период">{check.start} — {check.end}</Descriptions.Item>
@@ -25,6 +27,7 @@ export function SavedFileCheckResult({check}:{check:FileSavedCheck}){
     <Descriptions.Item label="Отпечаток входа"><Typography.Text style={{overflowWrap:'anywhere'}}>{check.input_sha256}</Typography.Text></Descriptions.Item>
    </Descriptions>
   </Card>
+  <EquipmentDiagnostics view={equipmentView(r,check.input_sha256)}/>
   {r.verdict!=='insufficient'&&<>
    <Card className="pulse-monitoring-result-card"><p>Пиковый риск: {risk(r.peak_risk)} · риск в конце периода: {risk(r.latest_risk)}</p><p>Окон «наблюдение»: {shown(r.windows_above_watch)} · окон «тревога»: {shown(r.windows_above_alert)}</p></Card>
    <Card title="Сохранённая динамика риска"><LocalReportTable key={`${check.job_id}:timeline`} reportKey="file-timeline" readPermission="filechecks.read" context={{well_id:check.well_id,job_id:check.job_id,check_id:check.id}} descriptors={[{key:'window_end',read:p=>p.window_end},{key:'risk',read:p=>risk(p.risk)},{key:'raw_score',read:p=>p.raw_score??null},{key:'watch_fired',read:p=>p.watch_fired??null},{key:'high_fired',read:p=>p.high_fired??null}]} rowKey="window_end" size="small" scroll={{x:620}} pagination={{pageSize:25}} dataSource={r.timeline??[]} locale={{emptyText:'История риска не передана'}} columns={[

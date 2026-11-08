@@ -388,6 +388,8 @@ for(const [file,keys] of matrix)test(file+' maps '+keys.join('/')+' to separate 
 });
 for(const [file,want] of Object.entries(baseline))test(file+' preserves field readers, kinds, remote options and export order',()=>{
  const actual=inspect(file);
+ // A3 adds one independent diagnostics field and export column; all old readers stay exact.
+ if(file==='pages/MlRiskPage.tsx'){actual.fields=actual.fields.filter(f=>!/^\{key:'diagnostics',/.test(f));actual.exports=actual.exports.map(items=>items.filter(f=>!/^\{key:'diagnostics',/.test(f)));}
  assert.deepEqual(actual.fields.map(hash),want.fields,'field schema including null/false and array readers is unchanged');
  assert.deepEqual(actual.exports.map(a=>a.map(hash)),want.exports,'only false entries may be added to export projections');
 });

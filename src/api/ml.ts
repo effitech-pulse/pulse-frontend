@@ -1,3 +1,4 @@
+import type {EquipmentView} from './equipmentDiagnostics';
 import { apiClient } from './client';
 import type { TelemetryScore } from './integrations';
 import type { Well } from './types';
@@ -51,7 +52,7 @@ export interface ThresholdRule {
 }
 export interface CohortResult extends TelemetryScore {
   decision_rule?: { watch: ThresholdRule; high?: ThresholdRule | null; high_enabled: boolean } | null;
-  provenance?: { provenance_status: string; input_kind: string; context_completeness: string } | null;
+  provenance?: import('./equipmentDiagnostics').DiagnosticProvenance & { provenance_status: string; context_completeness: string } | null;
   timeline: { window_end: string; risk: number; watch_fired?: boolean | null; high_fired?: boolean | null }[];
 }
 interface CohortOutcomeBase {
@@ -70,7 +71,8 @@ interface CohortOutcomeBase {
 }
 export type CohortOutcome = CohortOutcomeBase & (
   {status:'scored'; result:CohortResult} |
-  {status:Exclude<CohortStatus,'scored'>; result:null}
+  {status:'insufficient'; result:CohortResult|null} |
+  {status:Exclude<CohortStatus,'scored'|'insufficient'>; result:null}
 );
 export interface CohortWellsResponse {
   profile: 'cohort';
@@ -95,6 +97,7 @@ export interface MlDisplayWell extends Omit<MlWell, 'well_id' | 'risk' | 'alert'
   data_ok: boolean | null;
   windows_fired: number | null;
   windows_total: number | null;
+  diagnostics?: EquipmentView;
   status?: CohortStatus;
   reason_code?: string;
   contributions?: MlContribution[];

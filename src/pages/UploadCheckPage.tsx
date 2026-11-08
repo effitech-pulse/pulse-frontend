@@ -1,3 +1,6 @@
+import {EquipmentDiagnostics} from '@/components/telemetry/EquipmentDiagnostics';
+import {equipmentView} from '@/lib/equipmentDiagnostics';
+import type {DiagnosticResult} from '@/api/equipmentDiagnostics';
 import {useUAView} from '@/hooks/useUA';
 import { Alert, Button, Card, Spin, Typography, Upload } from 'antd';
 import { useRef, useState } from 'react';
@@ -11,7 +14,7 @@ import { formatSnapshotTime } from '@/lib/displayTime';
 import {useFileCapabilities} from '@/hooks/useFileJobs';
 import {FileJobUpload} from '@/components/telemetry/FileJobUpload';
 
-export interface UploadResult extends Pick<TelemetryScore, 'last_window_data_ok' | 'last_window_rule_findings'> {
+export interface UploadResult extends DiagnosticResult, Pick<TelemetryScore, 'last_window_data_ok' | 'last_window_rule_findings'> {
   filename: string;
   verdict: 'alert' | 'watch' | 'norm' | 'insufficient';
   windows_running?: number;
@@ -42,7 +45,7 @@ export function FileCheckResult({ result }: { result: UploadResult }) {
   const available = result.features_total !== undefined && result.features_unavailable !== undefined ? result.features_total - result.features_unavailable : null;
   return <div className="pulse-stack pulse-monitoring-file-result">
     <Card className="pulse-monitoring-result-card">
-      <div className="pulse-monitoring-verdict"><span className={`pulse-status ${verdict.className}`}>{verdict.label}</span><strong>{verdict.hint}</strong></div>
+      <h2>Результат ML</h2><div className="pulse-monitoring-verdict"><span className={`pulse-status ${verdict.className}`}>{verdict.label}</span><strong>{verdict.hint}</strong></div>
       <p className="pulse-monitoring-caption">{result.filename} · Данные за {result.span_days} суток · {result.channels_used} исходных каналов распознано</p>
       <div className="pulse-monitoring-result-metrics">
         <div><span>История</span><strong>{result.span_days} дней</strong></div>
@@ -51,6 +54,7 @@ export function FileCheckResult({ result }: { result: UploadResult }) {
       </div>
       <div className="pulse-monitoring-result-limit"><h2>Ограничения оценки</h2><p>Часть признаков недоступна без метаданных фонда. Результат по файлу требует проверки технологом.</p><p className="pulse-monitoring-caption">Заполненные признаки отмечены в объяснении. При недостаточной истории работы показывается «Данных недостаточно».</p></div>
     </Card>
+    <EquipmentDiagnostics view={equipmentView(result)}/>
     {scored && <>
       <Card className="pulse-monitoring-result-card"><div className="pulse-monitoring-risk-metrics">
         <div><span>Пиковый риск</span><strong>{(result.peak_risk*100).toFixed(1)}%</strong></div>
