@@ -483,3 +483,14 @@ Preview1024 справа и отдельная `/work/tasks/:id` использ�
 ### UA navigation polish · 08.11.2026
 
 Accepted additive Figma1361:9101/9428 (List Light/Dark),1361:9753/9855 (Work mobile),1361:9957/10157 and10357/10434 (Usage Feedback desktop/mobile). Product header CTA uses the shared help host; Summary/Feedback tabs separate existing readers. Work section tabs are distinct from scope and task Board/List controls. List uses PulseTable static external scalar controls: one server filter per supported column, no title/visibility filter, no sort/total/export/local filtering. Mobile retains status cards and Filters disclosure. Existing commands, preview, multiwell membership, pagination and privacy boundaries remain server-owned.
+
+## Центр справки · 08.11.2026
+
+Источник — [Figma HELP](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1365-8727).
+[Оглавления Light](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1366-8827),
+[статья Light](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1366-8997),
+[статья320 Dark](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1366-9903).
+Книга ReadOutlined20 в кнопке44×44 открывает меню руководств. Desktop reader: оглавление256,
+интервал24, статья до760; mobile: оглавление native details над статьёй.
+Локальный Ant Input44, явная очистка, body16/24 и токены темы. Состояния поиска,
+неизвестного адреса и загрузки — [Figma states](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1368-9527).

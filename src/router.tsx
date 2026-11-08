@@ -2,6 +2,8 @@ import { lazy } from 'react';
 import { Navigate, createBrowserRouter, useLocation } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
 
+import {HelpRoute} from '@/components/help/HelpRoute';
+
 // Lazy pages → каждый экран в своём чанке (antd/charts грузятся по требованию).
 const OperatingReportsPage=lazy(()=>import('@/pages/OperatingReportsPage').then(m=>({default:m.OperatingReportsPage})));
 const ProductUsagePage=lazy(()=>import('@/pages/ProductUsagePage').then(m=>({default:m.ProductUsagePage})));
@@ -55,6 +57,10 @@ export const router = createBrowserRouter([
     element: <AppLayout supersetPilotEnabled={supersetPilotEnabled} />,
     children: [
       { index: true, element: <Dashboard /> },
+      {path:'help',element:<HelpRoute/>},
+      {path:'help/:guideId',element:<HelpRoute/>},
+      {path:'help/:guideId/:articleId',element:<HelpRoute/>},
+      {path:'help/*',element:<HelpRoute/>},
       {path:'product/usage',element:<ProductUsagePage/>},
       {path:'work',element:<WorkPage/>},
       {path:'work/team',element:<TeamWorkPage/>},

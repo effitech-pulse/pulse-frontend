@@ -1257,3 +1257,17 @@ Standalone tests включают точные JSON fixtures из isolated Gin+P
 ## UA navigation and feedback visibility · 08.11.2026
 
 Figma additive frames1361:9101/9428,9753/9855,9957/10157,10357/10434 refine navigation and existing table composition. Product CTA is in h1 row and stays independent from product reader permission; Summary/Feedback tabs retain in-memory feedback close UUIDs and pages. Work derives active section from current capabilities before render, including history-only/usage-only scopes; create and view controls belong only to Tasks. Desktop List passes scalar controls through the optional static PulseTable slot; shared geometry/row menu stay in PulseTable. All other table consumers keep their existing default behavior. No API, grants, sort, totals, export or local filtering added.
+
+## HELP · центр справки · 08.11.2026
+
+Реализованы локальный JSON renderer без HTML, поиск полного текста по двум руководствам,
+устойчивые адреса статей, честный not-found, копирование ссылки без query и статусы
+ошибки/загрузки чанка. Header использует общий HelpMenu с ReadOutlined44×44.
+Runtime UAHelpMenu остаётся адаптером к действующим feedback/policy; их provider
+и lifecycle сохранены. В canonical этих UA-действий нет, общий menu показывает
+руководства. Ссылки на отсутствующие в host checkout разделы скрыты.
+Figma: [HELP](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1365-8727).
+Browser QA runtime candidate: Light1440/1024/390, Dark1440/1280/320, поиск,
+deep refresh/Back/Forward/not-found, mobile оглавление, keyboard menu/Escape,
+открытие policy и feedback. Runtime и canonical сборки проверяются отдельно;
+визуальное QA canonical оболочки этим свидетельством не подменяется.

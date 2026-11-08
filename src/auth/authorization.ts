@@ -346,6 +346,7 @@ export function queryAccess(principal: Principal | null, resource: PermissionKey
 }
 function decodeURIPath(path:string):string {try{return decodeURI(path);}catch{return path;}}
 export function routeAccess(principal: Principal | null, path: string): boolean {
+ if (/^\/help(?:\/|$)/.test(path)) return principal?.authenticated === true;
  if (/^\/work(?:\/|$)/.test(path) || path === '/product/usage') return principal?.authenticated === true && principal.mechanism === 'session' && principal.account_id != null && principal.access_model === 'rbac_v1';
  if (path === '/notifications') return principal?.authenticated === true && principal.mechanism === 'session' && principal.account_id != null;
  if (path === '/calculation-runs') return can(principal,'cohort.runs.read') || canFull(principal,'runs.read');

@@ -117,9 +117,12 @@ export function AppLayout({supersetPilotEnabled = false}: {supersetPilotEnabled?
     if (new URLSearchParams(location.search).has('blur')) document.body.dataset.blur = '1';
     else delete document.body.dataset.blur;
   }, [location.search]);
-  const selectedKey = eventRoute ? '/events' : location.pathname.startsWith('/wells') || location.pathname.startsWith('/telemetry/') ? '/structure'
+  const helpRoute=/^\/help(?:\/|$)/.test(location.pathname);
+  const helpSupportedRoutes=new Set(['/structure','/ml-risk','/analytics','/upload-check','/calculation-runs','/events','/integrations','/users','/system/access','/notifications','/work','/work/team','/product/usage']);
+  const helpRouteEnabled=(path:string)=>helpSupportedRoutes.has(path)&&routeAccess(principal,path)&&(path==='/product/usage'?ua.capabilities?.product?.enabled===true:path==='/work'?!!ua.capabilities&&(ua.capabilities.tasks.enabled||ua.capabilities.self_history.enabled||ua.capabilities.self_usage.enabled):path==='/work/team'?!!ua.capabilities&&(ua.capabilities.manager_work.enabled||ua.capabilities.manager_usage.enabled):true);
+  const selectedKey = helpRoute ? '' : eventRoute ? '/events' : location.pathname.startsWith('/wells') || location.pathname.startsWith('/telemetry/') ? '/structure'
     : ITEMS.map(i => i.key).filter(k => k !== '/' && location.pathname.startsWith(k)).sort((a,b) => b.length-a.length)[0] ?? '/';
-  const title = eventsOpen ? 'Уведомления' : eventRoute ? 'История событий' : location.pathname.startsWith('/telemetry/') ? 'Телеметрия' : location.pathname.startsWith('/wells/') ? 'Карточка скважины' : ITEMS.find(i => i.key === selectedKey)?.title;
+  const title = helpRoute ? 'Справка' : eventsOpen ? 'Уведомления' : eventRoute ? 'История событий' : location.pathname.startsWith('/telemetry/') ? 'Телеметрия' : location.pathname.startsWith('/wells/') ? 'Карточка скважины' : ITEMS.find(i => i.key === selectedKey)?.title;
   const group = NAVIGATION_GROUPS.find(group=>group.items.some(item=>item.key===selectedKey))?.label;
   const visibleGroups = NAVIGATION_GROUPS.map(group=>({...group,items:group.items.filter(item=>routeAccess(principal,item.key)&&(item.key==='/product/usage'?ua.capabilities?.product?.enabled===true:item.key==='/work'?!!ua.capabilities&&(ua.capabilities.tasks.enabled||ua.capabilities.self_history.enabled||ua.capabilities.self_usage.enabled):item.key==='/work/team'?!!ua.capabilities&&(ua.capabilities.manager_work.enabled||ua.capabilities.manager_usage.enabled):true))})).filter(group=>group.items.length>0);
   return <UAHelpProvider><NotificationsPrivateContext.Provider value={{blocked:notifications.blocked,block:notifications.controller.deny,recheck:notifications.controller.refresh}}><NotificationNavigation.Provider value={{back:returnToNotifications,remember:id=>{sourceAction.current=id;},focusTarget:heading=>heading?.focus()}}><Layout hasSider className={`pulse-app${!mobile && collapsed?' app-navigation-compact':''}${overlayOpen?' app-mobile-navigation-open':''}`} >
@@ -147,13 +150,13 @@ export function AppLayout({supersetPilotEnabled = false}: {supersetPilotEnabled?
       </div>
     </aside>
     <Layout className="app-main" {...(overlayOpen ? {inert: ''} : {})}>
-      <Header className="app-header"><div className="app-header-context"><NavigationToggle collapsed={mobile?!overlayOpen:collapsed} buttonRef={navigationTrigger} onToggle={toggleNavigation} /><div className="app-breadcrumb">{group} / {title}</div><span className="app-mobile-brand">Пульс</span></div><Space size={12}>
+      <Header className="app-header"><div className="app-header-context"><NavigationToggle collapsed={mobile?!overlayOpen:collapsed} buttonRef={navigationTrigger} onToggle={toggleNavigation} /><div className="app-breadcrumb">{helpRoute?'Справка':group}{helpRoute?'':' / '}{helpRoute?'':title}</div><span className="app-mobile-brand">Пульс</span></div><Space size={12}>
         <UAHelpMenu/><Tooltip title={dark?'Светлая тема':'Тёмная тема'}><Button className="app-icon-button" aria-label="Переключить тему" onClick={toggle} icon={dark?<BulbOutlined />:<MoonOutlined />} /></Tooltip>
         <NotificationBell buttonRef={bell} count={notifications.count} countError={notifications.countError} open={eventsOpen} onClick={()=>navigate('/notifications')}/>
         <div className="app-header-account"><WorkspaceProfile key={profileKey} compact /></div>
       </Space></Header>
       <Content className={`app-content${location.pathname.startsWith('/analytics')?' app-content-full':''}${supersetPilotEnabled && location.pathname === '/analytics' ? ' app-content-pilot' : ''}`}>
-        <UARequiredNotice/><Suspense fallback={<div className="app-loading"><Spin size="large" /></div>}>{forbidden?<Result status="403" title="Доступ ограничен" />:<Outlet context={{notifications}} />}</Suspense>
+        <UARequiredNotice/><Suspense fallback={<div className="app-loading"><Spin size="large" /></div>}>{forbidden?<Result status="403" title="Доступ ограничен" />:<Outlet context={{notifications,helpRouteEnabled}} />}</Suspense>
       </Content>
     </Layout>
   </Layout></NotificationNavigation.Provider></NotificationsPrivateContext.Provider></UAHelpProvider>;

@@ -1,0 +1,94 @@
+.help-trigger.ant-btn {width:44px;height:44px;min-width:44px;flex:none;padding:0;border-radius:4px;color:var(--pulse-ink)}
+.help-trigger.ant-btn .anticon {font-size:20px}
+.help-trigger.ant-btn:hover,.help-trigger.ant-btn[aria-expanded='true'] {color:var(--pulse-blue);background:var(--help-selected,#edf3ff)}
+.help-trigger:focus-visible,.help-page :focus-visible {outline:2px solid var(--pulse-blue);outline-offset:2px}
+.help-page {--help-selected:#edf3ff;display:flex;flex-direction:column;gap:24px;min-width:0;color:var(--pulse-ink);font-size:14px;line-height:20px;overflow-wrap:anywhere}
+:root[data-theme='dark'] .help-page,:root[data-theme='dark'] .help-trigger {--help-selected:#1d3455}
+.help-page h1,.help-page h2,.help-page h3,.help-page p {margin:0}
+.help-page h1 {font-size:28px;line-height:40px;font-weight:500;text-wrap:balance}
+.help-page h2 {font-size:20px;line-height:28px;font-weight:500}
+.help-page h3 {font-size:16px;line-height:24px;font-weight:500}
+.help-muted,.help-summary,.help-guide-label,.help-copy-status {color:var(--pulse-muted)}
+.help-search {display:flex;flex-direction:column;gap:6px;width:720px;max-width:100%}
+.help-search label {font-size:13px;line-height:20px}
+.help-search-controls {display:flex;gap:8px;min-width:0}
+.help-search .ant-input {min-height:44px;min-width:0;width:100%;border-radius:4px}
+.help-clear {flex:none;padding:12px 8px!important}
+.help-search input {font-size:14px;line-height:20px;min-width:0}
+.help-guides {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start;min-width:0}
+.help-guide,.help-reader,.help-contents,.help-mobile-contents,.help-search-results,.help-empty {min-width:0;border:1px solid var(--pulse-border);border-radius:4px;background:var(--pulse-surface)}
+.help-guide {padding:24px;display:flex;flex-direction:column;gap:16px}
+.help-guides-single {grid-template-columns:minmax(0,760px)}
+.help-guides-single .help-article-row {flex-direction:column;align-items:flex-start;gap:8px}
+.help-article-row strong {font-weight:500}
+.help-article-row span {font-weight:400;color:var(--pulse-muted)}
+.help-guide ul,.help-contents ul,.help-mobile-contents ul,.help-search-results>ul {list-style:none;padding:0;margin:0}
+.help-guide ul {display:flex;flex-direction:column;gap:16px}
+.help-article-row {display:flex;align-items:center;min-height:44px;padding:12px 0;font-weight:500;color:var(--pulse-blue);box-sizing:border-box}
+.help-page a:hover {color:var(--pulse-ink)}
+.help-action {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;min-width:0;max-width:100%;box-sizing:border-box;padding:12px 0;border:0;background:transparent;color:var(--pulse-blue);font:inherit;font-size:14px;line-height:20px;text-align:left;text-decoration:none;cursor:pointer;white-space:normal}
+.help-action>.anticon {flex:none;font-size:16px}
+.help-back {justify-content:flex-start;align-self:flex-start}
+.help-reader-layout {display:grid;grid-template-columns:256px minmax(0,760px);gap:24px;align-items:start;min-width:0}
+.help-contents {padding:0;overflow:hidden}
+.help-contents h2 {font-size:16px;line-height:24px;padding:0 12px;margin-bottom:16px}
+.help-contents a,.help-mobile-contents nav a {display:flex;align-items:center;min-height:44px;padding:12px;color:var(--pulse-ink);box-sizing:border-box}
+.help-contents li+li {margin-top:16px}
+.help-contents a[aria-current='page'],.help-mobile-contents a[aria-current='page'] {background:var(--help-selected);color:var(--pulse-blue)}
+.help-reader {padding:24px;display:flex;flex-direction:column;gap:16px;font-size:16px;line-height:24px}
+.help-reader h2 {font-size:20px;line-height:28px}
+.help-reader .help-summary {font-size:16px;line-height:24px}
+.help-section {display:flex;flex-direction:column;gap:16px;min-width:0}
+.help-section ol,.help-section ul {margin:0;padding-left:24px}
+.help-section li+li {margin-top:16px}
+.help-guide-label,.help-copy-status {font-size:12px;line-height:20px}
+.help-copy-status:empty {display:none}
+.help-mobile-contents {display:none}
+.help-search-results,.help-empty {padding:24px;display:flex;flex-direction:column;gap:16px;max-width:1016px}
+.help-search-results .help-empty {border:0;padding:0}
+.help-result {display:flex;flex-direction:column;gap:8px;padding:16px 0;min-height:44px;color:var(--pulse-blue)}
+.help-result span,.help-result small {color:var(--pulse-muted)}
+.help-result strong {font-size:16px;line-height:24px;font-weight:500}
+.help-result small {font-size:12px;line-height:20px}
+.help-page ::selection {background:var(--help-selected);color:var(--pulse-ink)}
+.help-page input {caret-color:var(--pulse-blue)}
+@media(max-width:1023px){.help-reader-layout{grid-template-columns:224px minmax(0,1fr);gap:16px}.help-guides{gap:16px}.help-guide{padding:20px}}
+@media(max-width:767px){.help-page{gap:16px}.help-page h1{font-size:24px;line-height:32px}.help-guides{grid-template-columns:minmax(0,1fr)}.help-guide,.help-reader,.help-search-results,.help-empty{padding:16px}.help-reader-layout{display:flex;flex-direction:column;gap:16px}.help-reader{width:100%;box-sizing:border-box}.help-contents{display:none}.help-mobile-contents{display:block;width:100%;box-sizing:border-box}.help-mobile-contents summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:12px;color:var(--pulse-blue);cursor:pointer;box-sizing:border-box}.help-mobile-contents summary::after{content:'';width:7px;height:7px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(45deg);margin-right:4px}.help-mobile-contents[open] summary::after{transform:rotate(225deg)}.help-reader h2{font-size:20px;line-height:28px}.help-guide ul{gap:12px}}
+@media(prefers-reduced-motion:reduce){.help-page *,.help-trigger{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+.help-skeleton {display:flex;flex-direction:column;gap:16px;width:100%}
+.help-skeleton span {display:block;height:12px;border-radius:4px;background:var(--pulse-border)}
+.help-skeleton span:nth-child(2) {width:80%}
+.help-skeleton span:nth-child(3) {width:60%}
+
+/* На canvas и selected читаемый текст использует ink; ссылки на surface сохраняют blue. */
+.help-page>.help-muted,.help-page>.help-back,.help-clear {color:var(--pulse-ink)}
+.help-contents a[aria-current='page'],.help-mobile-contents a[aria-current='page'] {color:var(--pulse-ink);font-weight:500}
+.help-page a:hover,.help-page a:focus-visible {text-decoration:underline;text-underline-offset:3px}
+
+.help-search input::placeholder {color:var(--pulse-muted);opacity:1}
+
+/* HELP-R1: ширина рабочей области, включая развернутую боковую навигацию. */
+.help-page {container-type:inline-size;container-name:help}
+.help-mobile-contents {width:100%;box-sizing:border-box}
+.help-mobile-contents summary {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:12px;color:var(--pulse-blue);cursor:pointer;box-sizing:border-box}
+.help-mobile-contents summary::after {content:'';width:7px;height:7px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(45deg);margin-right:4px}
+.help-mobile-contents[open] summary::after {transform:rotate(225deg)}
+@container help (width < 1000px) {
+ .help-reader-layout {display:grid;grid-template-columns:minmax(0,760px);gap:16px;width:100%}
+ .help-contents {display:none}
+ .help-mobile-contents {display:block}
+ .help-reader {width:100%;box-sizing:border-box}
+}
+@container help (width < 800px) {.help-guides {grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1023px) {.help-guides {grid-template-columns:minmax(0,1fr)}}
+/* HELP-R2: portal menu sizing does not change other Ant or UA menus. */
+.help-dropdown.ant-dropdown {width:288px;max-width:calc(100vw - 32px)}
+.help-dropdown .ant-dropdown-menu .ant-dropdown-menu-item {min-height:44px;box-sizing:border-box;white-space:normal;padding:12px;line-height:20px}
+.help-dropdown .ant-dropdown-menu-title-content {min-width:0;white-space:normal;overflow-wrap:anywhere}
+.help-dropdown .ant-dropdown-menu-title-content>a {display:block;color:inherit;white-space:normal}
+.help-dropdown .ant-dropdown-menu-item:focus-visible {outline:2px solid var(--pulse-blue);outline-offset:-2px}
+
+@media(max-width:767px) {
+ .help-dropdown.ant-dropdown {left:auto!important;right:16px!important;width:min(288px,calc(100vw - 32px))}
+}
