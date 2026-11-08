@@ -9,7 +9,7 @@ export interface HelpMenuProps {onFeedback?:()=>void;onPolicy?:()=>void;feedback
 export function HelpMenu({onFeedback,onPolicy,feedbackEnabled=false}:HelpMenuProps){
  const [open,setOpen]=useState(false),trigger=useRef<HTMLButtonElement>(null);
  const restoreFocus=()=>{setOpen(false);requestAnimationFrame(()=>trigger.current?.focus());};
- const items=[{key:'user-guide',label:<Link to="/help/user-guide">Руководство пользователя</Link>},{key:'business-guide',label:<Link to="/help/business-guide">Бизнес-процессы</Link>},
+ const items=[{key:'documentation',label:<Link to="/help">Документация</Link>},
   ...((feedbackEnabled&&onFeedback)||onPolicy?[{type:'divider' as const}]:[]),
   ...(feedbackEnabled&&onFeedback?[{key:'feedback',label:'Предложить улучшение',onClick:onFeedback}]:[]),
   ...(onPolicy?[{key:'policy',label:'Как используются данные',onClick:onPolicy}]:[])];
