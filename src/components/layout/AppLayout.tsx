@@ -1,3 +1,4 @@
+import {UAHelpProvider,UAHelpMenu,UARequiredNotice} from '@/components/ua/UAHelp';
 import {useUA} from '@/hooks/useUA';
 import { Button, Layout, Menu, Space, Spin, Tooltip, Result } from 'antd';
 import { Fragment, Suspense, useEffect, useRef, useState, type RefObject } from 'react';
@@ -121,7 +122,7 @@ export function AppLayout({supersetPilotEnabled = false}: {supersetPilotEnabled?
   const title = eventsOpen ? 'Уведомления' : eventRoute ? 'История событий' : location.pathname.startsWith('/telemetry/') ? 'Телеметрия' : location.pathname.startsWith('/wells/') ? 'Карточка скважины' : ITEMS.find(i => i.key === selectedKey)?.title;
   const group = NAVIGATION_GROUPS.find(group=>group.items.some(item=>item.key===selectedKey))?.label;
   const visibleGroups = NAVIGATION_GROUPS.map(group=>({...group,items:group.items.filter(item=>routeAccess(principal,item.key)&&(item.key==='/product/usage'?ua.capabilities?.product?.enabled===true:item.key==='/work'?!!ua.capabilities&&(ua.capabilities.tasks.enabled||ua.capabilities.self_history.enabled||ua.capabilities.self_usage.enabled):item.key==='/work/team'?!!ua.capabilities&&(ua.capabilities.manager_work.enabled||ua.capabilities.manager_usage.enabled):true))})).filter(group=>group.items.length>0);
-  return <NotificationsPrivateContext.Provider value={{blocked:notifications.blocked,block:notifications.controller.deny,recheck:notifications.controller.refresh}}><NotificationNavigation.Provider value={{back:returnToNotifications,remember:id=>{sourceAction.current=id;},focusTarget:heading=>heading?.focus()}}><Layout hasSider className={`pulse-app${!mobile && collapsed?' app-navigation-compact':''}${overlayOpen?' app-mobile-navigation-open':''}`} >
+  return <UAHelpProvider><NotificationsPrivateContext.Provider value={{blocked:notifications.blocked,block:notifications.controller.deny,recheck:notifications.controller.refresh}}><NotificationNavigation.Provider value={{back:returnToNotifications,remember:id=>{sourceAction.current=id;},focusTarget:heading=>heading?.focus()}}><Layout hasSider className={`pulse-app${!mobile && collapsed?' app-navigation-compact':''}${overlayOpen?' app-mobile-navigation-open':''}`} >
     {overlayOpen && <button className="app-nav-backdrop" aria-label="Закрыть навигацию" tabIndex={-1} onClick={closeNavigation} />}
     <aside ref={navigationPanel} className="app-sidebar" aria-label="Навигация" role={overlayOpen?'dialog':undefined} aria-modal={overlayOpen||undefined} aria-hidden={mobile&&!overlayOpen?true:undefined} onKeyDown={event=>{
       if(!overlayOpen)return;
@@ -147,13 +148,13 @@ export function AppLayout({supersetPilotEnabled = false}: {supersetPilotEnabled?
     </aside>
     <Layout className="app-main" {...(overlayOpen ? {inert: ''} : {})}>
       <Header className="app-header"><div className="app-header-context"><NavigationToggle collapsed={mobile?!overlayOpen:collapsed} buttonRef={navigationTrigger} onToggle={toggleNavigation} /><div className="app-breadcrumb">{group} / {title}</div><span className="app-mobile-brand">Пульс</span></div><Space size={12}>
-        <Tooltip title={dark?'Светлая тема':'Тёмная тема'}><Button className="app-icon-button" aria-label="Переключить тему" onClick={toggle} icon={dark?<BulbOutlined />:<MoonOutlined />} /></Tooltip>
+        <UAHelpMenu/><Tooltip title={dark?'Светлая тема':'Тёмная тема'}><Button className="app-icon-button" aria-label="Переключить тему" onClick={toggle} icon={dark?<BulbOutlined />:<MoonOutlined />} /></Tooltip>
         <NotificationBell buttonRef={bell} count={notifications.count} countError={notifications.countError} open={eventsOpen} onClick={()=>navigate('/notifications')}/>
         <div className="app-header-account"><WorkspaceProfile key={profileKey} compact /></div>
       </Space></Header>
       <Content className={`app-content${location.pathname.startsWith('/analytics')?' app-content-full':''}${supersetPilotEnabled && location.pathname === '/analytics' ? ' app-content-pilot' : ''}`}>
-        <Suspense fallback={<div className="app-loading"><Spin size="large" /></div>}>{forbidden?<Result status="403" title="Доступ ограничен" />:<Outlet context={{notifications}} />}</Suspense>
+        <UARequiredNotice/><Suspense fallback={<div className="app-loading"><Spin size="large" /></div>}>{forbidden?<Result status="403" title="Доступ ограничен" />:<Outlet context={{notifications}} />}</Suspense>
       </Content>
     </Layout>
-  </Layout></NotificationNavigation.Provider></NotificationsPrivateContext.Provider>;
+  </Layout></NotificationNavigation.Provider></NotificationsPrivateContext.Provider></UAHelpProvider>;
 }

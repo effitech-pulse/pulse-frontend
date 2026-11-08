@@ -1,0 +1,105 @@
+{
+  "items": [
+    {
+      "event_id": "2",
+      "task_revision": "2",
+      "action": "start",
+      "recorded_at": "2026-11-08T11:01:57.522634Z",
+      "actor": {
+        "account_id": "1",
+        "display_name": "admin",
+        "active": true
+      },
+      "before": {
+        "wells": [
+          {
+            "well_id": "9007199254740993",
+            "number": "W1"
+          },
+          {
+            "well_id": "9007199254740997",
+            "number": "W2"
+          }
+        ],
+        "wells_unavailable": false,
+        "status": "assigned",
+        "assignee": {
+          "account_id": "1",
+          "display_name": "admin",
+          "active": true
+        },
+        "due_date": "2026-11-05",
+        "title": "Задание",
+        "description": "",
+        "well_id": null,
+        "completion": null,
+        "links": []
+      },
+      "after": {
+        "wells": [
+          {
+            "well_id": "9007199254740993",
+            "number": "W1"
+          },
+          {
+            "well_id": "9007199254740997",
+            "number": "W2"
+          }
+        ],
+        "wells_unavailable": false,
+        "status": "in_progress",
+        "assignee": {
+          "account_id": "1",
+          "display_name": "admin",
+          "active": true
+        },
+        "due_date": "2026-11-05",
+        "title": "Задание",
+        "description": "",
+        "well_id": null,
+        "completion": null,
+        "links": []
+      },
+      "reason": null
+    },
+    {
+      "event_id": "1",
+      "task_revision": "1",
+      "action": "create",
+      "recorded_at": "2026-11-08T11:01:55.843617Z",
+      "actor": {
+        "account_id": "1",
+        "display_name": "admin",
+        "active": true
+      },
+      "before": null,
+      "after": {
+        "wells": [
+          {
+            "well_id": "9007199254740993",
+            "number": "W1"
+          },
+          {
+            "well_id": "9007199254740997",
+            "number": "W2"
+          }
+        ],
+        "wells_unavailable": false,
+        "status": "assigned",
+        "assignee": {
+          "account_id": "1",
+          "display_name": "admin",
+          "active": true
+        },
+        "due_date": "2026-11-05",
+        "title": "Задание",
+        "description": "",
+        "well_id": null,
+        "completion": null,
+        "links": []
+      },
+      "reason": null
+    }
+  ],
+  "next_cursor": null
+}

@@ -1,0 +1,6 @@
+import type {UATask} from '../api/ua.ts';
+export function taskWellSummary(task:UATask):string {const wells=task.wells??[];if(!wells.length)return 'Без привязки к скважинам';return `${wells.length} ${wells.length===1?'скважина':wells.length<5?'скважины':'скважин'} · ${wells.slice(0,2).map(w=>w.number===null?`ID Pulse ${w.well_id}`:`№ ${w.number}`).join(', ')}${wells.length>2?`, +${wells.length-2}`:''}`;}
+/** Current permitted member metadata only; immutable history deliberately has no such field. */
+export function taskLocationLabels(task:UATask):string[] {if(!task.wells?.length)return ['Без привязки к скважинам'];if(!task.well_locations)return ['Сведения об области недоступны'];const rows=new Map<string,string>();for(const l of task.well_locations){const key=l.ngdu_id+':'+l.department_id;rows.set(key,`${l.ngdu_name??`НГДУ · ID ${l.ngdu_id}`} · ${l.department_name??`Цех · ID ${l.department_id}`}`);}return [...rows.values()];}
+export function taskLocationSummary(task:UATask):string {const labels=taskLocationLabels(task);if(labels.length===1)return labels[0];const ngdus=new Set(task.well_locations?.map(l=>l.ngdu_id));return `${ngdus.size} НГДУ · ${labels.length} областей по текущим скважинам`;}
+export function taskInitials(name:string|undefined|null){return name?.trim().split(/\s+/).slice(0,2).map(s=>[...s][0]).join('')||'—';}
