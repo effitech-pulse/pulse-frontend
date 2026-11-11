@@ -14,5 +14,5 @@ import '@fontsource/roboto/500.css';
 import '../../src/index.css';
 const params=new URLSearchParams(location.search),manager=params.get('manager')==='true';
 localStorage.setItem('pulse-theme',params.get('theme')??'light');
-const route=params.get('detail')==null?(manager?'/work/team?status=in_progress':'/work?status=in_progress'):'/work/tasks/1';
+const route=params.get('detail')==null?(manager?'/work/team?status=in_progress':'/work?status=in_progress')+`&mode=${params.get('mode')==='list'?'list':'board'}`:'/work/tasks/1';
 createRoot(document.getElementById('root')!).render(<ThemeProvider><AntApp><QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false,refetchOnWindowFocus:false}}})}><AuthProvider><UAProvider><MemoryRouter initialEntries={[route]}><main style={{padding:innerWidth<640?16:32}}><p>Синтетические HTTP fixtures · model alert task QA</p><Routes><Route path="/work" element={<UAWorkView manager={false}/>}/><Route path="/work/team" element={<UAWorkView manager={manager}/>}/><Route path="/work/tasks/:id" element={<UATaskPage/>}/></Routes></main></MemoryRouter></UAProvider></AuthProvider></QueryClientProvider></AntApp></ThemeProvider>);
