@@ -1,11 +1,23 @@
+import {exportDailyFlow} from '@/api/dailyFlow';
 import {useTableState} from '@/hooks/useTableState';
 import {useAuth} from '@/auth/AuthProvider';
 import {localReport} from '@/lib/tableReport';
 import {PulseTable,type PulseColumn} from '@/components/common/PulseTable';
 import {dailyDate,dailyNumber,dailyStatus,type DailyFlowView,type DailyRow,type DailyQuery,type DailyPeriod} from '@/lib/dailyFlow';
 export function DailyValue({row,field,signed=false}:{row:DailyRow;field:'actual'|'expected'|'delta'|'delta_percent';signed?:boolean}) {const value=row[field];const reason=field==='actual'?'Нет факта':field==='expected'?'Нет ожидания':dailyStatus(row);return <span aria-label={value===null?`Нет данных: ${reason}`:undefined} title={value===null?reason:undefined}>{dailyNumber(value,signed)}</span>;}
-export function DailyFlowTable({view,exportDisabled=false}:{view:DailyFlowView;exportDisabled?:boolean}) {
- const auth=useAuth();const state=useTableState(`daily-flow-${view.well_id}`,[]);const spec={...localReport('daily-flow',view.rows,auth.can('telemetry.read')&&!exportDisabled,'default',{well_id:view.well_id,start_date:view.start_date,end_date:view.end_date,dataset_version:view.dataset_version,view_id:view.view_id}),columns:[{key:'date',read:(r:DailyRow)=>dailyDate(r.date)},{key:'actual',read:(r:DailyRow)=>r.actual},{key:'expected',read:(r:DailyRow)=>r.expected},{key:'delta',read:(r:DailyRow)=>r.delta},{key:'delta_percent',read:(r:DailyRow)=>r.delta_percent},{key:'status',read:dailyStatus}]};
+export function DailyFlowTable({view,exportDisabled=false,onExportError}:{view:DailyFlowView;exportDisabled?:boolean;onExportError?:(error:unknown)=>void}) {
+ const auth=useAuth();const state=useTableState(`daily-flow-${view.well_id}`,[]);const spec={...localReport('daily-flow',view.rows,auth.can('telemetry.read')&&!exportDisabled,'default',{well_id:view.well_id,start_date:view.start_date,end_date:view.end_date,dataset_version:view.dataset_version,view_id:view.view_id}),
+  ...(view.source.kind==='stand_telemetry'?{loadXlsx:async(signal:AbortSignal)=>{
+    const ticket=auth.capturePrivate();
+    try {
+      const blob=await exportDailyFlow(view,signal);
+      return {blob,filename:`pulse-${view.well_id}-daily-flow-${view.start_date}-${view.end_date}-TEST.xlsx`};
+    } catch(error) {
+      if(!signal.aborted&&ticket.current())onExportError?.(error);
+      throw error;
+    }
+  }}:{}),
+  columns:[{key:'date',read:(r:DailyRow)=>dailyDate(r.date)},{key:'actual',read:(r:DailyRow)=>r.actual},{key:'expected',read:(r:DailyRow)=>r.expected},{key:'delta',read:(r:DailyRow)=>r.delta},{key:'delta_percent',read:(r:DailyRow)=>r.delta_percent},{key:'status',read:dailyStatus}]};
  const columns:PulseColumn<DailyRow>[]=[
   {key:'date',title:'Дата',rowScope:'row',render:(_,row)=>dailyDate(row.date),export:spec.columns[0]},
   ...(['actual','expected','delta','delta_percent'] as const).map((field,index)=>({key:field,title:['Факт, м³/сут','Ожидание, м³/сут','Откл., м³/сут','Откл., %'][index],align:'right' as const,render:(_:unknown,row:DailyRow)=><DailyValue row={row} field={field} signed={index>1}/>,export:spec.columns[index+1]})),

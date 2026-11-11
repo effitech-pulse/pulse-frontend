@@ -1,11 +1,11 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import type {CSSProperties, FocusEvent, ReactNode} from 'react';
+import type {CSSProperties, FocusEvent, PointerEvent, ReactNode} from 'react';
 import {Alert, Button, Checkbox, Empty, Input, Pagination, Popover, Select, Space, Table, Tag, Tooltip, theme} from 'antd';
 import type {TableProps} from 'antd';
 import type {ColumnType, ColumnsType} from 'antd/es/table';
 import {applyTableQuery, parseTableNumberBound, cycleSort, resetFilters, resetSort, validateTableFilter} from '../../lib/tableQuery';
 import type {FieldOption, FieldSchema, Scalar, TableFilter, TableQuery, TableSchema} from '../../lib/tableQuery';
-import {ReloadOutlined, SortAscendingOutlined, FilterOutlined, CloseOutlined} from '@ant-design/icons';
+import {ReloadOutlined, SortAscendingOutlined, FilterOutlined, CloseOutlined, LeftOutlined, RightOutlined} from '@ant-design/icons';
 import {availableFieldOptions, mergeFieldOptions, optionKey, selectedFieldOptions} from '../../lib/tableOptions';
 import {useAuth} from '../../auth/AuthProvider';
 import {useTableExport} from '../../hooks/useTableExport';
@@ -18,8 +18,13 @@ import './PulseTable.css';
 
 export type PulseColumn<T> = Omit<ColumnType<T>, 'sorter' | 'filters' | 'sortOrder' | 'defaultSortOrder' | 'filterDropdown'> & {
   key: string; filterKey?: string | false; sortKey?: string | false; export?: TableExportColumn<T> | false;
+  resizable?: false;
 };
-export type PulseLocalPagination = {page:number; pageSize:number; onPageChange:(page:number,pageSize:number)=>void; showSizeChanger?:boolean};
+export type PulseLocalPagination = {page:number; pageSize:number; onPageChange:(page:number,pageSize:number)=>void; showSizeChanger?:boolean; hideOnSinglePage?:boolean};
+type PulseCursorPagination = {
+  kind?:'cursor'; canPrevious:boolean; onPrevious:()=>void; onNext:()=>void;
+  currentPage?:number; disabled?:boolean; canNext?:boolean;
+};
 export type PulseNumberedServerPagination = {kind:'numbered';page:number;pageSize:number;total:number;onPageChange:(page:number,pageSize:number)=>void;disabled?:boolean};
 export type PulseTablePresentationProps<T> = Pick<TableProps<T>, 'rowKey' | 'scroll' | 'size' | 'locale' | 'rowClassName' | 'onRow' | 'components' | 'sticky' | 'tableLayout'> & {
   columns:PulseColumn<T>[]; loading?:boolean; error?:ReactNode; emptyText?:ReactNode;
@@ -30,7 +35,7 @@ type PulseTableRefreshProps = {onRefresh?:()=>void; refreshing?:boolean; refresh
 type PulseTableControlledQuery<T> = {schema:TableSchema<T>; query:TableQuery; onQueryChange:(query:TableQuery)=>void};
 export type PulseTableProps<T> = PulseTablePresentationProps<T> & (
   | ({mode:'local'; rows:T[]; pagination:PulseLocalPagination|false} & PulseTableControlledQuery<T> & PulseTableRefreshProps)
-  | ({mode:'server'; page:{items:T[];next_cursor:string|null}; pagination:{canPrevious:boolean;onPrevious:()=>void;onNext:()=>void;kind?:'cursor'}|PulseNumberedServerPagination} & PulseTableControlledQuery<T> & PulseTableRefreshProps)
+  | ({mode:'server'; page:{items:T[];next_cursor:string|null}; pagination:PulseCursorPagination|PulseNumberedServerPagination; showCursorPage?:boolean} & PulseTableControlledQuery<T> & PulseTableRefreshProps)
   | {mode:'static';controls?:{filters:Record<string,ReactNode>;actions:ReactNode};rows:T[];rowKey:NonNullable<TableProps<T>['rowKey']>;pagination?:PulseLocalPagination|false;
       schema?:never;query?:never;onQueryChange?:never;onRefresh?:never;refreshing?:never;refreshDisabled?:never}
 );
@@ -203,6 +208,41 @@ function ColumnFilters<T>({fields,rows,query,onChange}:{fields:FieldSchema<T>[];
     onChange={next=>onChange({...query,filters:[...query.filters.filter(filter=>filter.field!==field.key),...(next?[next]:[])]})}/>);
 }
 
+const minimumColumnWidth = 144;
+const maximumColumnWidth = 800;
+const keyboardColumnStep = 16;
+type ColumnWidths = Map<string, number>;
+
+function readColumnWidths(handle: HTMLElement): ColumnWidths {
+  const headings = handle.closest('tr')?.querySelectorAll<HTMLElement>(':scope > [data-pulse-column-key]');
+  return new Map(Array.from(headings ?? [], heading => [heading.dataset.pulseColumnKey!, heading.getBoundingClientRect().width]));
+}
+
+function columnWidthRange(width: number) {
+  return {min: Math.min(minimumColumnWidth, width), max: Math.max(maximumColumnWidth, width)};
+}
+
+function revealResizeHandle(handle: HTMLElement) {
+  if (handle !== handle.ownerDocument.activeElement || handle.closest('.ant-table-cell-fix-left, .ant-table-cell-fix-right')) return;
+  const port = handle.closest<HTMLElement>('.ant-table-header, .ant-table-content');
+  if (!port) return;
+  const rect = handle.getBoundingClientRect();
+  const body = port.parentElement?.querySelector<HTMLElement>(':scope > .ant-table-body');
+  let left = port.getBoundingClientRect().left;
+  let right = left + (body ?? port).clientWidth;
+  for (const cell of handle.closest('tr')?.cells ?? []) {
+    if (cell.classList.contains('ant-table-cell-fix-left')) left = Math.max(left, cell.getBoundingClientRect().right);
+    if (cell.classList.contains('ant-table-cell-fix-right')) right = Math.min(right, cell.getBoundingClientRect().left);
+  }
+  if (right <= left) return;
+  const delta = rect.right > right ? rect.right - right : Math.min(0, rect.left - left);
+  if (!delta) return;
+  const scrollLeft = port.scrollLeft + delta;
+  port.scrollLeft = scrollLeft;
+  // In split tables the body owns the scroll event that synchronizes the header.
+  if (body) body.scrollLeft = scrollLeft;
+}
+
 /** Сортирует полный локальный набор; серверную страницу никогда не переставляет. */
 export function PulseTable<T extends object>(props: PulseTableProps<T>) {
   const {loading, columns} = props;
@@ -221,6 +261,30 @@ export function PulseTable<T extends object>(props: PulseTableProps<T>) {
   const exporter=useTableExport({spec:exportSpec,schema,query});
   const container = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
+  const [columnWidths, setColumnWidths] = useState<ColumnWidths>();
+  const drag = useRef<{pointerId: number; key: string; startX: number; widths: ColumnWidths; previous: ColumnWidths | undefined}>();
+
+  const updateColumnWidth = (widths: ColumnWidths, key: string, delta: number) => {
+    const startWidth = widths.get(key);
+    if (startWidth === undefined) return;
+    const {min, max} = columnWidthRange(startWidth);
+    const width = Math.min(max, Math.max(min, startWidth + delta));
+    setColumnWidths(current => {
+      if ((!current && width === startWidth) || current?.get(key) === width) return current;
+      return new Map(widths).set(key, width);
+    });
+  };
+  const cancelColumnDrag = (handle: HTMLElement) => {
+    if (!drag.current) return;
+    const {pointerId, previous} = drag.current;
+    drag.current = undefined;
+    setColumnWidths(previous);
+    if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+  };
+  const finishColumnDrag = (event: PointerEvent<HTMLElement>) => {
+    if (drag.current?.pointerId !== event.pointerId) return;
+    drag.current = undefined;
+  };
   useEffect(() => {
     const element = container.current;
     if (!element) return;
@@ -262,11 +326,18 @@ export function PulseTable<T extends object>(props: PulseTableProps<T>) {
   const controls=props.mode==='static'?props.controls:undefined;
  const utility=!!controls||props.mode!=='static'||!!props.exportSpec||!!props.rowActions||!!props.selectionLink;
   const displayColumns:PulseColumn<T>[]=utility?[first,...sourceColumns]:sourceColumns;
-  const flexibleIndex=displayColumns.reduce((last,column,index)=>column.export?index:last,-1);
+  const flexibleIndex = displayColumns.reduce((last, column, index) => column.export && column.resizable !== false ? index : last, -1);
+  const resized = props.mode !== 'static' && columnWidths;
+  const resizedWidths = resized ? displayColumns.map(column => resized.get(column.key) ?? (typeof column.width === 'number' ? column.width : minimumColumnWidth)) : undefined;
+  const resizedTableWidth = resizedWidths?.reduce((total, width) => total + width, 0);
+  const currentColumnWidths = (handle: HTMLElement) => resizedWidths
+    ? new Map(displayColumns.map((column, index) => [column.key, resizedWidths[index]]))
+    : readColumnWidths(handle);
   const tableColumns: ColumnsType<T> = displayColumns.map((column,columnIndex) => {
-    const {filterKey, sortKey, export:_export, ...original} = column;
+    const {filterKey, sortKey, export:_export, resizable, ...original} = column;
     const flexible=columnIndex===flexibleIndex&&typeof column.width==='number';
-    const base={...original,...(flexible?{width:undefined,minWidth:typeof column.width==='number'?column.width:undefined}:{} )};
+    const width = resizedWidths?.[columnIndex] ?? (flexible ? undefined : column.width);
+    const base = {...original, width, minWidth: resized ? undefined : flexible ? column.width as number : column.minWidth};
     const fixed = narrow && (column.fixed === 'left' || column.fixed === true) ? undefined : column.fixed;
     const isActions = utility && columnIndex === 0;
     const fieldKey = props.mode==='static'||sortKey===false?undefined:sortKey ?? (schema.fields.some(field => field.key === column.key) ? column.key : undefined);
@@ -277,11 +348,73 @@ export function PulseTable<T extends object>(props: PulseTableProps<T>) {
     const sortLabel=typeof column.title==='string'?column.title:schema.fields.find(field=>field.key===fieldKey)?.label??fieldKey;
     if(props.mode==='static'&&!controls)return {...base,fixed};
     const description = active ? `${active.direction === 'asc' ? 'По возрастанию' : 'По убыванию'}, приоритет ${index + 1}` : 'Без сортировки';
-    return {key: `heading-${column.key}`, width: flexible?undefined:column.width, fixed,
-      title: fieldKey ? <button className="pulse-table-sort" type="button" aria-label={`${sortLabel}. ${description}`}
-        onClick={() => change(cycleSort(query, fieldKey))}><span>{typeof column.title === 'function' ? column.title({}) : column.title}</span>
-        {active ? <span className="pulse-table-sort-state"><span className="pulse-table-sort-arrow" aria-hidden="true">{active.direction === 'asc' ? '↑' : '↓'}</span><span aria-hidden="true">{index + 1}</span></span> : null}</button> : column.title,
-      onHeaderCell: () => ({'aria-sort': index === 0 ? active?.direction === 'asc' ? 'ascending' : 'descending' : undefined}),
+    const hasTitle = typeof column.title === 'string' ? !!column.title.trim() : !!column.title;
+    const canResize = props.mode !== 'static' && !isActions && resizable !== false && (hasTitle || fields.length > 0 || !!fieldKey || !!_export);
+    const label = typeof column.title === 'string' && hasTitle ? column.title : fields[0]?.label || sortLabel || column.key;
+    const title = fieldKey ? <button className="pulse-table-sort" type="button" aria-label={`${sortLabel}. ${description}`}
+      onClick={() => change(cycleSort(query, fieldKey))}><span>{typeof column.title === 'function' ? column.title({}) : column.title}</span>
+      {active ? <span className="pulse-table-sort-state"><span className="pulse-table-sort-arrow" aria-hidden="true">{active.direction === 'asc' ? '↑' : '↓'}</span><span aria-hidden="true">{index + 1}</span></span> : null}</button> : column.title;
+    const ariaWidth = Math.round(typeof width === 'number' ? width : minimumColumnWidth);
+    const ariaRange = columnWidthRange(ariaWidth);
+    const resizeHandle = canResize ? <span
+        className="pulse-table-resize-handle"
+        role="separator" tabIndex={0} aria-orientation="vertical" aria-label={`Изменить ширину колонки «${label}»`}
+        aria-valuemin={ariaRange.min} aria-valuemax={ariaRange.max} aria-valuenow={ariaWidth}
+        onFocus={event => {
+          const handle = event.currentTarget;
+          const actual = handle.closest('th')?.getBoundingClientRect().width;
+          if (actual === undefined) return;
+          const width = Math.round(actual);
+          const {min, max} = columnWidthRange(width);
+          handle.setAttribute('aria-valuemin', String(min));
+          handle.setAttribute('aria-valuemax', String(max));
+          handle.setAttribute('aria-valuenow', String(width));
+          if (!drag.current) revealResizeHandle(handle);
+        }}
+        onClick={event => event.stopPropagation()}
+        onPointerDown={event => {
+          if (!event.isPrimary || event.button !== 0 || drag.current) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const handle = event.currentTarget;
+          const widths = currentColumnWidths(handle);
+          drag.current = {pointerId: event.pointerId, key: column.key, startX: event.clientX, widths, previous: columnWidths};
+          handle.focus({preventScroll: true});
+          handle.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={event => {
+          const current = drag.current;
+          if (current?.pointerId !== event.pointerId || current.key !== column.key) return;
+          updateColumnWidth(current.widths, column.key, event.clientX - current.startX);
+        }}
+        onPointerUp={finishColumnDrag}
+        onPointerCancel={event => {if (drag.current?.pointerId === event.pointerId) cancelColumnDrag(event.currentTarget);}}
+        onLostPointerCapture={event => {if (drag.current?.pointerId === event.pointerId) cancelColumnDrag(event.currentTarget);}}
+        onKeyDown={event => {
+          if (event.key === 'Escape' && drag.current?.key === column.key) {
+            event.stopPropagation();
+            cancelColumnDrag(event.currentTarget);
+            return;
+          }
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (drag.current) return;
+          const handle = event.currentTarget;
+          updateColumnWidth(currentColumnWidths(handle), column.key, event.key === 'ArrowLeft' ? -keyboardColumnStep : keyboardColumnStep);
+          // The split heading receives measured widths after the body updates.
+          requestAnimationFrame(() => requestAnimationFrame(() => revealResizeHandle(handle)));
+        }}
+      /> : null;
+    return {key: `heading-${column.key}`, width, fixed,
+      title: !resizeHandle ? title : typeof title === 'function'
+        ? titleProps => <>{title(titleProps)}{resizeHandle}</>
+        : <>{title}{resizeHandle}</>,
+      onHeaderCell: () => ({
+        'aria-sort': index === 0 ? active?.direction === 'asc' ? 'ascending' : 'descending' : undefined,
+        'data-pulse-column-key': props.mode !== 'static' ? column.key : undefined,
+        className: canResize ? 'pulse-table-resizable-heading' : undefined,
+      }),
       children: [{...base, fixed, onHeaderCell: isActions ? leaf => {
         const cell = column.onHeaderCell?.(leaf) ?? {};
         return {...cell, className: [cell.className, 'pulse-table-actions-sticky'].filter(Boolean).join(' ')};
@@ -296,17 +429,45 @@ export function PulseTable<T extends object>(props: PulseTableProps<T>) {
   const localPagination=props.mode==='server'?undefined:props.pagination||undefined;
   const safePage=localPagination?Math.max(1,Math.min(localPagination.page,Math.max(1,Math.ceil(filtered.length/localPagination.pageSize)))):1;
   const pagedRows=localPagination?filtered.slice((safePage-1)*localPagination.pageSize,safePage*localPagination.pageSize):filtered;
-  return <div ref={container} className={['pulse-table',props.className].filter(Boolean).join(' ')} style={style} onFocusCapture={revealFocusedFilter}>
+  let pagination: ReactNode;
+  if (props.mode === 'server') {
+    const pager = props.pagination;
+    if (pager?.kind === 'numbered') {
+      pagination = <div className="pulse-table-pagination"><Pagination current={pager.page} pageSize={pager.pageSize}
+        total={pager.total} onChange={pager.onPageChange} showSizeChanger disabled={loading || pager.disabled}/></div>;
+    } else if (props.showCursorPage && pager) {
+      const canNext = Boolean(props.page.next_cursor) && pager.canNext !== false;
+      if (props.page.items.length || pager.canPrevious || canNext || loading) {
+        const disabled = Boolean(loading || pager.disabled || auth.privateBlocked);
+        const previousDisabled = disabled || !pager.canPrevious;
+        const nextDisabled = disabled || !canNext;
+        pagination = <nav className="pulse-table-pagination pulse-table-cursor-pagination" aria-label="Страницы таблицы" aria-busy={loading}>
+          <Button type="text" icon={<LeftOutlined/>} aria-label="Предыдущая страница" title="Предыдущая страница" aria-disabled={previousDisabled} tabIndex={previousDisabled ? -1 : 0} onClick={previousDisabled ? undefined : pager.onPrevious}/>
+          <span className="pulse-table-current-page" aria-current="page" role="status"><span className="pulse-table-sr-only">Страница </span>{pager.currentPage}</span>
+          <Button type="text" icon={<RightOutlined/>} aria-label="Следующая страница" title="Следующая страница" aria-disabled={nextDisabled} tabIndex={nextDisabled ? -1 : 0} onClick={nextDisabled ? undefined : pager.onNext}/>
+        </nav>;
+      }
+    } else {
+      pagination = <div className="pulse-table-pagination"><Space>
+        <Button disabled={!pager.canPrevious || loading} onClick={pager.onPrevious}>Назад</Button>
+        <Button disabled={!props.page.next_cursor || loading} onClick={pager.onNext}>Далее</Button>
+      </Space></div>;
+    }
+  } else if (localPagination) {
+    pagination = <div className="pulse-table-pagination"><Pagination current={safePage} pageSize={localPagination.pageSize}
+      total={filtered.length} onChange={localPagination.onPageChange} showSizeChanger={localPagination.showSizeChanger ?? true}
+      hideOnSinglePage={localPagination.hideOnSinglePage} disabled={localPagination.hideOnSinglePage && (loading || auth.privateBlocked)}/></div>;
+  }
+  return <div ref={container} className={['pulse-table',resized && 'pulse-table-resized',props.className].filter(Boolean).join(' ')} style={style} onFocusCapture={revealFocusedFilter}>
     {props.headerActions ? <div className="pulse-table-actions">{props.headerActions}</div> : null}
     <span className="pulse-table-sr-only" role="status">{query.sort.length ? query.sort.map((sort, index) => `${schema.fields.find(field => field.key === sort.field)?.label ?? sort.field}: ${sort.direction === 'asc' ? 'по возрастанию' : 'по убыванию'}, приоритет ${index + 1}`).join('; ') : 'Исходный порядок'}</span>
     {props.exportSpec&&columns.some(column=>column.export===undefined)?<Alert type="error" message="Не все колонки отчёта описаны для экспорта"/>:null}
     <TableExportFeedback controller={exporter}/>
     {props.error ? <Alert type="error" showIcon message={props.error} /> : null}
-    <Table<T> aria-label={props.ariaLabel} sticky={props.sticky} tableLayout={props.tableLayout} columns={tableColumns} dataSource={pagedRows} rowKey={props.rowKey ?? schema.rowId} pagination={false} loading={loading}
-      scroll={props.scroll ?? {x: 'max-content'}} size={props.size ?? 'small'} rowClassName={props.rowClassName} onRow={props.onRow} components={props.components}
+    <Table<T> aria-label={props.ariaLabel} sticky={props.sticky} tableLayout={resized ? 'fixed' : props.tableLayout} columns={tableColumns} dataSource={pagedRows} rowKey={props.rowKey ?? schema.rowId} pagination={false} loading={loading}
+      scroll={resizedTableWidth !== undefined ? {...props.scroll, x: resizedTableWidth} : props.scroll ?? {x: 'max-content'}} size={props.size ?? 'small'} rowClassName={props.rowClassName} onRow={props.onRow} components={props.components}
       locale={{...props.locale, emptyText: props.emptyText ?? (!query.filters.length&&props.locale?.emptyText ? props.locale.emptyText : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={query.filters.length ? 'Нет совпадений' : 'Нет данных'} />)}} />
-    {props.mode==='server'?('kind' in props.pagination&&props.pagination.kind==='numbered'?<div className="pulse-table-pagination"><Pagination current={props.pagination.page} pageSize={props.pagination.pageSize} total={props.pagination.total} onChange={props.pagination.onPageChange} showSizeChanger disabled={loading||props.pagination.disabled}/></div>:<div className="pulse-table-pagination"><Space><Button disabled={!props.pagination.canPrevious || loading} onClick={props.pagination.onPrevious}>Назад</Button><Button disabled={!props.page.next_cursor || loading} onClick={props.pagination.onNext}>Далее</Button></Space></div>)
-      :localPagination?<div className="pulse-table-pagination"><Pagination current={safePage} pageSize={localPagination.pageSize} total={filtered.length} onChange={localPagination.onPageChange} showSizeChanger={localPagination.showSizeChanger??true}/></div>:null}
+    {pagination}
   </div>;
 }
 export default PulseTable;

@@ -61,7 +61,7 @@ test('real PageSpin separates message from support ID and omits invalid/absent I
 
 const defaultWell = { id: 42, well_number: '1042', ngdu: 7, department: 3, active: true, responsible: 'Не назначен', revision: 8 };
 const defaultOutcome = { app_well_id: 42, status: 'scored', reason_code: 'evaluated', run_id: 17, snapshot_id: 'snapshot17', as_of: '2026-10-19', result: { verdict: 'watch', latest_risk: .12, n_windows: 2, windows_above_watch: 1, timeline: [], contributions: [{ feature: 'f0', value: 0, shap: 0, value_source: 'computed' }], peak_window_end: '2026-10-10' } };
-function setup(url = '/wells/42', { well = defaultWell, outcome = defaultOutcome, error = null } = {}) {
+function setup(url = '/wells/42', { well = defaultWell, outcome = defaultOutcome, error = null, ngdus = [{ id: 7, name: 'Азнакаевскнефть' }] } = {}) {
   let tabs;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   client.setQueryData(['well', 42, 'classification'], { classification: 'Классификация из паспорта' });
@@ -73,7 +73,7 @@ function setup(url = '/wells/42', { well = defaultWell, outcome = defaultOutcome
     '@/lib/fileJobs':fileJobs,
     'react-router-dom': { ...require('react-router-dom'), useNavigate: () => router.navigate },
     antd: { ...antd, Tabs: props => { if(props?.items) tabs = props; return React.createElement(antd.Tabs, props); } },
-    '@/hooks/useWells': { useWell: () => ({ data: well, isLoading: false, error }), useDepartments: () => ({ data: [{ id: 3, name: 'Цех 3' }] }), useWellComplications: () => ({ data: [{ id: 1, code: 'C1', name: 'Осложнение из паспорта', category: 'Категория' }], isLoading: false }) },
+    '@/hooks/useWells': { useWell: () => ({ data: well, isLoading: false, error }), useDepartments: () => ({ data: [{ id: 3, name: 'Цех 3' }] }), useNgdus: () => ({ data: ngdus }), useWellComplications: () => ({ data: [{ id: 1, code: 'C1', name: 'Осложнение из паспорта', category: 'Категория' }], isLoading: false }) },
     '@/lib/displayTime': displayTime,
     '@/api/wells': { wellsApi: { classification: unexpected } },
     '@/api/ml': { mlApi: { byAppWell: unexpected, appHistory: unexpected } },
@@ -129,4 +129,14 @@ test('archived/inactive/insufficient/error/empty results never become a syntheti
   }
   const archived = setup('/wells/42', { well: { ...defaultWell, archived_at: '2026-10-19T00:00:00Z' }, outcome: null }).html;
   assert.match(archived, /Скважина в архиве/); assert.match(archived, /Сохранённой оценки риска нет/);
+});
+
+test('the heading and passport use the same NGDU name and retain the code when the directory has no entry', () => {
+  const url = '/wells/42?tab=details';
+  const named = setup(url).html;
+  assert.equal(named.match(/Азнакаевскнефть/g)?.length, 2);
+  const unmatched = setup(url, { ngdus: [], well: { ...defaultWell, ngdu: 0 } }).html;
+  assert.equal(unmatched.match(/код 0/g)?.length, 2);
+  const unavailable = setup(url, { ngdus: null, well: { ...defaultWell, ngdu: -900 } }).html;
+  assert.equal(unavailable.match(/код -900/g)?.length, 2);
 });

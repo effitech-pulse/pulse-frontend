@@ -74,8 +74,12 @@ export function MlRiskPage() {
   const recall = perWell?.recall ?? report?.class_recall['1'];
   const precision = perWell?.precision ?? report?.class_precision['1'];
   const metadata = (row: MlDisplayWell) => row.metadata ?? (!cohort && row.app_well_id != null ? registryById.get(String(row.app_well_id)) : undefined);
+  const wellNumber = (row: MlDisplayWell) => {
+    const current = !selectedRun && row.app_well_id != null ? registryById.get(String(row.app_well_id)) : undefined;
+    return current ? current.well_number : metadata(row)?.well_number;
+  };
   const columns: EntityColumn<MlDisplayWell>[] = [
-    { title: 'Скважина', key: 'well', filterKey:'number',sortKey:'number', width: 165, render: (_, row) => row.app_well_id != null ? <Link to={`/wells/${row.app_well_id}${row.run_id != null ? `?run_id=${row.run_id}` : ''}`}>№ {metadata(row)?.well_number ?? '—'}<small className="pulse-cell-meta">ID Pulse {row.app_well_id}</small></Link> : 'Не сопоставлена' },
+    { title: 'Скважина', key: 'well', filterKey:'number',sortKey:'number', width: 165, render: (_, row) => row.app_well_id != null ? <Link to={`/wells/${row.app_well_id}${row.run_id != null ? `?run_id=${row.run_id}` : ''}`}>№ {wellNumber(row) ?? '—'}<small className="pulse-cell-meta">ID Pulse {row.app_well_id}</small></Link> : 'Не сопоставлена' },
     {title:'ID Pulse',key:'id',filterKey:'id',sortKey:false,export:false,render:(_,row)=>row.app_well_id??'Не сопоставлена'},
     { title: 'Модель', key: 'model', width: 150, sorter: (a,b) => (a.risk ?? -1) - (b.risk ?? -1), render: (_,row) => <><span className={row.risk === null ? 'pulse-muted' : row.tier === 'alert' ? 'pulse-danger' : row.tier === 'watch' ? 'pulse-warning' : 'pulse-success'}>{cohortStatusLabel(row)}</span>{row.risk !== null && <small className="pulse-cell-meta">Риск {(row.risk * 100).toFixed(1)}%</small>}</> },
     {title:'Диагностика',key:'diagnostics',filterKey:'diagnostics',sortKey:false,width:190,render:(_,row)=><span className={row.diagnostics?.state==='attention'?'pulse-warning':undefined}>Правила: {diagnosticsLabels[row.diagnostics?.state??'unavailable']}</span>},
@@ -87,7 +91,7 @@ export function MlRiskPage() {
   ];
   const fields:EntityField<MlDisplayWell>[]=[
  {key:'id',label:'ID Pulse',column:'Скважина',kind:'pulseId',read:r=>r.app_well_id},
- {key:'number',label:'№ скважины',column:'Скважина',primary:true,kind:'text',read:r=>metadata(r)?.well_number},
+ {key:'number',label:'№ скважины',column:'Скважина',primary:true,kind:'text',read:wellNumber},
  {key:'assessment',label:'Модель',kind:'enum',options:[{value:0,label:'Норма'},{value:1,label:'Наблюдение'},{value:2,label:'Тревога'},{value:null,label:'Без оценки'}],read:r=>r.risk===null?null:r.tier==='alert'?2:r.tier==='watch'?1:0},
  {key:'diagnostics',label:'Диагностика',kind:'enum',options:Object.entries(diagnosticsLabels).map(([value,label])=>({value,label})),read:r=>r.diagnostics?.state??'unavailable'},
  {key:'processing',label:'Обработка',kind:'enum',options:[...Object.entries(PROCESSING).map(([value,state])=>({value,label:state.label})),{value:null,label:'Без записи обработки'}],read:r=>r.alert_id==null?null:r.alert_status},

@@ -77,7 +77,7 @@ export function IncidentsTab({ wellId }: { wellId: number|string }) {
  {key:'failure_type',label:'Тип поломки',kind:'enum',options:FAILURE_TYPES,read:r=>r.failure_type},
  {key:'failure_date',label:'Дата отказа',kind:'date',read:r=>r.failure_date},
  {key:'days_before',label:'История, дней',kind:'number',unit:'дней',read:r=>r.days_before},
- ]} defaultSort={[{field:'failure_date',direction:'desc'}]} rowKey="id" columns={reportColumns<Incident>(columns,[{key:'failure_type',read:r=>r.failure_type},{key:'failure_date',read:r=>r.failure_date},{key:'days_before',read:r=>r.days_before}])} dataSource={data ?? []} pagination={false} size="small" />
+ ]} defaultSort={[{field:'failure_date',direction:'desc'}]} rowKey="id" columns={reportColumns<Incident>(columns,[{key:'failure_type',read:r=>r.failure_type},{key:'failure_date',read:r=>r.failure_date},{key:'days_before',read:r=>r.days_before}])} dataSource={data ?? []} size="small" />
       </PageSpin>
     </div>
   );

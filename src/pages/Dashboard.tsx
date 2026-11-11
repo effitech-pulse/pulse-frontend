@@ -2,7 +2,7 @@ import {serverColumns,serverReport} from '@/lib/tableReport';
 import {connectionWindowLabel, CONNECTION_WINDOW_HELP, connectionWindowSummary} from '@/lib/connectionWindow';
 import {overviewResultLabel,overviewResultColor,overviewReason,ruleFindingsCaption} from '@/lib/overviewPresentation';
 import { Alert, Button, Card, Empty, Modal, Space, Tag, Typography } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import type { PulseColumn } from '@/components/common/PulseTable';
 import dayjs from 'dayjs';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -20,14 +20,22 @@ import {LocalEntityTable} from '@/components/common/LocalEntityTable';
 import './Dashboard.css';
 
 export function Dashboard() {
-  const { can,canFull } = useAuth();
+  const { can, canFull, privateBlocked } = useAuth();
+  const canReadRisks = can('risks.read');
   const wells = useWells(), departments = useDepartments();
-  const ml = useQuery({ enabled:can('risks.read'), queryKey: ['ml-wells'], queryFn: () => mlApi.wells(false) });
+  const ml = useQuery({ enabled:canReadRisks, queryKey: ['ml-wells'], queryFn: () => mlApi.wells(false) });
+  const initialLoading = wells.isLoading || ml.isLoading;
+  const reportPending = initialLoading || (canReadRisks && ml.isPending) ||
+    (can('wells.read') && !privateBlocked && wells.isPending);
+  const reportError = wells.error || ml.error;
+  // Keep the report controls available with a single spinner in the table.
+  const tableLoading = initialLoading && !reportError && canReadRisks && !privateBlocked;
+  const refreshing = !initialLoading && (ml.isFetching || wells.isFetching);
   const { running, lastRun, start } = useMlRun(ml.data ? (ml.data.profile === 'cohort' ? 'cohort' : 'research') : undefined);
   const [explainWell, setExplainWell] = useState<MlDisplayWell>();
   const [confirmRun, setConfirmRun] = useState(false);
   const rows = mlScopedRows(mlRows(ml.data), wells.data ?? [], {search:'',sort:'id_asc'}, ml.data?.profile === 'cohort');
-  const wellMap = useMemo(() => new Map([...(wells.data ?? []), ...mlRows(ml.data).flatMap(w => w.metadata ? [w.metadata] : [])].map(w => [String(w.id), w])), [wells.data, ml.data]);
+  const wellMap = useMemo(() => new Map([...mlRows(ml.data).flatMap(w => w.metadata ? [w.metadata] : []), ...(wells.data ?? [])].map(w => [String(w.id), w])), [wells.data, ml.data]);
   const scored = rows.filter(w => w.risk !== null);
   const notice = mlSnapshotNotice(ml.data, lastRun);
   const readableNotice = ml.data?.profile === 'cohort' && ml.data.as_of ? notice?.replace(ml.data.as_of, formatSnapshotTime(ml.data.as_of)) : notice;
@@ -40,12 +48,12 @@ export function Dashboard() {
   const outcomes=ml.data?.profile==='cohort'?ml.data.outcomes.filter(o=>selectedIDs.has(String(o.app_well_id))):[];
   const starts=outcomes.flatMap(o=>o.bounds?[o.bounds.start]:[]).sort(),ends=outcomes.flatMap(o=>o.bounds?[o.bounds.end]:[]).sort();
   const technical=outcomes.flatMap(o=>o.status==='scored'?[o.result]:[]);
-  const columns: ColumnsType<MlDisplayWell> = [
+  const columns: PulseColumn<MlDisplayWell>[] = [
     { title: 'Скважина', key: 'well', width: 160, render: (_,w) => <Link to={`/wells/${w.app_well_id}${w.run_id != null ? `?run_id=${w.run_id}` : ''}`}>№ {wellMap.get(String(w.app_well_id))?.well_number || w.app_well_id}<small className="pulse-cell-meta">ID Pulse {w.app_well_id}</small></Link> },
     { title: 'Цех', key: 'department', width: 140, ellipsis: true, render: (_,w) => {const code=wellMap.get(String(w.app_well_id))?.department;return <span className="sensitive">{departments.data?.find(d=>d.id===code)?.name ?? code ?? '—'}</span>;} },
     { title: 'Результат', key: 'status', width: 180, render: (_,w) => <span>{resultLabel(w)}</span> },
     { title: 'Основание оценки', key: 'reason', render: (_,w) => <>{ruleFindingsCaption(w) && <small className="pulse-cell-meta">{ruleFindingsCaption(w)}</small>}{reasonLabel(w)}<small className="pulse-cell-meta">Последний риск {w.risk === null ? '—' : (w.risk*100).toFixed(1)}% · {connectionWindowLabel(w.data_ok)}</small></> },
-    { title: 'Период данных', dataIndex: 'window_end', width: 125, render: value => value ? dayjs(value).format('DD.MM.YYYY') : '—' },
+    { title: 'Период данных', key: 'window_end', dataIndex: 'window_end', width: 176, resizable: false, render: value => value ? dayjs(value).format('DD.MM.YYYY') : '—' },
 
   ];
   return <div className="pulse-stack pulse-overview">
@@ -57,12 +65,12 @@ export function Dashboard() {
       <div><span>Ошибки</span><strong>{ml.isSuccess?errors:'—'}</strong><small>ошибок обработки</small></div>
     </div>
     <section className="pulse-attention"><div className="pulse-section-heading"><h2>Скважины, требующие внимания</h2><NavigationAction to="/ml-risk">Все тревоги</NavigationAction></div><Card className="pulse-attention-card">
-      <PageSpin keepReport={can('risks.read')} loading={wells.isLoading || ml.isLoading} error={wells.error || ml.error}>
-        <LocalEntityTable<MlDisplayWell> loading={wells.isLoading || ml.isLoading} reportError={(wells.error || ml.error)?'Не удалось загрузить данные':undefined} shareSelection={can('risks.read')} tableKey="overview-attention" exportSpec={serverReport('overview-attention',{...(ml.data?.profile==='cohort'&&ml.data.run_id!=null?{run_id:String(ml.data.run_id)}:{})},can('risks.export'))} rowActionLabel={w=>`Действия ID Pulse ${w.app_well_id}`} rowActions={w=>[{key:'open',label:'Открыть',href:`/wells/${w.app_well_id}${w.run_id!=null?`?run_id=${w.run_id}`:''}`},...(w.risk!==null?[{key:'explain',label:'Объяснение оценки',onClick:()=>setExplainWell(w)}]:[])]} fields={[
+      <PageSpin keepReport={canReadRisks} loading={initialLoading && !tableLoading} error={reportError}>
+        <LocalEntityTable<MlDisplayWell> loading={tableLoading} reportError={reportError ? 'Не удалось загрузить данные' : undefined} shareSelection={canReadRisks} tableKey="overview-attention" exportSpec={serverReport('overview-attention',{...(ml.data?.profile==='cohort'&&ml.data.run_id!=null?{run_id:String(ml.data.run_id)}:{})},can('risks.export'))} rowActionLabel={w=>`Действия ID Pulse ${w.app_well_id}`} rowActions={w=>[{key:'open',label:'Открыть',href:`/wells/${w.app_well_id}${w.run_id!=null?`?run_id=${w.run_id}`:''}`},...(w.risk!==null?[{key:'explain',label:'Объяснение оценки',onClick:()=>setExplainWell(w)}]:[])]} fields={[
  {key:'well',label:'Скважина',kind:'text',read:w=>`${wellMap.get(String(w.app_well_id))?.well_number??''} ${w.app_well_id}`},
  {key:'department',label:'Цех',kind:'enum',options:(departments.data??[]).map(d=>({value:String(d.id),label:d.name})),read:w=>{const id=wellMap.get(String(w.app_well_id))?.department;return id==null?null:String(id);}},
  {key:'status',label:'Результат',kind:'enum',options:[...new Set(rows.map(resultLabel))].map(value=>({value,label:value})),read:resultLabel},
- {key:'reason',label:'Основание оценки',kind:'text',read:reasonLabel},{key:'window_end',label:'Период данных',kind:'datetime',read:w=>w.window_end}]} defaultSort={[{field:'window_end',direction:'desc'}]} onRefresh={()=>{void ml.refetch();void wells.refetch();}} refreshing={ml.isFetching||wells.isFetching} rowKey={w => w.app_well_id ?? w.well_id!} columns={serverColumns<MlDisplayWell>(columns,['well','department','status','reason','window_end'])} dataSource={attention} scroll={{x:950}} locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={scored.length ? 'В выбранной выборке нет результатов' : 'Оценок риска нет · нормальное состояние не подтверждено'} />}} />
+ {key:'reason',label:'Основание оценки',kind:'text',read:reasonLabel},{key:'window_end',label:'Период данных',kind:'datetime',read:w=>w.window_end}]} defaultSort={[{field:'window_end',direction:'desc'}]} onRefresh={()=>{void ml.refetch();void wells.refetch();}} refreshing={refreshing} refreshDisabled={initialLoading} rowKey={w => w.app_well_id ?? w.well_id!} columns={serverColumns<MlDisplayWell>(columns,['well','department','status','reason','window_end'])} dataSource={attention} scroll={{x:950}} emptyText={reportPending || reportError ? <></> : undefined} locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={scored.length ? 'В выбранной выборке нет результатов' : 'Оценок риска нет · нормальное состояние не подтверждено'} />}} />
       </PageSpin>
     </Card></section>
     {ml.data?.profile!=='cohort'?<div className="pulse-two-columns">

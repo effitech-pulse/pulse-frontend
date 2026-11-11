@@ -5,6 +5,9 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {createMemoryRouter,RouterProvider} from 'react-router-dom';
 import {loadDependency} from './load-dependency.mjs';
 
+const sortButton = table => React.Children.toArray(table.columns[1].title.props.children)
+  .find(child => child.type === 'button').props;
+
 async function history(url,run){
  const previous=React.useLayoutEffect;
  // Activate real router navigation in SSR, as in table-state-routing.test.mjs.
@@ -31,19 +34,19 @@ async function history(url,run){
 test('fresh equipment history keeps server source order without a selected sort and cycles ascending, descending, none',async()=>{
  await history('/wells/1001?tab=equipment#history',async({render,read,requests,router})=>{
   let table=render();
-  assert.match(table.columns[1].title.props['aria-label'],/Без сортировки$/);
+  assert.match(sortButton(table)['aria-label'],/Без сортировки$/);
   assert.equal(table.columns[1].onHeaderCell()['aria-sort'],undefined);
   assert.deepEqual(table.dataSource.map(row=>row.id),['12','11'],'server order is preserved');
   await read();assert.deepEqual(requests.at(-1).query.sort,[]);
   for(const [direction,label] of [['asc','ascending'],['desc','descending'],[null,undefined]]){
-   table.columns[1].title.props.onClick();table=render();
+   sortButton(table).onClick();table=render();
    assert.equal(table.columns[1].onHeaderCell()['aria-sort'],label);
    await read();assert.deepEqual(requests.at(-1).query.sort,direction?[{field:'recorded_at',direction}]:[]);
    assert.equal(requests.at(-1).wellId,'1001');
    assert.equal(new URLSearchParams(router.state.location.search).get('tab'),'equipment');
    assert.equal(router.state.location.hash,'#history');
   }
-  assert.match(table.columns[1].title.props['aria-label'],/Без сортировки$/);
+  assert.match(sortButton(table)['aria-label'],/Без сортировки$/);
   assert.deepEqual(table.dataSource.map(row=>row.id),['12','11']);
  });
 });

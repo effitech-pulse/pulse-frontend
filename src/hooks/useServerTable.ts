@@ -15,5 +15,13 @@ export function useServerTable<T>(key:string,fields:FieldSchema<T>[],read:(reque
  useEffect(()=>{if(cursor&&result.isError&&axios.isAxiosError(result.error)&&result.error.response?.status===400&&isTableCursorError(toApiError(result.error))){state.resetCursor();setNotice('Список изменился. Открыта первая страница.');}},[cursor,result.isError,result.error]);
  const canRefresh=enabled&&!auth.privateBlocked;
  const refetch=()=>{if(canRefresh)return result.refetch();};
- return {...result,refetch,refreshDisabled:!canRefresh,data:result.isError&&axios.isAxiosError(result.error)&&[401,403,404].includes(result.error.response?.status??0)?undefined:result.data,state,notice,refresh:()=>{if(!canRefresh||result.isFetching)return;if(cursor){void client.invalidateQueries({queryKey:[...scopeKey,state.query,undefined,undefined,state.pageSize],exact:true,refetchType:'none'});state.resetCursor();}else void refetch();},pagination:{canPrevious:state.cursors.length>0,onPrevious:state.back,onNext:()=>{if(result.data?.next_cursor)state.next(result.data.next_cursor,result.data.graph_revision);}}};
+ const accessDenied=result.isError&&axios.isAxiosError(result.error)&&[401,403,404].includes(result.error.response?.status??0);
+ const canNavigate=canRefresh&&!accessDenied;
+ const nextCursor=result.isError?null:result.data?.next_cursor;
+ return {...result,refetch,refreshDisabled:!canRefresh,data:accessDenied?undefined:result.data,state,notice,refresh:()=>{if(!canRefresh||result.isFetching)return;if(cursor){void client.invalidateQueries({queryKey:[...scopeKey,state.query,undefined,undefined,state.pageSize],exact:true,refetchType:'none'});state.resetCursor();}else void refetch();},
+  pagination:{
+   currentPage:state.cursors.length+1,canPrevious:state.cursors.length>0,canNext:Boolean(nextCursor),disabled:!canNavigate,
+   onPrevious:()=>{if(canNavigate&&!result.isFetching&&cursor)state.back();},
+   onNext:()=>{if(canNavigate&&!result.isFetching&&nextCursor)state.next(nextCursor,result.data?.graph_revision);},
+  }};
 }

@@ -9,7 +9,7 @@ import dayjs from 'dayjs';
 import { RiskHistoryChart } from '@/components/ml/RiskHistoryChart';
 import { useMemo } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useDepartments, useWell, useWellComplications } from '@/hooks/useWells';
+import { useDepartments, useNgdus, useWell, useWellComplications } from '@/hooks/useWells';
 import { wellsApi } from '@/api/wells';
 import { useQuery } from '@tanstack/react-query';
 import { PageSpin } from '@/components/common/PageSpin';
@@ -52,6 +52,10 @@ export function WellDetailPage() {
     retry: false,
   });
   const departments = useDepartments();
+  const ngdus = useNgdus();
+  const ngduCode = well.data?.ngdu;
+  const ngduName = ngdus.data?.find(({ id }) => id === ngduCode)?.name;
+  const ngduLabel = ngduName || (ngduCode == null ? '—' : `код ${ngduCode}`);
 
   const deptLabel = (code: number | undefined): string => {
     if (code === undefined) return '—';
@@ -86,7 +90,7 @@ export function WellDetailPage() {
         <div className="pulse-toolbar">
           <div><h1>Скважина · ID Pulse {exactWellId}</h1>
             <PageSpin loading={well.isLoading} error={well.error}>
-              <p>№ скважины <span className="sensitive">{well.data?.well_number ?? '—'}</span><span aria-hidden="true"> · </span>НГДУ <span className="sensitive">{well.data?.ngdu ?? '—'}</span><span aria-hidden="true"> · </span>{well.data ? (well.data.active ? 'Активна' : 'Неактивна') : 'Статус не передан'}</p>
+              <p>№ скважины <span className="sensitive">{well.data?.well_number ?? '—'}</span><span aria-hidden="true"> · </span>НГДУ <span className="sensitive">{ngduLabel}</span><span aria-hidden="true"> · </span>{well.data ? (well.data.active ? 'Активна' : 'Неактивна') : 'Статус не передан'}</p>
             </PageSpin>
           </div>
           {can('integrations.read') && !!well.data && !well.data.archived_at && <Link to={`/integrations?tab=wells&well=${wellId}`}>Связи с источниками</Link>}
@@ -174,7 +178,7 @@ export function WellDetailPage() {
                   <Descriptions className="pulse-passport" size="small" column={1} colon={false}>
                     <Descriptions.Item label="ID Pulse">{exactWellId}</Descriptions.Item>
                     <Descriptions.Item label="№ скважины"><span className="sensitive">{well.data?.well_number ?? '—'}</span></Descriptions.Item>
-                    <Descriptions.Item label="НГДУ"><span className="sensitive">{well.data?.ngdu}</span></Descriptions.Item>
+                    <Descriptions.Item label="НГДУ"><span className="sensitive">{ngduLabel}</span></Descriptions.Item>
                     <Descriptions.Item label="Цех">{deptLabel(well.data?.department)}</Descriptions.Item>
                     <Descriptions.Item label="Активна">
                       {well.data ? (well.data.active ? 'Да' : 'Нет') : '—'}
@@ -201,7 +205,6 @@ export function WellDetailPage() {
                         ],[{key:'code',read:r=>r.code},{key:'name',read:r=>r.name},{key:'category',read:r=>r.category}])}
                         dataSource={complications.data ?? []}
                         size="small"
-                        pagination={false}
                         locale={{ emptyText: <span className="pulse-muted">Нет данных</span> }}
                         scroll={{ x: 560 }}
                       />

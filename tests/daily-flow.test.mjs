@@ -39,3 +39,19 @@ test('download never starts for old scope and revokes URL on successful click an
  assert.equal(downloadDailyBlob(new Blob(['x']),'test.xlsx',()=>true,env),true);assert.equal(clicks,1);assert.equal(revokes,1);
  assert.throws(()=>downloadDailyBlob(new Blob(['x']),'test.xlsx',()=>true,{...env,click:()=>{throw Error('click')}}));assert.equal(revokes,2);
 });
+
+test('stand telemetry preserves measured zero and missing comparison values',()=>{
+ const view=fixture('all-null');
+ Object.assign(view.source,{kind:'stand_telemetry',expected_definition:'unavailable',label:'Телеметрия стенда',recipe_version:'stand-telemetry-v1',scenario_code:'telemetry'});
+ view.rows[0]={...view.rows[0],record_state:'present',comparison_status:'missing_expected',actual:0};
+ view.coverage.actual_days=1;
+ assert.deepEqual(validateDailyFlow(view,view.well_id),view);
+ assert.throws(()=>validateDailyFlow({...view,source:{...view.source,expected_definition:'synthetic_reference'}},view.well_id));
+ assert.throws(()=>validateDailyFlow({...view,rows:[{...view.rows[0],expected:0},...view.rows.slice(1)]},view.well_id));
+});
+
+test('stand telemetry accepts the calculated nominal series and comparisons',()=>{
+ const view=fixture('zero-1003');
+ Object.assign(view.source,{kind:'stand_telemetry',expected_definition:'stand_nominal_without_degradation_v1',recipe_version:'stand-telemetry-v2',scenario_code:'telemetry'});
+ assert.deepEqual(validateDailyFlow(view,view.well_id),view);
+});

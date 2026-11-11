@@ -6,7 +6,7 @@ export type ExportKind = 'text' | 'number' | 'boolean' | 'int64' | 'date' | 'dat
 export type TableExportColumn<T> = {key:string;read:(row:T)=>ExportValue};
 export type TableExportContext = Record<string, string | string[] | undefined>;
 export type TableExportSource<T> = {kind:'local';complete:true;rows:readonly T[];context?:TableExportContext} | {kind:'server';context:TableExportContext;graphRevision?:string};
-export type TableExportSpec<T> = {reportKey:string;view:string;schemaVersion:1;columns:TableExportColumn<T>[];source:TableExportSource<T>;enabled:boolean};
+export type TableExportSpec<T> = {reportKey:string;view:string;schemaVersion:1;columns:TableExportColumn<T>[];source:TableExportSource<T>;enabled:boolean;loadXlsx?:(signal:AbortSignal)=>Promise<{blob:Blob;filename:string}>};
 export type ExportColumn = {key:string;header:string;kind:ExportKind};
 export type ExportDocument = {columns:readonly ExportColumn[];rows:ExportValue[][];metadata:Record<string,unknown>};
 export type ExportRequest = {format:ExportFormat;schema_version:1;view:string;table_query:TableQuery;columns:string[];context:TableExportContext};
@@ -47,7 +47,9 @@ export function createTableExportController(dependencies:ControllerOptions={}){
   const captured=structuredClone(query);const capturedColumns=columns.map(column=>({...column}));
   const filename=`${safeExportFilename(title??spec.reportKey)}_${new Date().toISOString().slice(0,19).replace('T','_').replaceAll(':','-')}.${format}`;
   let result:{blob:Blob;filename:string}|null;
-  if(spec.source.kind==='local'){
+  if(format==='xlsx' && spec.loadXlsx){
+   result=await spec.loadXlsx(controller.signal);
+  }else if(spec.source.kind==='local'){
    if(spec.source.complete!==true)throw new Error('Полнота выборки не подтверждена');
    const selected=applyTableQuery([...spec.source.rows],schema,captured);
    if(!selected.length)return 'empty' as const;

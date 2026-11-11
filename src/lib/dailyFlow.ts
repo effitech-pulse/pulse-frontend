@@ -4,7 +4,7 @@ export interface DailyQuery {start_date?:string;end_date?:string;dataset_version
 export interface DailyRow {date:string;actual:number|null;expected:number|null;delta:number|null;delta_percent:number|null;record_state:'present'|'missing_day';comparison_status:'paired'|'zero_expected'|'missing_actual'|'missing_expected'|'missing_both'}
 export interface DailyFlowView {
  enabled:true;schema_version:'daily-flow-v1';well_id:string;start_date:string;end_date:string;calendar_timezone:'Europe/Moscow';quantity:'liquid_rate';unit:'m3/day';dataset_version:string;view_id:string;
- source:{kind:'test_generated';synthetic:true;label:string;expected_definition:'synthetic_reference';scenario_code:string;recipe_version:string;manifest_sha256:string;dataset_sha256:string};
+ source:({kind:'test_generated';expected_definition:'synthetic_reference'}|{kind:'stand_telemetry';expected_definition:'unavailable'|'stand_nominal_without_degradation_v1'}) & {synthetic:true;label:string;scenario_code:string;recipe_version:string;manifest_sha256:string;dataset_sha256:string};
  available:{start_date:string;end_date:string};coverage:{calendar_days:number;recorded_days:number;actual_days:number;expected_days:number;paired_days:number;comparable_percent_days:number};rows:DailyRow[];
 }
 export type DailyFlowResult=DailyFlowView|{enabled:false;reason:'disabled'};
@@ -31,10 +31,13 @@ export function validateDailyFlow(value:unknown,wellId:string,query:DailyQuery={
  if((query.start_date&&query.start_date!==v.start_date)||(query.end_date&&query.end_date!==v.end_date)||(query.dataset_version&&query.dataset_version!==v.dataset_version))return invalid();
  if(typeof v.dataset_version!=='string'||!v.dataset_version.length||v.dataset_version.length>128||typeof v.view_id!=='string'||!/^[a-f0-9]{64}$/.test(v.view_id))return invalid();
  const s=v.source;
- if(!s||s.kind!=='test_generated'||s.synthetic!==true||s.expected_definition!=='synthetic_reference'||![s.label,s.scenario_code,s.recipe_version].every(x=>typeof x==='string'&&x.length>0&&x.length<=256)||![s.manifest_sha256,s.dataset_sha256].every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x)))return invalid();
+ if(!s||s.synthetic!==true||!((s.kind==='test_generated'&&s.expected_definition==='synthetic_reference')||(s.kind==='stand_telemetry'&&['unavailable','stand_nominal_without_degradation_v1'].includes(s.expected_definition)))||![s.label,s.scenario_code,s.recipe_version].every(x=>typeof x==='string'&&x.length>0&&x.length<=256)||![s.manifest_sha256,s.dataset_sha256].every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x)))return invalid();
  if(!v.coverage||v.coverage.calendar_days!==n||!['recorded_days','actual_days','expected_days','paired_days','comparable_percent_days'].every(k=>{const x=v.coverage[k as keyof DailyFlowView['coverage']];return Number.isInteger(x)&&x>=0&&x<=n;}))return invalid();
  if(!Array.isArray(v.rows)||v.rows.length!==n)return invalid();
  for(let i=0;i<n;i++) {const r=v.rows[i];if(!r||dateStamp(r.date)!==start+i*86400000||!['present','missing_day'].includes(r.record_state)||!['paired','zero_expected','missing_actual','missing_expected','missing_both'].includes(r.comparison_status)||!['actual','expected','delta','delta_percent'].every(k=>{const x=r[k as keyof DailyRow];return x===null||(typeof x==='number'&&Number.isFinite(x));}))return invalid();}
+ if(s.expected_definition==='unavailable'&&(v.coverage.expected_days!==0||v.coverage.paired_days!==0||v.coverage.comparable_percent_days!==0||
+    v.rows.some(row=>row.expected!==null||row.delta!==null||row.delta_percent!==null||
+      row.comparison_status!==(row.actual===null?'missing_both':'missing_expected'))))return invalid();
  return v;
 }
 export function dailySettings(search:URLSearchParams):{mode:'daily'|'parameters';period:DailyPeriod}{const p=search.get('daily_period');return {mode:search.get('daily_mode')==='daily'?'daily':'parameters',period:p==='7'?7:p==='90'?90:30};}
