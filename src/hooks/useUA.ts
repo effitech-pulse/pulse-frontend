@@ -1,3 +1,4 @@
+import {useQueryClient} from '@tanstack/react-query';
 import {Fragment,createElement,createContext,useContext,useEffect,useMemo,useRef,useSyncExternalStore,useId,useState,type ReactNode} from 'react';
 import {UAIntentQueue,installUAQueue,recordUAView} from '@/lib/uaIntents';
 import type {UAFeature} from '@/lib/uaCatalog';
@@ -7,9 +8,9 @@ import {useAuth} from '@/auth/AuthProvider';
 import {UAController} from '@/lib/uaController';
 const unavailable=new UAController({api:uaApi,capturePrivate:()=>({current:()=>false}),refreshSessionVerified:async()=>false});
 const UAContext=createContext<UAController>(unavailable);
-export function UAProvider({children}:{children:ReactNode}){const auth=useAuth(),latest=useRef(auth);latest.current=auth;
+export function UAProvider({children}:{children:ReactNode}){const auth=useAuth(),queryClient=useQueryClient(),latest=useRef(auth);latest.current=auth;
  const personal=auth.mode==='local'&&auth.principal?.authenticated===true&&auth.principal.mechanism==='session'&&!auth.privateBlocked;
- const controller=useMemo(()=>new UAController({api:uaApi,capturePrivate:()=>latest.current.capturePrivate(),refreshSessionVerified:()=>latest.current.refreshSessionVerified()}),[auth.privateEpoch,personal]);
+ const controller=useMemo(()=>new UAController({api:uaApi,capturePrivate:()=>latest.current.capturePrivate(),refreshSessionVerified:()=>latest.current.refreshSessionVerified(),onTaskReceipt:task=>{if(task.source_kind==='model_alert')for(const key of ['review','ml-wells','ml-snapshot','well-risk','ml-health','table'])void queryClient.invalidateQueries({queryKey:[key]});}}),[auth.privateEpoch,personal,queryClient]);
  useEffect(()=>{if(!personal)return;const wake=()=>{if(navigator.onLine&&document.visibilityState!=='hidden')void controller.refreshCapabilities();};wake();window.addEventListener('focus',wake);window.addEventListener('online',wake);document.addEventListener('visibilitychange',wake);return()=>{controller.dispose();window.removeEventListener('focus',wake);window.removeEventListener('online',wake);document.removeEventListener('visibilitychange',wake);};},[controller,personal]);
  const queue=useMemo(()=>new UAIntentQueue({api:uaApi,capturePrivate:()=>latest.current.capturePrivate(),now:Date.now,setTimer:(fn,ms)=>window.setTimeout(fn,ms),clearTimer:id=>window.clearTimeout(id as number),visible:()=>document.visibilityState!=='hidden',online:()=>navigator.onLine}),[auth.privateEpoch,personal]);
  useEffect(()=>{if(!personal)return;installUAQueue(queue);let previous=controller.getSnapshot().capabilities;void queue.refreshCapabilities(previous);const stop=controller.subscribe(()=>{const caps=controller.getSnapshot().capabilities;if(caps!==previous){previous=caps;void queue.refreshCapabilities(caps);}});const suspend=()=>{if(document.visibilityState==='hidden'||!navigator.onLine)queue.suspend();};window.addEventListener('offline',suspend);document.addEventListener('visibilitychange',suspend);return()=>{stop();queue.dispose();installUAQueue(null);window.removeEventListener('offline',suspend);document.removeEventListener('visibilitychange',suspend);};},[controller,queue,personal]);
