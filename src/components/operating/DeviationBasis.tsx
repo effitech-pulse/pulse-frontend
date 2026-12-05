@@ -1,3 +1,4 @@
+import "./OperatingReports.css";
 import type { DeviationContext } from "@/api/deviations";
 export function DeviationBasis({ context: c }: { context: DeviationContext }) {
   return (

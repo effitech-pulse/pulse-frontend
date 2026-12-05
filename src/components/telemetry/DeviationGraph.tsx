@@ -1,9 +1,10 @@
+import "../operating/OperatingReports.css";
 import {
   observationRangeError,
   observationZoom,
   observationView,
 } from "@/lib/deviationGraph";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useId } from "react";
 import { Alert, Button, Drawer, Empty, Input, Slider, Space } from "antd";
 import { apiClient } from "@/api/client";
 import {
@@ -26,6 +27,7 @@ export function DeviationGraph({
   onClose: () => void;
   onSaved?: (observation: Observation) => void;
 }) {
+  const fieldID = useId();
   const auth = useAuth(),
     [activeObservation, setActiveObservation] = useState<Observation | null>(
       observation ?? null,
@@ -222,24 +224,35 @@ export function DeviationGraph({
         {error ? <Alert type="warning" message={error} /> : null}
         {busy ? <p role="status">Загрузка…</p> : null}
         {points.length ? (
-          <TelemetryChart
-            points={points}
-            timeBounds={[view.graph_from, view.graph_to]}
-            selected={selected}
-            channelMetadata={Object.fromEntries(
-              selected.map((channel) => [
-                channel,
-                metadata[channel] ?? {
-                  label: channel,
-                  unit: "единица недоступна",
-                },
-              ]),
-            )}
-            zoom={zoom}
-            onZoom={selection}
-            cursor={cursor}
-            onCursor={setCursor}
-          />
+          <div className="ua-stack">
+            {selected.map((channel) => (
+              <section key={channel}>
+                {selected.length > 1 ? (
+                  <h3>
+                    {metadata[channel]?.label ?? channel} ·{" "}
+                    {metadata[channel]?.unit ?? "единица недоступна"}
+                  </h3>
+                ) : null}
+                <TelemetryChart
+                  points={points}
+                  timeBounds={[view.graph_from, view.graph_to]}
+                  selected={[channel]}
+                  channelMetadata={{
+                    [channel]: metadata[channel] ?? {
+                      label: channel,
+                      unit: "единица недоступна",
+                    },
+                  }}
+                  zoom={zoom}
+                  onZoom={(next) => {
+                    if (!busy && !operation.current) selection(next);
+                  }}
+                  cursor={cursor}
+                  onCursor={setCursor}
+                />
+              </section>
+            ))}
+          </div>
         ) : (
           <Empty description="В исходном интервале нет доступных измерений" />
         )}
@@ -257,26 +270,32 @@ export function DeviationGraph({
         <section className="operating-panel">
           <h3>Наблюдение на выделенном интервале</h3>
           <div className="operating-controls">
-            <label className="operating-field">
+            <label className="operating-field" htmlFor={fieldID + "-from"}>
               Начало · RFC3339
               <Input
+                id={fieldID + "-from"}
+                aria-label="Начало · RFC3339"
                 disabled={busy || !!operation.current}
                 value={from}
                 onChange={(e) => updateRange(e.target.value, to)}
               />
             </label>
-            <label className="operating-field">
+            <label className="operating-field" htmlFor={fieldID + "-to"}>
               Конец · не включительно
               <Input
+                id={fieldID + "-to"}
+                aria-label="Конец · не включительно"
                 disabled={busy || !!operation.current}
                 value={to}
                 onChange={(e) => updateRange(from, e.target.value)}
               />
             </label>
           </div>
-          <label className="operating-field">
+          <label className="operating-field" htmlFor={fieldID + "-comment"}>
             Комментарий
             <Input.TextArea
+              id={fieldID + "-comment"}
+              aria-label="Комментарий"
               disabled={busy || !!operation.current}
               value={comment}
               maxLength={2000}
