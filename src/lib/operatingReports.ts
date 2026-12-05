@@ -1,3 +1,4 @@
+import {OPERATING_SELECTION_MAX_CHARS} from './operatingSelectionLimits.ts';
 import type { OperatingReport, OperatingSelection, OperatingState } from '../api/operatingReports.ts';
 import type { TableQuery } from './tableQuery.ts';
 export const operatingStates: OperatingState[] = ['operating', 'repair', 'idle', 'unknown'];
@@ -65,7 +66,7 @@ export function operatingProblem(error: unknown) { const e = error as {
     };
 }; return { status: e?.response?.status, code: e?.response?.data?.code, issues: e?.response?.data?.detail?.issues ?? [] }; }
 export function operatingErrorText(error: unknown) { const { status, code } = operatingProblem(error); if ([401, 403, 404].includes(status ?? 0))
-    return 'Эксплуатация недоступна. Проверьте сеанс и права доступа.'; if (code === 'report_changed' || code === 'source_changed')
+    return 'Эксплуатация недоступна. Проверьте сеанс и права доступа.'; if(code==='source_field_not_allowed')return 'Настройки полей изменились или операция недоступна. Обновите словарь и проверьте условия.'; if (code === 'report_changed' || code === 'source_changed')
     return 'Данные отчёта изменились. Обновите отчёт.'; if (code === 'cursor_restart_required')
     return 'Страница устарела. Повторите запрос.'; if (code === 'report_too_large')
     return 'Сузьте период или выборку: превышен лимит отчёта.'; if (status === 409)
@@ -86,7 +87,7 @@ export const defaultOperatingTableQuery=():TableQuery=>({version:1,filters:[{fie
 export function readOperatingSelection(search:string):{mode:'current'|'period';from:string;to:string;archive:boolean;pageSize:number;table:TableQuery}{
  const fallback={mode:'current' as const,from:'',to:'',archive:false,pageSize:50,table:defaultOperatingTableQuery()};
  try{
-  const raw=new URLSearchParams(search).get('selection');if(!raw||raw.length>16000)return fallback;
+  const raw=new URLSearchParams(search).get('selection');if(!raw||raw.length>OPERATING_SELECTION_MAX_CHARS)return fallback;
   const value=JSON.parse(raw);if(!value||typeof value!=='object')return fallback;
   const table:TableQuery={version:1,filters:[],sort:[]};
   if(value.table?.version===1&&Array.isArray(value.table.filters)&&Array.isArray(value.table.sort)){

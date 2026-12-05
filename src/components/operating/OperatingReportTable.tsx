@@ -1,3 +1,5 @@
+import {sourceFieldLabel} from '../../lib/sourceFields';
+import {SourceFieldCell} from './SourceFieldCell';
 import { Button, Tooltip } from 'antd';
 import { DownloadOutlined } from '@ant-design/icons';
 import { PulseTable } from '../common/PulseTable';
@@ -53,11 +55,12 @@ export function OperatingReportTable(props: Props) {
         ...(!period ? [{ key: 'basis', title: 'Основание', width: 180, filterKey: false as const, sortKey: false as const, render: (_: unknown, r: ReportRow) => r.state_basis.kind === 'gap' ? 'Нет записи' : r.state_basis.effective_to === null ? 'Ручное · продолжается' : 'Ручное подтверждение' },
             { key: 'confirmed', title: 'Подтверждено · UTC', width: 224, filterKey: false as const, sortKey: false as const, render: (_: unknown, r: ReportRow) => r.state_basis.last_confirmed_at ?? '—' }] : [])
     ];
+    for(const field of (fresh?report?.source_columns??[]:[]))columns.push({key:'source:'+field.field_id,title:sourceFieldLabel(field),width:240,filterKey:false,sortKey:false,render:(_,row)=><SourceFieldCell field={field} cell={row.source_values?.[field.field_id]}/>});
     const total=report?operatingPaginationTotal(report.totals.well_count):0;
     if(total===null)return <p role="alert">Количество скважин вне поддерживаемого диапазона</p>;
     if (report&&report.schema_version !== 'operating-report-v1')
         return <p role="alert">Версия отчёта не поддерживается</p>;
-    return <section className="operating-panel operating-table-panel"><PulseTable<ReportRow> mode="server" onRefresh={props.onRefresh} refreshing={props.pending} refreshDisabled={props.refreshDisabled} ariaLabel="Эксплуатация скважин" schema={schema} query={props.query} onQueryChange={props.onQueryChange} columns={columns} page={{ items: fresh?report!.items:[], next_cursor: fresh?report!.next_cursor:null }} loading={props.pending && fresh} emptyText={fresh?undefined:''} rowKey="well_id" scroll={{ x: period ? 1800 : 1424 }} serviceHeaderActions={<div className="pulse-table-selection-actions"><Tooltip title="Экспорт всего отчёта в Excel"><Button type="text" aria-label="Экспорт всего отчёта в Excel" icon={<DownloadOutlined />} disabled={!props.canExport || props.pending || !fresh} onClick={props.onExport}/></Tooltip><CopyTableSelectionButton getLink={props.selectionLink} disabled={props.pending}/></div>} rowActions={row => [{ key: 'open', label: 'Открыть интервалы', onClick: () => props.onOpen(row) }]} rowActionLabel={row => `Действия со скважиной ${row.well_id}`} pagination={{kind:'numbered',page:props.page??1,pageSize:props.pageSize??50,total,onPageChange:props.onPageChange??(()=>{}),disabled:props.pending||!fresh}}/>
+    return <section className="operating-panel operating-table-panel"><PulseTable<ReportRow> mode="server" onRefresh={props.onRefresh} refreshing={props.pending} refreshDisabled={props.refreshDisabled} ariaLabel="Эксплуатация скважин" schema={schema} query={props.query} onQueryChange={props.onQueryChange} columns={columns} page={{ items: fresh?report!.items:[], next_cursor: fresh?report!.next_cursor:null }} loading={props.pending && fresh} emptyText={fresh?undefined:''} rowKey="well_id" scroll={{ x: (period ? 1800 : 1424)+(report?.source_columns?.length??0)*240 }} serviceHeaderActions={<div className="pulse-table-selection-actions"><Tooltip title="Экспорт всего отчёта в Excel"><Button type="text" aria-label="Экспорт всего отчёта в Excel" icon={<DownloadOutlined />} disabled={!props.canExport || props.pending || !fresh} onClick={props.onExport}/></Tooltip><CopyTableSelectionButton getLink={props.selectionLink} disabled={props.pending}/></div>} rowActions={row => [{ key: 'open', label: 'Открыть интервалы', onClick: () => props.onOpen(row) }]} rowActionLabel={row => `Действия со скважиной ${row.well_id}`} pagination={{kind:'numbered',page:props.page??1,pageSize:props.pageSize??50,total,onPageChange:props.onPageChange??(()=>{}),disabled:props.pending||!fresh}}/>
 
  </section>;
 }

@@ -62,3 +62,7 @@
  .operating-date-popup .ant-picker-time-panel {border-inline-start:0!important;border-top:1px solid var(--pulse-border);}
  .operating-date-popup .ant-picker-time-panel-column {height:112px;}
 }
+.source-field-cell {display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere;}
+.source-field-filter-tag {max-width:100%;display:inline-flex;align-items:center;gap:4px;white-space:normal;overflow-wrap:anywhere;}
+.source-field-filter-tag>span:first-child {min-width:0;}
+.source-field-filter-tag>.ant-btn {flex:none;}

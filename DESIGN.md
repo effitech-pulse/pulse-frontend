@@ -517,3 +517,11 @@ UA detail/preview [1348:8960](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qh
 и выделенный участок телеметрии [337:5361](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=337-5361).
 Конфигурация пары использует редактор словаря [337:4585](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=337-4585).
 Реализация переиспользует PulseTable, UATaskForm, общий UA preview/detail и TelemetryChart.
+
+## EXT-01/02 · словарь и колонки
+
+В режиме «На момент» WO-R1 переиспользуются принятые узлы `1313:8037` и словарь
+`337:4585` того же Figma-файла. SourceFieldEditor использует существующий Modal/kit,
+SourceFieldsControls — выбор, поля условий и сортировку, OperatingReportTable —
+прежний PulseTable с добавочными серверными колонками. Условия и поля показывают
+source name/ID/key; независимость фильтра от показа колонки сохранена.

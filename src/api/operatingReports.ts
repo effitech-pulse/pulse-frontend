@@ -1,3 +1,4 @@
+import type {SourceFieldSelection,SourceFieldDefinition,SourceFieldValue} from './sourceFields';
 import { apiClient } from './client';
 import type { TableQuery } from '../lib/tableQuery';
 export type OperatingState = 'operating' | 'repair' | 'idle' | 'unknown';
@@ -25,6 +26,7 @@ export interface OperatingSelection {
     include_archived: boolean;
 }
 export interface OperatingQuery {
+    source_fields?:SourceFieldSelection;
     mode: 'current' | 'period';
     timezone: 'Europe/Moscow';
     as_of?: string;
@@ -67,6 +69,7 @@ export interface OperatingOrg {
     name: string;
 }
 export interface ReportRow {
+    source_values?:Record<string,SourceFieldValue>;
     well_id: string;
     well_number: string | null;
     ngdu: OperatingOrg | null;
@@ -87,6 +90,7 @@ export interface ReportGroup {
     summary: ReportSummary;
 }
 export interface OperatingReport {
+    source_columns?:SourceFieldDefinition[];
     schema_version: string;
     view_id: string;
     captured_at: string;

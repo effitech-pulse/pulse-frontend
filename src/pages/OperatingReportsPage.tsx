@@ -1,3 +1,8 @@
+import {operatingSelectionJSON} from '@/lib/operatingSelectionLimits';
+import {useSourceFields} from '@/hooks/useSourceFields';
+import {SourceFieldsControls} from '@/components/operating/SourceFieldsControls';
+import {emptySourceSelection,extendOperatingSourceQuery,hasSourceSelection,sourceLinkSelection} from '@/lib/sourceFields';
+import type {SourceFieldSelection} from '@/api/sourceFields';
 import {DeviationsReport} from '@/components/operating/DeviationsReport';
 import {Link} from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
@@ -42,14 +47,19 @@ export function OperatingReportsRoute() {
 export function OperatingReportsPage() {
     const auth = useAuth(), location = useLocation();
     const [initial] = useState(() => readOperatingSelection(location.search));
+    const [sourceInitial]=useState(()=>sourceLinkSelection(location.search));
+    const [sourceSelection,setSourceSelection]=useState<SourceFieldSelection>(()=>sourceInitial.source_fields??emptySourceSelection());
+    const [sourceAsOf,setSourceAsOf]=useState(sourceInitial.as_of??'');
+    const sources=useSourceFields();
     const [from, setFrom] = useState(initial.from), [to, setTo] = useState(initial.to), [pageSize,setPageSize] = useState(initial.pageSize), [table, setTable] = useState<TableQuery>(initial.table);
     const [calendarText,setCalendarText] = useState<{from:string|null;to:string|null}>({from:null,to:null}), [periodBlurred,setPeriodBlurred] = useState(false);
-    let query:OperatingQuery|null=null, periodError='', queryFrom=from, queryTo=to;
+    let query:OperatingQuery|null=null, periodError='', sourceError='', queryFrom=from, queryTo=to;
     try {
         queryFrom=calendarText.from===null?from:operatingCalendarText(calendarText.from);
         queryTo=calendarText.to===null?to:operatingCalendarText(calendarText.to);
         query=operatingFilterQuery(queryFrom,queryTo,table);
     } catch(error) { periodError=(error as Error).message; }
+    try{query=extendOperatingSourceQuery(query,sourceSelection,sourceAsOf,sources.fields,!sources.loading&&!sources.error);}catch(error){sourceError=(error as Error).message;query=null;}
     const mode=query?.mode??(queryFrom||queryTo?'period':'current');
     const api = useOperatingReports(query,pageSize), {owner,state} = api;
     const [well, setWell] = useState<ReportRow | null>(null), [range, setRange] = useState({ from: '', to: '' });
@@ -62,6 +72,7 @@ export function OperatingReportsPage() {
     } }, [state.error, state.denied]);
     const busy = !!state.pending, report = state.report, freshReport=state.reportFresh?report:null, cap = state.capabilities;
     const canUpdate = !!cap?.can_update && auth.can('operating_states.update'), canWork = auth.can('work_records.read'), canTelemetry = auth.can('telemetry.read');
+    useEffect(()=>{if(!sourceAsOf&&hasSourceSelection(sourceSelection)&&state.reportFresh&&state.report?.normalized_query.as_of)setSourceAsOf(state.report.normalized_query.as_of);},[state.report,sourceSelection,sourceAsOf,state.reportFresh]);
     const filterIdentity=JSON.stringify(query);
     useEffect(()=>{setWell(null);setRange({from:'',to:''});},[filterIdentity]);
     async function refresh() {
@@ -141,7 +152,7 @@ export function OperatingReportsPage() {
         setValidation('Целевая запись не найдена в перечитанном диапазоне. Расширьте историю и сравните запись.');
         return;
     } owner.set({ draft: { ...draft, timeline_revision: timeline.timeline_revision, current_interval:timeline.current_interval, target, confirm_continuing: false }, command: null, conflict: false, error: null }); setCompared(false); }
-    const copyLink = () => { const url = new URL('/operating-reports', window.location.origin); url.searchParams.set('selection', JSON.stringify({ mode, from: queryFrom, to: queryTo, archive:true, pageSize, table })); return url.toString(); };
+    const copyLink = () => { const url = new URL('/operating-reports', window.location.origin); url.searchParams.set('selection', operatingSelectionJSON({ mode, from: queryFrom, to: queryTo, archive:true, pageSize, table,...(mode==='current'&&sourceAsOf?{as_of:sourceAsOf}:{}),...(mode==='current'&&hasSourceSelection(sourceSelection)?{source_fields:sourceSelection}:{}) })); return url.toString(); };
     if (!auth.can('operating_reports.read') || auth.privateBlocked)
         return <Result status="403" title="Эксплуатация недоступна"/>;
     if (state.denied)
@@ -172,6 +183,8 @@ export function OperatingReportsPage() {
      <DatePicker classNames={{popup:{root:'operating-date-popup'}}} id="operating-report-to" aria-label="Конец периода, не включительно" aria-describedby={periodBlurred&&periodError?'operating-period-error':undefined} aria-invalid={periodBlurred&&!!periodError} value={operatingCalendarValue(to)} onChange={value=>selectBoundary('to',value)} onCalendarChange={value=>selectBoundary('to',value)} onBlur={()=>setPeriodBlurred(true)} placeholder="До" format="DD.MM.YYYY HH:mm" showTime={{format:'HH:mm'}} needConfirm={false} preserveInvalidOnBlur status={periodBlurred&&periodError?'error':undefined}/>
     </div>{periodBlurred&&periodError?<span id="operating-period-error" role="alert">{periodError}</span>:null}</div>
    </div>
+   <SourceFieldsControls fields={sources.fields} value={sourceSelection} onChange={next=>{setSourceSelection(next);if(!sourceAsOf&&report?.normalized_query.as_of)setSourceAsOf(report.normalized_query.as_of);}} asOf={sourceAsOf} onAsOf={setSourceAsOf} loading={sources.loading} error={sources.error} onRefresh={()=>void sources.refresh()} disabled={mode==='period'}/>
+   {sourceError?<Alert type="warning" message={sourceError}/>:null}
    {report || cap?.enabled&&cap.can_read ? <>{freshReport?<OperatingSummary summary={freshReport.totals}/>:null}<OperatingReportTable report={report} mode={mode} orgIDControls={orgIDControls||!report&&!!state.error} fresh={state.reportFresh} query={table} onQueryChange={query => void changeTable(query)} onOpen={row => void open(row)} onExport={() => void api.export()} canExport={!!cap?.can_export && auth.can('operating_reports.export')} pending={busy} page={state.reportPage} pageSize={state.reportPageSize??pageSize} onPageChange={(number,size)=>{if(size!==pageSize)setPageSize(size);else void api.page(number);}} onRefresh={()=>void refresh()} refreshDisabled={!query||busy||state.unknown} selectionLink={copyLink}/></> : null}
 
   </>}
