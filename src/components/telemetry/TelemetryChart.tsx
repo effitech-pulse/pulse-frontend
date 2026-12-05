@@ -6,24 +6,26 @@ export type ZoomRange = [number, number];
 interface Props {
   points: Measurement[]; selected: string[]; normalized?: boolean; dual?: boolean; elapsed?: boolean;
   zoom: ZoomRange; onZoom: (v: ZoomRange) => void; cursor: number | null; onCursor: (v: number | null) => void;
+  timeBounds?:[string,string];
+  channelMetadata?: Record<string,{label:string;unit:string}>;
   sharedBounds?: Record<string, [number, number]>;
   fixedBounds?: Record<string, [number, number]>;
 }
 export const seriesColors = ['var(--series-blue)', 'var(--series-amber)', 'var(--series-green)', '#ba4e98', '#8c82ed', '#36a9b0'];
 
 /** SVG-график: причинные исходные значения, разрывы, общий курсор и масштаб. */
-export function TelemetryChart({ points, selected, normalized, dual, elapsed, zoom, onZoom, cursor, onCursor, sharedBounds, fixedBounds }: Props) {
+export function TelemetryChart({ points, selected, normalized, dual, elapsed, zoom, onZoom, cursor, onCursor, sharedBounds, fixedBounds, channelMetadata, timeBounds }: Props) {
   const host = useRef<HTMLDivElement>(null); const [width, setWidth] = useState(800); const [drag, setDrag] = useState<number | null>(null);
   const clip = useId().replace(/:/g, '');
   useEffect(() => { const node = host.current; if (!node) return; const o = new ResizeObserver(entries => setWidth(Math.max(280, entries[0].contentRect.width))); o.observe(node); return () => o.disconnect(); }, []);
   const h = 280, left = 55, right = width - (dual ? 55 : 20), top = 20, bottom = 240;
-  const start = points.length ? Date.parse(points[0].timestamp) : 0, end = points.length ? Date.parse(points[points.length - 1].timestamp) : 1;
+  const start = timeBounds?Date.parse(timeBounds[0]):points.length ? Date.parse(points[0].timestamp) : 0, end = timeBounds?Date.parse(timeBounds[1]):points.length ? Date.parse(points[points.length - 1].timestamp) : 1;
   const duration = Math.max(end - start, 1);
   const fraction = (p: Measurement) => (Date.parse(p.timestamp) - start) / duration;
   const visible = points.filter(p => fraction(p) >= zoom[0] && fraction(p) <= zoom[1]);
   const base = Object.fromEntries(selected.map(k => [k, points.find(p => p.values[k] != null)?.values[k] ?? null]));
   const value = (p: Measurement, k: string) => normalized ? normalizedValue(p.values[k] ?? null, base[k]) : p.values[k] ?? null;
-  const unit = (k: string) => normalized ? '%' : channels.find(c => c.key === k)?.unit ?? k;
+  const unit = (k: string) => normalized ? '%' : channelMetadata?.[k]?.unit ?? channels.find(c => c.key === k)?.unit ?? k;
   const units = [...new Set(selected.map(unit))];
   const ranges: Record<string, [number, number]> = {};
   for (const u of units) {
@@ -49,7 +51,7 @@ export function TelemetryChart({ points, selected, normalized, dual, elapsed, zo
   const wheelRef = useRef(wheel); wheelRef.current = wheel;
   useEffect(() => { const node = host.current!; const handler = (e: WheelEvent) => wheelRef.current(e); node.addEventListener('wheel', handler, { passive: false }); return () => node.removeEventListener('wheel', handler); }, []);
   return <div ref={host} className="telemetry-chart" tabIndex={0} aria-label="График телеметрии. Выделите интервал мышью или измените масштаб колесом. Escape — сброс." onKeyDown={e => { if (e.key === 'Escape') onZoom([0, 1]); }}>
-    {visible.length > 0 && <svg width="100%" height={h} viewBox={`0 0 ${width} ${h}`} role="img" aria-label={selected.map(k => channels.find(c => c.key === k)?.label ?? k).join(', ')}
+    {visible.length > 0 && <svg width="100%" height={h} viewBox={`0 0 ${width} ${h}`} role="img" aria-label={selected.map(k => channelMetadata?.[k]?.label ?? channels.find(c => c.key === k)?.label ?? k).join(', ')}
       onPointerMove={e => onCursor(locate(e.clientX))} onPointerLeave={() => { if (drag === null) onCursor(null); }}
       onPointerDown={e => { if (e.button !== 0) return; setDrag(locate(e.clientX)); e.currentTarget.setPointerCapture(e.pointerId); }}
       onPointerUp={e => { if (drag !== null) { const at = locate(e.clientX); if (Math.abs(at - drag) > .004) onZoom([Math.min(at, drag), Math.max(at, drag)]); } setDrag(null); }} onPointerCancel={() => setDrag(null)} onDoubleClick={() => onZoom([0, 1])}>
@@ -61,12 +63,12 @@ export function TelemetryChart({ points, selected, normalized, dual, elapsed, zo
         let path = '', connected = false;
         // Отрисовываем все загруженные точки: пики и пропуски не сглаживаются.
         for (const p of visible) { const v = value(p, key); if (v === null) { connected = false; continue; } path += `${connected ? 'L' : 'M'}${x(fraction(p)).toFixed(2)} ${y(v, key).toFixed(2)} `; connected = true; }
-        return <path key={key} d={path} fill="none" stroke={seriesColors[index % seriesColors.length]} strokeWidth={1.8} />;
+        return <g key={key}><path d={path} fill="none" stroke={seriesColors[index % seriesColors.length]} strokeWidth={1.8} />{visible.filter(p=>value(p,key)!==null).length===1?visible.filter(p=>value(p,key)!==null).map(p=><circle key={p.timestamp} cx={x(fraction(p))} cy={y(value(p,key)!,key)} r={3} fill={seriesColors[index % seriesColors.length]}/>):null}</g>;
       })}</g>
       {cursor !== null && <line x1={x(cursor)} x2={x(cursor)} y1={top} y2={bottom} className="chart-cursor" />}
       {drag !== null && cursor !== null && <rect x={Math.min(x(drag), x(cursor))} y={top} width={Math.abs(x(drag) - x(cursor))} height={bottom - top} fill="#2f6fed" opacity={.15} />}
     </svg>}
-    {nearest && <div className="chart-tooltip" style={{ left: Math.min(width - 240, Math.max(10, x(cursor!) + 12)) }}><div>{new Date(nearest.timestamp).toLocaleString('ru', { timeZone: 'Europe/Moscow' })} МСК</div>{selected.map((k, i) => <div key={k}><span style={{ color: seriesColors[i % seriesColors.length] }}>━ </span>{channels.find(c => c.key === k)?.label ?? k}: {nearest.values[k]?.toLocaleString('ru', { maximumFractionDigits: 2 }) ?? '—'} {channels.find(c => c.key === k)?.unit}{normalized && ` (${value(nearest, k)?.toFixed(1) ?? '—'}%)`}</div>)}</div>}
+    {nearest && <div className="chart-tooltip" style={{ left: Math.min(width - 240, Math.max(10, x(cursor!) + 12)) }}><div>{new Date(nearest.timestamp).toLocaleString('ru', { timeZone: 'Europe/Moscow' })} МСК</div>{selected.map((k, i) => <div key={k}><span style={{ color: seriesColors[i % seriesColors.length] }}>━ </span>{channelMetadata?.[k]?.label ?? channels.find(c => c.key === k)?.label ?? k}: {nearest.values[k]?.toLocaleString('ru', { maximumFractionDigits: 2 }) ?? '—'} {channelMetadata?.[k]?.unit ?? channels.find(c => c.key === k)?.unit}{normalized && ` (${value(nearest, k)?.toFixed(1) ?? '—'}%)`}</div>)}</div>}
     {!visible.length && <div className="chart-empty">Нет измерений в выбранном интервале</div>}
   </div>;
 }

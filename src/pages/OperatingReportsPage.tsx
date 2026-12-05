@@ -1,3 +1,5 @@
+import {DeviationsReport} from '@/components/operating/DeviationsReport';
+import {Link} from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, DatePicker, Input, Result } from 'antd';
 import type { Dayjs } from 'dayjs';
@@ -30,6 +32,12 @@ export function OperatingReceiptContent({receipt}:{receipt:OperatingReceipt}){
             <p>Границы записи: {change.after.effective_from} — {change.after.effective_to??'Продолжается'}</p>
         </div>)}
     </>;
+}
+export function OperatingReportsRoute() {
+ const location=useLocation(),auth=useAuth();
+ const deviations=new URLSearchParams(location.search).get("view")==="deviations";
+ if(!auth.can("operating_reports.read")||auth.privateBlocked)return <Result status="403" title="Эксплуатация недоступна"/>;
+ return <><nav className="operating-controls" aria-label="Вид отчёта"><Link to="/operating-reports">Состояния эксплуатации</Link><Link to="/operating-reports?view=deviations">Отклонения от уставок</Link></nav>{deviations?<main className="operating-page"><h1>Эксплуатация</h1><DeviationsReport/></main>:<OperatingReportsPage/>}</>;
 }
 export function OperatingReportsPage() {
     const auth = useAuth(), location = useLocation();

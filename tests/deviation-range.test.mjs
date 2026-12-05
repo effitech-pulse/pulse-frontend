@@ -1,0 +1,7 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {observationRangeError} from '../src/lib/deviationGraph.ts';
+const bounds={graph_from:'2025-08-06T09:26:27.000001+03:00',graph_to:'2025-08-07T09:26:27.000001+03:00'};
+test('observation requires explicit timezone, finite ordered range within exact graph bounds',()=>{assert.equal(observationRangeError(bounds.graph_from,bounds.graph_to,bounds),'');for(const [a,b] of [['2025-08-06T09:26:27','bad'],[bounds.graph_to,bounds.graph_from],['2025-08-05T00:00:00Z',bounds.graph_to]])assert.ok(observationRangeError(a,b,bounds));});
+test('keyboard and saved intervals derive zoom from the original graph bounds, independent of sample count',async()=>{const {observationZoom}=await import('../src/lib/deviationGraph.ts');const c={graph_from:'2025-08-06T09:00:00Z',graph_to:'2025-08-07T09:00:00Z'};assert.deepEqual(observationZoom('2025-08-06T21:00:00Z','2025-08-06T22:00:00Z',c),[.5,13/24]);assert.equal(observationZoom('bad','bad',c),null);});
+test('observation view uses its saved well source channels and bounds, never task channel',async()=>{const {observationView}=await import('../src/lib/deviationGraph.ts');const c={well_id:'1',source_id:'load',measurement_channel:'Ped_load',graph_from:'a',graph_to:'b'};const note={well_id:'1',source_id:'temp',channels:['Motor_winding_temperature'],from:'c',to:'d'};assert.deepEqual(observationView(c,note),{well_id:'1',source_id:'temp',channels:['Motor_winding_temperature'],graph_from:'c',graph_to:'d'});});

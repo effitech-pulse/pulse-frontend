@@ -5,7 +5,7 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import {HelpRoute} from '@/components/help/HelpRoute';
 
 // Lazy pages → каждый экран в своём чанке (antd/charts грузятся по требованию).
-const OperatingReportsPage=lazy(()=>import('@/pages/OperatingReportsPage').then(m=>({default:m.OperatingReportsPage})));
+const OperatingReportsPage=lazy(()=>import('@/pages/OperatingReportsPage').then(m=>({default:m.OperatingReportsRoute})));
 const ProductUsagePage=lazy(()=>import('@/pages/ProductUsagePage').then(m=>({default:m.ProductUsagePage})));
 const WorkPage=lazy(()=>import('@/pages/WorkPage').then(m=>({default:m.WorkPage})));
 const TeamWorkPage=lazy(()=>import('@/pages/TeamWorkPage').then(m=>({default:m.TeamWorkPage})));

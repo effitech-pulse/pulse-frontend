@@ -1,3 +1,4 @@
+import {DeviationPairSettings} from '@/components/operating/DeviationPairSettings';
 import {PulseTable} from '@/components/common/PulseTable';
 import {serverColumns,serverReport,reportColumns,localReport} from '@/lib/tableReport';
 import {integrationTab} from '@/lib/integrationNavigation';
@@ -81,7 +82,7 @@ export function IntegrationsPage() {
         <div className="pulse-system-callout"><Button type="link" onClick={() => setImporting(true)}>Нужен разовый анализ?</Button><p>Загрузите Excel, CSV или Parquet. Перед импортом проверьте колонки и свяжите их со словарём. Графики доступны в <Link to="/structure">карточке скважины</Link>.</p></div>
       </div> },
 
-      { key: 'mapping', label: 'Словарь полей', children: <Card title="Профили сопоставления"><LocalEntityTable<Source> shareSelection={can('integrations.read')} onRefresh={()=>void sources.refetch()} refreshing={sources.isFetching} refreshDisabled={!can('integrations.read')} tableKey="mapping-profiles" fields={[
+      { key: 'mapping', label: 'Словарь полей', children: <Card title="Профили сопоставления" extra={<DeviationPairSettings sources={list}/>}><LocalEntityTable<Source> shareSelection={can('integrations.read')} onRefresh={()=>void sources.refetch()} refreshing={sources.isFetching} refreshDisabled={!can('integrations.read')} tableKey="mapping-profiles" fields={[
  {key:'name',label:'Источник',kind:'text',read:r=>r.name},{key:'count',label:'Параметры',kind:'number',read:r=>r.mappings.length}]} defaultSort={[{field:'name',direction:'asc'}]} rowKey="id" scroll={{ x: 700 }} dataSource={list} columns={[{ title: 'Источник', dataIndex: 'name' }, { title: 'Параметры', render: (_, s) => s.mappings.length }, { title: '', key:'actions', render: (_, s) => <Button disabled={!canFull('integrations.update')} onClick={() => { open(s); setStep(2); }}>Редактировать словарь</Button> }]} /><Typography.Text type="secondary">Профиль задаёт поля времени и скважины, коэффициенты, маркеры датчиков и уставки. Новые каналы не расширяют автоматически вход модели.</Typography.Text></Card> },
       { key:'logs',label:'Журнал сбора',children:<Card title="Циклы сбора"><ServerEntityTable<{id:string;timestamp:string;source_id:string;accepted:number;duplicates:number;rejected:number;message:string}> shareSelection={can('integrations.logs.read')} tableKey="collection-logs" exportSpec={serverReport('ingestlogs',{},can('integrations.logs.read'))} enabled={can('integrations.logs.read')&&tab==='logs'} read={(q,s)=>getTablePage('/api/v1/integrations/logs',q,s)} rowKey="id" scroll={{x:900}}
  fields={[{key:'timestamp',label:'Время · МСК',kind:'datetime',read:r=>r.timestamp},{key:'source_id',label:'Источник',kind:'enum',options:list.map(s=>({value:s.id,label:s.name})),read:r=>r.source_id},

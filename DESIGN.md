@@ -508,3 +508,12 @@ sidebar288 с поиском и двумя группами21 статьи и ш
 существующие semantic токены. Содержание JSON, права, модель поиска и menu
 feedback/policy не менялись. Новый источник: [Figma HELP reference](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1374-9301),
 [mobile390](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1374-9549).
+
+## EXT-05 · существующие паттерны
+
+Отклонения используют WO-R1 [1313:8037](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1313-8037),
+общую форму задания [1321:8991](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1321-8991),
+UA detail/preview [1348:8960](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1348-8960)
+и выделенный участок телеметрии [337:5361](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=337-5361).
+Конфигурация пары использует редактор словаря [337:4585](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=337-4585).
+Реализация переиспользует PulseTable, UATaskForm, общий UA preview/detail и TelemetryChart.

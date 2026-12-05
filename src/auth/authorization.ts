@@ -48,6 +48,9 @@ const prerequisites = {
  "wells.history.read": [
   "wells.read"
  ],
+ "telemetry.observations.read": ["telemetry.read"],
+ "telemetry.observations.create": ["telemetry.observations.read"],
+ "telemetry.observations.export": ["telemetry.observations.read"],
  "telemetry.read": [
   "wells.read"
  ],
