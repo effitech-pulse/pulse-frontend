@@ -29,19 +29,20 @@ export function observationZoom(
   bounds: { graph_from: string; graph_to: string },
 ): [number, number] | null {
   if (observationRangeError(from, to, bounds)) return null;
-  const start = Date.parse(bounds.graph_from),
-    duration = Date.parse(bounds.graph_to) - start;
-  if (duration <= 0) return null;
+  const start = nanoseconds(bounds.graph_from),
+    duration = nanoseconds(bounds.graph_to) - start;
+  if (duration <= 0n) return null;
   return [
-    (Date.parse(from) - start) / duration,
-    (Date.parse(to) - start) / duration,
+    Number(nanoseconds(from) - start) / Number(duration),
+    Number(nanoseconds(to) - start) / Number(duration),
   ];
 }
 export function observationView(
   context: {
     well_id: string;
     source_id: string;
-    measurement_channel: string;
+    measurement_channel?: string;
+    channels?: string[];
     graph_from: string;
     graph_to: string;
   },
@@ -64,8 +65,28 @@ export function observationView(
     : {
         well_id: context.well_id,
         source_id: context.source_id,
-        channels: [context.measurement_channel],
+        channels: context.channels ?? (context.measurement_channel ? [context.measurement_channel] : []),
         graph_from: context.graph_from,
         graph_to: context.graph_to,
       };
+}
+
+/** Insert uses PostgreSQL microseconds; historical snapshots still render unchanged. */
+export function observationCreateError(from: string, to: string): string {
+  return [from,to].some(v => /\.\d{7,9}(?:Z|[+-]\d{2}:\d{2})$/.test(v) && nanoseconds(v) % 1000n !== 0n)
+    ? "Для сохранения укажите границы с точностью до микросекунд (6 дробных знаков)" : "";
+}
+export function observationSelection(value: [number, number], bounds: {graph_from: string; graph_to: string}): [string,string] {
+  const start=nanoseconds(bounds.graph_from), duration=nanoseconds(bounds.graph_to)-start;
+  const at=(fraction: number) => {
+    if(fraction===0)return bounds.graph_from;
+    if(fraction===1)return bounds.graph_to;
+    const ns=start+BigInt(Math.round(Number(duration)*fraction/1000))*1000n;
+    const ms=ns/1000000n;
+    return new Date(Number(ms)).toISOString().replace(/\.\d{3}Z$/, '.'+(ns%1000000000n).toString().padStart(9,'0').slice(0,6)+'Z');
+  };
+  return [at(value[0]),at(value[1])];
+}
+export function withinObservation(timestamp: string, from: string, to: string): boolean {
+  try {const t=nanoseconds(timestamp);return t>=nanoseconds(from)&&t<nanoseconds(to);} catch {return false;}
 }

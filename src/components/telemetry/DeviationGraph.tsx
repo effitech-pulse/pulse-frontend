@@ -1,6 +1,9 @@
 import "../operating/OperatingReports.css";
 import {
   observationRangeError,
+  observationCreateError,
+  observationSelection,
+  withinObservation,
   observationZoom,
   observationView,
 } from "@/lib/deviationGraph";
@@ -15,19 +18,30 @@ import {
 import type { Measurement } from "@/api/integrations";
 import { useAuth } from "@/auth/AuthProvider";
 import { TelemetryChart, type ZoomRange } from "./TelemetryChart";
+export interface ObservationArchive {
+  well_id: string;
+  source_id: string;
+  channels: string[];
+  graph_from: string;
+  graph_to: string;
+  metadata: Record<string, {label: string; unit: string}>;
+}
 /** Exact saved source and bounds are used without substituting a latest period. */
 export function DeviationGraph({
   context: c,
   onClose,
   onSaved,
   observation,
+  archive,
 }: {
-  context: DeviationContext;
+  context?: DeviationContext;
+  archive?: ObservationArchive;
   observation?: Observation;
   onClose: () => void;
   onSaved?: (observation: Observation) => void;
 }) {
   const fieldID = useId();
+  const initial = archive ?? c!;
   const auth = useAuth(),
     [activeObservation, setActiveObservation] = useState<Observation | null>(
       observation ?? null,
@@ -39,8 +53,8 @@ export function DeviationGraph({
     [observations, setObservations] = useState<Observation[]>([]),
     [zoom, setZoom] = useState<ZoomRange>([0, 1]),
     [cursor, setCursor] = useState<number | null>(null),
-    [from, setFrom] = useState(observation?.from ?? c.graph_from),
-    [to, setTo] = useState(observation?.to ?? c.graph_to),
+    [from, setFrom] = useState(observation?.from ?? initial.graph_from),
+    [to, setTo] = useState(observation?.to ?? initial.graph_to),
     [comment, setComment] = useState(observation?.comment ?? ""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -49,7 +63,7 @@ export function DeviationGraph({
       null,
     ),
     lock = useRef(false);
-  const view = observationView(c, activeObservation);
+  const view = observationView(initial, activeObservation);
   const selected = view.channels;
   useEffect(() => {
     const ticket = auth.capturePrivate(),
@@ -77,17 +91,17 @@ export function DeviationGraph({
       auth.can("telemetry.observations.read")
         ? deviationApi.observations(view.well_id, view.source_id, abort.signal)
         : Promise.resolve({ items: [] }),
-      deviationApi.catalog(abort.signal),
+      c ? deviationApi.catalog(abort.signal) : Promise.resolve({items: []}),
     ]).then(([telemetry, notes, catalog]) => {
       if (!ticket.current() || abort.signal.aborted) return;
       if (telemetry.status === "fulfilled") {
-        setPoints(telemetry.value.data.points);
+        setPoints(telemetry.value.data.points.filter(p => withinObservation(p.timestamp, view.graph_from, view.graph_to)));
         if (telemetry.value.data.truncated)
           setError("Достигнут лимит архива. Сократите интервал.");
       } else setError("Архив исходного источника недоступен.");
       if (notes.status === "fulfilled") setObservations(notes.value.items);
-      else setError("Наблюдения недоступны. Проверьте права.");
-      const dictionary: Record<string, { label: string; unit: string }> = {};
+      else setError(previous => [previous, "Наблюдения недоступны. Проверьте права."].filter(Boolean).join(" "));
+      const dictionary: Record<string, { label: string; unit: string }> = archive?.source_id === view.source_id ? {...archive.metadata} : {};
       if (catalog.status === "fulfilled")
         for (const pair of catalog.value.items) {
           if (pair.source_id !== view.source_id) continue;
@@ -100,7 +114,7 @@ export function DeviationGraph({
             unit: pair.setpoint_unit,
           };
         }
-      if (!activeObservation)
+      if (!activeObservation && c)
         dictionary[c.measurement_channel] = {
           label: c.measurement_channel,
           unit: c.measurement_unit,
@@ -117,6 +131,7 @@ export function DeviationGraph({
     view.graph_to,
   ]);
   const rangeError = observationRangeError(from, to, view);
+  const createError = rangeError || observationCreateError(from,to);
   function updateRange(nextFrom: string, nextTo: string) {
     setFrom(nextFrom);
     setTo(nextTo);
@@ -125,21 +140,12 @@ export function DeviationGraph({
   }
   function selection(value: ZoomRange) {
     setZoom(value);
-    const start = Date.parse(view.graph_from),
-      duration = Date.parse(view.graph_to) - start;
-    setFrom(
-      value[0] === 0
-        ? view.graph_from
-        : new Date(start + duration * value[0]).toISOString(),
-    );
-    setTo(
-      value[1] === 1
-        ? view.graph_to
-        : new Date(start + duration * value[1]).toISOString(),
-    );
+    const [nextFrom,nextTo] = observationSelection(value,view);
+    setFrom(nextFrom);
+    setTo(nextTo);
   }
   async function save() {
-    if (lock.current || rangeError) return;
+    if (lock.current || createError || !auth.can("telemetry.observations.create")) return;
     const ticket = auth.capturePrivate();
     if (!operation.current)
       operation.current = {
@@ -204,23 +210,23 @@ export function DeviationGraph({
     >
       <div className="operating-page">
         <p>
-          {c.demo ? "Демонстрационный источник · " : ""}
+          {c?.demo ? "Демонстрационный источник · " : ""}
           {view.source_id} · {view.graph_from} — {view.graph_to}
         </p>
         <p>Каналы: {selected.join(", ")}</p>
-        {!activeObservation ? (
+        {!activeObservation && c ? (
           <p>
             Уставка на момент замера {c.measured_at}: {c.setpoint}{" "}
             {c.measurement_unit}. Действует с {c.setpoint_valid_from} до{" "}
             {c.setpoint_valid_to ?? "открытой границы"}. На графике показан
             измеряемый параметр.
           </p>
-        ) : (
+        ) : activeObservation ? (
           <p>
             Наблюдение № {activeObservation.observation_id} · Зарегистрировано:{" "}
-            {activeObservation.recorded_at}
+            {activeObservation.recorded_at} · Автор ID {activeObservation.author_id}
           </p>
-        )}
+        ) : null}
         {error ? <Alert type="warning" message={error} /> : null}
         {busy ? <p role="status">Загрузка…</p> : null}
         {points.length ? (
@@ -243,6 +249,7 @@ export function DeviationGraph({
                       unit: "единица недоступна",
                     },
                   }}
+                  highlightedRange={observationZoom(from, to, view) ?? undefined}
                   zoom={zoom}
                   onZoom={(next) => {
                     if (!busy && !operation.current) selection(next);
@@ -258,6 +265,7 @@ export function DeviationGraph({
         )}
         <Slider
           range
+          aria-label="Выделенный интервал наблюдения"
           disabled={busy || !!operation.current}
           min={0}
           max={1000}
@@ -302,16 +310,14 @@ export function DeviationGraph({
               onChange={(e) => setComment(e.target.value)}
             />
           </label>
-          {rangeError ? <p role="alert">{rangeError}</p> : null}
-          <p>
-            Наблюдение не является подтверждением отказа и не завершает задание.
-          </p>
+          {createError ? <p role="alert">{createError}</p> : null}
+          <p>Наблюдение не является подтверждением отказа.</p>
           <Space wrap>
             {auth.can("telemetry.observations.create") ? (
               <Button
                 type="primary"
                 loading={busy}
-                disabled={!comment.trim() || !!rangeError || busy}
+                disabled={!comment.trim() || !!createError || busy}
                 onClick={() => void save()}
               >
                 {operation.current

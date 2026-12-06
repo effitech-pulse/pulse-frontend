@@ -1,3 +1,4 @@
+import {WellObservations} from './WellObservations';
 import {readTelemetrySelection} from '@/lib/reportSelection';
 import {recordUAUse,uaOperationHeaders} from '@/lib/uaIntents';
 import {useUAView} from '@/hooks/useUA';
@@ -31,7 +32,7 @@ export function TelemetryWorkspace({wellId,visible=true}:{wellId:string;visible?
  function change(next:{mode:'daily'|'parameters';period:DailyPeriod}) {navigate({pathname:location.pathname,search:`?${dailySearch(search,next)}`,hash:location.hash},{state:location.state});}
  return <><div className="daily-mode"><DailyChoice label="Режим телеметрии" value={settings.mode} options={[{value:'parameters',label:'Параметры'},{value:'daily',label:'Суточный дебит'}]} onChange={mode=>change({...settings,mode})}/></div>
   <DailyFlowPanel pinned={pinned} key={`${wellId}:${privateEpoch}`} wellId={wellId} active={settings.mode==='daily'} period={settings.period} onPeriod={period=>change({...settings,period})} onParameters={()=>change({...settings,mode:'parameters'})}/>
-  <div hidden={settings.mode!=='parameters'}><ParametersWorkspace key={`${wellId}:${privateEpoch}`} wellId={wellId} isVisible={settings.mode==='parameters'} analyticsVisible={visible}/></div></>;
+  <div hidden={settings.mode!=='parameters'}><ParametersWorkspace key={`${wellId}:${privateEpoch}`} wellId={wellId} isVisible={settings.mode==='parameters'} analyticsVisible={visible}/><WellObservations key={`notes:${wellId}:${privateEpoch}`} wellId={wellId}/></div></>;
 }
 function ParametersWorkspace({ wellId,isVisible,analyticsVisible=true }: { wellId: string;isVisible:boolean;analyticsVisible?:boolean }) {
   const {can,capturePrivate}=useAuth();
