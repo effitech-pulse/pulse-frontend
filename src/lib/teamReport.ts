@@ -113,3 +113,15 @@ export function teamCountLabel(value: string | null, forms: readonly [
     const end = Number(value.slice(-2)), last = end % 10;
     return end >= 11 && end <= 14 ? forms[2] : last === 1 ? forms[0] : last >= 2 && last <= 4 ? forms[1] : forms[2];
 }
+
+export interface TeamPeriodError {field:'from'|'through';message:string}
+export function reportPeriodError(from:string,through:string,today:string):TeamPeriodError|undefined {
+    try { date(from); } catch { return {field:'from',message:'Укажите корректную дату начала периода.'}; }
+    try { date(through); } catch { return {field:'through',message:'Укажите корректную дату конца периода.'}; }
+    if(through>today)return {field:'through',message:'Выберите завершённый календарный день.'};
+    try { reportWindow(from,through); } catch { return {field:'from',message:'Выберите от 1 до 90 завершённых календарных дней.'}; }
+    return undefined;
+}
+export function teamMetricUnavailableReason(reason:string|null):string {
+    return reason==='external_history_expired'?'История действий внешнего источника за этот период очищена по сроку хранения.':'История неполная';
+}

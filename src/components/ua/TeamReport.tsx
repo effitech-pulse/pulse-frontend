@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { InputRef } from 'antd';
 import { Alert, Button, Input, Spin } from 'antd';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthProvider';
@@ -9,7 +10,7 @@ import { PulseTable, type PulseColumn } from '../common/PulseTable';
 import { UATaskEmployeeFilter } from './UATaskFilters';
 import { UAReadRetry } from './UAReadRetry';
 import { uaTaskLink } from '../../lib/uaLinks';
-import { TEAM_METRIC_LABELS, teamCountLabel, reportSelection, reportWindow, shiftReportDate, type TeamSelection, type TeamReport as Report, type TeamEmployee, type TeamMetric, type TeamDetails, type TeamDetail } from '../../lib/teamReport';
+import { TEAM_METRIC_LABELS, teamCountLabel, reportPeriodError, teamMetricUnavailableReason, type TeamPeriodError, reportSelection, reportWindow, shiftReportDate, type TeamSelection, type TeamReport as Report, type TeamEmployee, type TeamMetric, type TeamDetails, type TeamDetail } from '../../lib/teamReport';
 import './teamReport.css';
 const actions: Record<string, string> = { create: 'Создано', start: 'Начато', complete: 'Завершено', cancel: 'Отменено', reopen: 'Переоткрыто', reassign: 'Переназначено', edit: 'Изменено', link: 'Результат связан', unlink: 'Связь удалена', source_update: 'Основание обновлено' };
 const conclusions: Record<string, string> = { confirmed: 'Отклонение подтверждено', not_confirmed: 'Отклонение не подтверждено', inconclusive: 'Недостаточно данных' };
@@ -44,7 +45,8 @@ export function TeamReport() {
         metric: TeamMetric;
     }>();
     const [detail, setDetail] = useState<TeamDetails>(), [detailError, setDetailError] = useState<UAError>(), [detailLoading, setDetailLoading] = useState(false), [cursor, setCursor] = useState<string>(), [detailRevision, setDetailRevision] = useState(0);
-    const [validation, setValidation] = useState<string>();
+    const [validation, setValidation] = useState<TeamPeriodError>();
+    const fromInput=useRef<InputRef>(null),throughInput=useRef<InputRef>(null);
     const sequence = useRef(0), detailSequence = useRef(0), heading = useRef<HTMLHeadingElement>(null), metricTrigger = useRef<HTMLButtonElement | null>(null);
     const authRef = useRef(auth);
     authRef.current = auth;
@@ -146,29 +148,24 @@ export function TeamReport() {
     }, [detailKey, cursor, detailRevision, enabled, ua.controller]);
     function submit(event: React.FormEvent) {
         event.preventDefault();
-        try {
-            const q = reportWindow(draft.from, draft.through);
-            const today = reportSelection(new URLSearchParams()).through;
-            if (draft.through > today)
-                throw new Error('future');
-            const search = new URLSearchParams(location.search);
-            search.set('view', 'report');
-            search.set('report_from', q.from);
-            search.set('report_to', draft.through);
-            if (draft.employee_id)
-                search.set('report_employee', draft.employee_id);
-            else
-                search.delete('report_employee');
-            search.delete('task');
-            setValidation(undefined);
-            resetDetail();
-            setReport(undefined);
-            navigate({ pathname: '/work/team', search: '?' + search });
-            setRevision(v => v + 1);
+        const issue=reportPeriodError(draft.from,draft.through,reportSelection(new URLSearchParams()).through);
+        if(issue){
+            setValidation(issue);
+            (issue.field==='from'?fromInput:throughInput).current?.focus();
+            return;
         }
-        catch {
-            setValidation('Выберите от 1 до 90 завершённых календарных дней.');
-        }
+        const query=reportWindow(draft.from,draft.through);
+        const search=new URLSearchParams(location.search);
+        search.set('view','report');
+        search.set('report_from',query.from);
+        search.set('report_to',draft.through);
+        if(draft.employee_id)search.set('report_employee',draft.employee_id);else search.delete('report_employee');
+        search.delete('task');
+        setValidation(undefined);
+        resetDetail();
+        setReport(undefined);
+        navigate({pathname:'/work/team',search:'?'+search});
+        setRevision(value=>value+1);
     }
     function openMetric(employee: TeamEmployee, metric: TeamMetric, trigger: HTMLButtonElement) {
         metricTrigger.current = trigger;
@@ -181,7 +178,7 @@ export function TeamReport() {
     }
     function metricCell(row: TeamEmployee, metric: TeamMetric, suffix = '') {
         const value = row[metric];
-        return value.value === null ? <span role="img" aria-label="Нет данных, история неполная">—</span> : <button type="button" className="team-report-number" aria-label={`${TEAM_METRIC_LABELS[metric]} · ${row.employee.display_name} · ${value.value}${suffix}`} onClick={event => openMetric(row, metric, event.currentTarget)}>{value.value}{suffix}</button>;
+        return value.value === null ? <span role="img" aria-label={teamMetricUnavailableReason(value.reason)} title={teamMetricUnavailableReason(value.reason)}>—</span> : <button type="button" className="team-report-number" aria-label={`${TEAM_METRIC_LABELS[metric]} · ${row.employee.display_name} · ${value.value}${suffix}`} onClick={event => openMetric(row, metric, event.currentTarget)}>{value.value}{suffix}</button>;
     }
     const columns: PulseColumn<TeamEmployee>[] = [
         { key: 'employee', title: 'Сотрудник', width: 260, render: (_, row) => <>{row.employee.display_name}{!row.employee.active && <span className="ua-meta"> · неактивен</span>}</> },
@@ -195,12 +192,12 @@ export function TeamReport() {
     const selectedEmployee = shown?.employees.find(row => row.employee.account_id === selected?.employee);
     return <div className="team-report ua-stack">
   <form className="team-report-filters" onSubmit={submit}>
-   <div><label htmlFor="team-report-from">С</label><Input type="date" id="team-report-from" value={draft.from} onChange={event => setDraft(old => ({ ...old, from: event.target.value }))}/></div>
-   <div><label htmlFor="team-report-through">По</label><Input type="date" id="team-report-through" value={draft.through} onChange={event => setDraft(old => ({ ...old, through: event.target.value }))}/></div>
+   <div><label htmlFor="team-report-from">С</label><Input type="date" id="team-report-from" ref={fromInput} aria-invalid={validation?.field==='from'} aria-describedby={validation?.field==='from'?'team-report-period-error':undefined} value={draft.from} onChange={event => setDraft(old => ({ ...old, from: event.target.value }))}/></div>
+   <div><label htmlFor="team-report-through">По</label><Input type="date" id="team-report-through" ref={throughInput} aria-invalid={validation?.field==='through'} aria-describedby={validation?.field==='through'?'team-report-period-error':undefined} value={draft.through} onChange={event => setDraft(old => ({ ...old, through: event.target.value }))}/></div>
    <div><span className="team-report-label">Сотрудник</span><UATaskEmployeeFilter value={draft.employee_id} onChange={employee_id => setDraft(old => ({ ...old, employee_id }))}/></div>
    <Button type="primary" htmlType="submit" loading={loading}>Показать</Button>
   </form>
-  {validation && <Alert type="warning" message={validation}/>}
+  {validation && <div id="team-report-period-error"><Alert type="warning" message={validation.message}/></div>}
   {loading && <div role="status"><Spin /> Загрузка отчёта</div>}
   {error && <Alert type="warning" message={error.message} action={<UAReadRetry scope="tasks" onRetry={refresh}>Обновить сводку</UAReadRetry>}/>}
   {shown && <>
@@ -208,6 +205,7 @@ export function TeamReport() {
    <p className="ua-meta">Источники — {shown.sources.map(s => s.label + (s.synthetic ? ' · тестовые данные' : '')).join(' · ')}</p>
    {(!shown.coverage.complete || shown.sources.some(s => !s.coverage.complete)) && <Alert type="info" message="История неполная" description="Недоступные показатели обозначены прочерком. В журнале показаны сохранённые события доступных источников."/>}
    <div className="ua-table" role="region" aria-label="Отчёт по сотрудникам · таблица с горизонтальной прокруткой"><PulseTable mode="static" rows={shown.employees} columns={columns} rowKey={row => row.employee.account_id} pagination={false} ariaLabel="Отчёт по сотрудникам" emptyText="Нет доступных сотрудников" scroll={{ x: 1184 }}/></div>
+   {shown.employees.some(row=>row.actions.reason==='external_history_expired')&&<Alert type="info" message={teamMetricUnavailableReason('external_history_expired')}/>}
    <p className="ua-meta">Оценка результата не зафиксирована</p>
    {selected && selectedEmployee && <section className="team-report-details ua-stack" aria-label="Расшифровка показателя">
     <div className="team-report-detail-heading"><h2 ref={heading} tabIndex={-1}>{TEAM_METRIC_LABELS[selected.metric]} · {selectedEmployee.employee.display_name}</h2><Button type="text" onClick={() => { resetDetail(); metricTrigger.current?.focus(); }}>Свернуть</Button></div>
