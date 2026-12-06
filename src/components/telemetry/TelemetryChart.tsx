@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Measurement } from '@/api/integrations';
+import {telemetryTimeKey} from '@/lib/telemetryTime';
 import { channels, normalizedValue } from '@/lib/telemetry';
 
 export type ZoomRange = [number, number];
@@ -22,7 +23,11 @@ export function TelemetryChart({ points, selected, normalized, dual, elapsed, zo
   const h = 280, left = 55, right = width - (dual ? 55 : 20), top = 20, bottom = 240;
   const start = timeBounds?Date.parse(timeBounds[0]):points.length ? Date.parse(points[0].timestamp) : 0, end = timeBounds?Date.parse(timeBounds[1]):points.length ? Date.parse(points[points.length - 1].timestamp) : 1;
   const duration = Math.max(end - start, 1);
-  const fraction = (p: Measurement) => (Date.parse(p.timestamp) - start) / duration;
+  const exactStart = timeBounds ? telemetryTimeKey(timeBounds[0]) : points.length ? telemetryTimeKey(points[0].timestamp) : 0n;
+  const exactEnd = timeBounds ? telemetryTimeKey(timeBounds[1]) : points.length ? telemetryTimeKey(points[points.length-1].timestamp) : 1n;
+  const exactDuration = exactEnd > exactStart ? exactEnd-exactStart : 1n;
+  const fractions = useMemo(() => new Map(points.map(p => [p, Number(telemetryTimeKey(p.timestamp)-exactStart) / Number(exactDuration)])), [points,exactStart,exactDuration]);
+  const fraction = (p: Measurement) => fractions.get(p)!;
   const visible = points.filter(p => fraction(p) >= zoom[0] && fraction(p) <= zoom[1]);
   const base = Object.fromEntries(selected.map(k => [k, points.find(p => p.values[k] != null)?.values[k] ?? null]));
   const value = (p: Measurement, k: string) => normalized ? normalizedValue(p.values[k] ?? null, base[k]) : p.values[k] ?? null;

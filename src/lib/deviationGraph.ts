@@ -1,10 +1,4 @@
-import { operatingTimeKey } from "./operatingReports.ts";
-function nanoseconds(value: string) {
-  const match = /\.(\d{1,9})(Z|[+-]\d{2}:\d{2})$/.exec(value);
-  if (!match) return operatingTimeKey(value) * 1000n;
-  const whole = value.slice(0, match.index) + match[2];
-  return operatingTimeKey(whole) * 1000n + BigInt(match[1].padEnd(9, "0"));
-}
+import {telemetryTimeKey as nanoseconds} from "./telemetryTime.ts";
 export function observationRangeError(
   from: string,
   to: string,
@@ -82,6 +76,8 @@ export function observationSelection(value: [number, number], bounds: {graph_fro
     if(fraction===0)return bounds.graph_from;
     if(fraction===1)return bounds.graph_to;
     const ns=start+BigInt(Math.round(Number(duration)*fraction/1000))*1000n;
+    if(ns===start)return bounds.graph_from;
+    if(ns===start+duration)return bounds.graph_to;
     const ms=ns/1000000n;
     return new Date(Number(ms)).toISOString().replace(/\.\d{3}Z$/, '.'+(ns%1000000000n).toString().padStart(9,'0').slice(0,6)+'Z');
   };

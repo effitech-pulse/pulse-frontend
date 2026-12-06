@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import {fileURLToPath} from 'node:url';
 import {loadDependency} from './load-dependency.mjs';
-function fixture(permissions=()=>true) {
+function fixture(permissions=()=>true, catalogue) {
  let pointer=0,effects=[],tree;const slots=[],calls=[];
  const hooks={...React,useId:()=> 'field',useState(initial){const i=pointer++;if(!(i in slots))slots[i]=typeof initial==='function'?initial():initial;return [slots[i],v=>slots[i]=typeof v==='function'?v(slots[i]):v];},useEffect(fn,deps){const i=pointer++,old=slots[i];if(!old||deps.some((v,n)=>v!==old.deps[n]))effects.push(()=>{old?.cleanup?.();slots[i]={deps,cleanup:fn()};});}};
  const source={source_id:'real/source',name:'Архив',channels:[{channel:'custom',label:'Температура',unit:'°C'}],from:'2025-08-06T09:00:00.000001Z',to:'2025-08-07T09:00:00.000002Z'};
  const note={well_id:'9223372036854775807',source_id:source.source_id,channels:['custom'],from:'2025-08-06T12:00:00.000123+03:00',to:'2025-08-06T13:00:00.000456+03:00',comment:'Наблюдаю рост',author_id:'91',recorded_at:'2025-08-07T15:00:00Z',observation_id:'29'};
- const {WellObservations}=loadDependency('@/components/telemetry/WellObservations',fileURLToPath(import.meta.url),{react:hooks,'@/auth/AuthProvider':{useAuth:()=>({can:permissions,capturePrivate:()=>({current:()=>true}),privateEpoch:1})},'@/api/client':{apiClient:{get:async(path)=>{calls.push(path);return {data:{items:[source]}};}}},'@/api/deviations':{deviationApi:{observations:async(...args)=>{calls.push(args);return {items:[note]};}}},'./DeviationGraph':{DeviationGraph:'graph'}});
+ const {WellObservations}=loadDependency('@/components/telemetry/WellObservations',fileURLToPath(import.meta.url),{react:hooks,'@/auth/AuthProvider':{useAuth:()=>({can:permissions,capturePrivate:()=>({current:()=>true}),privateEpoch:1})},'@/api/client':{apiClient:{get:async(path)=>{calls.push(path);return {data:{items:catalogue ?? [source]}};}}},'@/api/deviations':{deviationApi:{observations:async(...args)=>{calls.push(args);return {items:[note]};}}},'./DeviationGraph':{DeviationGraph:'graph'}});
  const walk=n=>!n||typeof n!=='object'?[]:[n,...React.Children.toArray(n.props?.children).flatMap(walk)];
  const render=()=>{pointer=0;effects=[];tree=WellObservations({wellId:note.well_id});effects.forEach(fn=>fn());};
  return {calls,source,note,render,find:predicate=>walk(tree).find(predicate)};
@@ -42,4 +42,15 @@ test('observation API omits empty optional source filters while preserving opaqu
  await deviationApi.observations('9223372036854775807','');await deviationApi.exportObservations('9223372036854775807','');
  assert.deepEqual(calls.map(c=>c.params),[{well_id:'9223372036854775807'},{well_id:'9223372036854775807'}]);
  await deviationApi.observations('1','source/+%?');assert.equal(calls.at(-1).params.source_id,'source/+%?');
+});
+
+test('historical observation can read its exact source interval when new-observation catalogue is empty',async()=>{
+ const f=fixture(()=>true,[]);f.render();await new Promise(r=>setImmediate(r));f.render();
+ const reopen=f.find(n=>n.props?.children==='Открыть сохранённый интервал');
+ assert.equal(reopen.props.disabled,false,'current create catalogue does not govern historical read');
+ assert.equal(f.find(n=>n.props?.children==='Открыть график для наблюдения').props.disabled,true,'new observation still needs a catalogue source');
+ reopen.props.onClick();f.render();const graph=f.find(n=>n.type==='graph');
+ assert.equal(graph.props.archive.source_id,f.note.source_id);assert.deepEqual(graph.props.archive.channels,f.note.channels);
+ assert.equal(graph.props.archive.graph_from,f.note.from);assert.equal(graph.props.archive.graph_to,f.note.to);
+ assert.deepEqual(graph.props.archive.metadata,{});assert.equal(graph.props.observation,f.note);
 });

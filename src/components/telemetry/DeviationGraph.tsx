@@ -139,8 +139,10 @@ export function DeviationGraph({
     if (nextZoom) setZoom(nextZoom);
   }
   function selection(value: ZoomRange) {
-    setZoom(value);
     const [nextFrom,nextTo] = observationSelection(value,view);
+    const nextZoom = observationZoom(nextFrom,nextTo,view);
+    if (!nextZoom) return;
+    setZoom(nextZoom);
     setFrom(nextFrom);
     setTo(nextTo);
   }

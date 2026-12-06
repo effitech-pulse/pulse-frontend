@@ -67,11 +67,11 @@ export function WellObservations({wellId}: {wellId: string}) {
     {loading ? <p role="status">Загрузка источников и наблюдений…</p> : null}
     {error ? <Alert type="warning" message={error}/> : null}
     {catalogError ? <Alert type="warning" message={catalogError}/> : null}
-    {telemetry ? <label className="operating-field" htmlFor={id+'-filter'} onKeyDownCapture={e=>{if(e.key==='Tab'){setPickerOpen(null);e.stopPropagation();}}}>Источник наблюдений
+    {telemetry ? <div className="operating-controls"><label className="operating-field" htmlFor={id+'-filter'} onKeyDownCapture={e=>{if(e.key==='Tab'){setPickerOpen(null);e.stopPropagation();}}}>Источник наблюдений
       <Select id={id+'-filter'} style={{minWidth:200,maxWidth:'100%'}} value={filterSource} open={pickerOpen==='filter'} onOpenChange={v=>setPickerOpen(v?'filter':null)}
         options={[{value:'',label:'Все доступные источники'},...sources.map(s=>({value:s.source_id,label:`${s.name} · ${s.source_id}`}))]}
         onChange={v=>{setFilterSource(v);setPickerOpen(null);}}/>
-    </label> : null}
+    </label></div> : null}
     <Space wrap>
       <Button disabled={loading} onClick={() => setGeneration(g => g + 1)}>Обновить наблюдения</Button>
       {auth.can('telemetry.observations.export') ? <Button onClick={() => void download()}>Выгрузить наблюдения скважины</Button> : null}
@@ -107,8 +107,8 @@ export function WellObservations({wellId}: {wellId: string}) {
           <h3>Наблюдение № {note.observation_id}</h3>
           <p>{note.source_id} · {note.channels.join(', ')} · {note.from} — {note.to}</p>
           <p>{note.comment}</p><p>Автор ID {note.author_id} · Зарегистрировано: {note.recorded_at}</p>
-          <Button disabled={loading || !telemetry || !savedSource} onClick={()=>{if(savedSource)setOpened({archive:archiveFor(savedSource,note.channels,note.from,note.to),observation:note});}}>Открыть сохранённый интервал</Button>
-          {!loading && !savedSource ? <p>Исходный источник сейчас недоступен. Сохранённые границы и комментарий сохранены.</p> : null}
+          <Button disabled={loading || !telemetry} onClick={()=>setOpened({archive:savedSource ? archiveFor(savedSource,note.channels,note.from,note.to) : {well_id:note.well_id,source_id:note.source_id,channels:note.channels,graph_from:note.from,graph_to:note.to,metadata:{}},observation:note})}>Открыть сохранённый интервал</Button>
+          {!loading && !savedSource ? <p>Источник отсутствует в каталоге для новых наблюдений. Доступность сохранённого интервала проверяется при открытии.</p> : null}
         </article>;
       })}
     </> : null}
