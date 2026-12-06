@@ -548,3 +548,18 @@ source name/ID/key; независимость фильтра от показа 
 Неопределённый исход повторяется прежним запросом, конфликт сохраняет причину.
 Показатели приёмки расположены под прежним отчётом команды и используют его
 период, сотрудника, версию представления и серверную детализацию.
+
+## FUND-SHORTFALL · 06.12.2026
+
+Источник нового `/operating-reports?view=shortfall` — Figma
+[desktop Light](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1418-8752),
+[Dark](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1418-8966),
+[390 Light](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1418-9180),
+[320 Light](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1420-9033),
+[состояния](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1420-9317),
+[форма](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1420-9425).
+Используются PulseTable, токены Pulse и существующая UATaskForm; таблицы имеют
+локальную горизонтальную прокрутку. Мобильная сводка — одна колонка, фильтры
+на всю ширину. Сортировка доступна кнопкой заголовка и отдельной мобильной
+кнопкой; оба управления переключают один серверный sort. Native details
+«Источник» сохраняют точные dataset/recipe/definition/hash и переносимые ID.

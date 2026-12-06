@@ -368,7 +368,7 @@ export function routeAccess(principal: Principal | null, path: string): boolean 
  if (path.startsWith('/upload-check')) return canAny(principal, ['filechecks.read'], ['filechecks.run']) || canFull(principal,'filechecks.legacy.run');
  if (path.startsWith('/ml-risk')) return can(principal, 'risks.read');
  if (path.startsWith('/audit')) return false;
- if (path.startsWith('/operating-reports')) return can(principal,'operating_reports.read');
+ if (path.startsWith('/operating-reports')) return new URLSearchParams(path.split('?')[1]??'').get('view')==='shortfall' ? can(principal,'wells.read','telemetry.read') : can(principal,'operating_reports.read');
  if (path.startsWith('/analytics')) return can(principal, 'analytics.read');
  if (path.startsWith('/integrations')) return can(principal, 'integrations.read');
  if(path==='/structure')return canAny(principal,['wells.read'],['references.read']);

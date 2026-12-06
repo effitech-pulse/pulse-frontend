@@ -1,3 +1,4 @@
+import {ShortfallReport} from '@/components/operating/ShortfallReport';
 import {operatingSelectionJSON} from '@/lib/operatingSelectionLimits';
 import {useSourceFields} from '@/hooks/useSourceFields';
 import {SourceFieldsControls} from '@/components/operating/SourceFieldsControls';
@@ -40,9 +41,12 @@ export function OperatingReceiptContent({receipt}:{receipt:OperatingReceipt}){
 }
 export function OperatingReportsRoute() {
  const location=useLocation(),auth=useAuth();
- const deviations=new URLSearchParams(location.search).get("view")==="deviations";
- if(!auth.can("operating_reports.read")||auth.privateBlocked)return <Result status="403" title="Эксплуатация недоступна"/>;
- return <><nav className="operating-controls" aria-label="Вид отчёта"><Link to="/operating-reports">Состояния эксплуатации</Link><Link to="/operating-reports?view=deviations">Отклонения от уставок</Link></nav>{deviations?<main className="operating-page"><h1>Эксплуатация</h1><DeviationsReport/></main>:<OperatingReportsPage/>}</>;
+ const view=new URLSearchParams(location.search).get('view');
+ const shortfall=view==='shortfall',deviations=view==='deviations';
+ const canShortfall=auth.can('wells.read','telemetry.read'),canOperating=auth.can('operating_reports.read');
+ if(auth.privateBlocked||!(shortfall?canShortfall:canOperating))return <Result status="403" title="Эксплуатация недоступна"/>;
+ return <><nav className="operating-controls" aria-label="Вид отчёта">{canOperating?<><Link to="/operating-reports">Состояния эксплуатации</Link><Link to="/operating-reports?view=deviations">Отклонения от уставок</Link></>:null}{canShortfall?<Link to="/operating-reports?view=shortfall" aria-current={shortfall?'page':undefined}>Суточный недобор</Link>:null}</nav>{shortfall?<ShortfallReport/>:deviations?<main className="operating-page"><h1>Эксплуатация</h1><DeviationsReport/></main>:<OperatingReportsPage/>}</>;
+
 }
 export function OperatingReportsPage() {
     const auth = useAuth(), location = useLocation();

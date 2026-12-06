@@ -33,7 +33,7 @@ test('authorized navigation presents the accepted three task groups and exact ro
   const tree = layout();
   assert.deepEqual(labels(tree), ['Контроль фонда', 'Проверки и история', 'Управление']);
   assert.deepEqual(menus(tree).map(menu => menu.props.items.map(item => item.label.props.children)), [
-    ['Обзор фонда', 'Скважины', 'Тревоги', 'Аналитика'],
+    ['Обзор фонда', 'Скважины', 'Тревоги', 'Суточный недобор', 'Аналитика'],
     ['Проверка файла', 'История расчётов', 'История событий'],
     ['Источники данных', 'Сотрудники', 'Система'],
   ]);
@@ -87,3 +87,5 @@ test('UA navigation uses current capabilities and employee work does not follow 
  assert.ok(items.includes('/work'));assert.ok(!items.includes('/work/team'));
  const granted=menus(layout('/work/team',modern(['ua.work.employee.read']),{...caps,manager_work:on})).flatMap(menu=>menu.props.items.map(item=>item.key));assert.ok(granted.includes('/work/team'));
 });
+
+test('shortfall navigation remains independently reachable without operating reports grant',()=>{const p=modern(['wells.read','telemetry.read']);const tree=layout('/operating-reports?view=shortfall',p);const item=menus(tree).flatMap(menu=>menu.props.items).find(item=>item.key==='/operating-reports');assert.equal(item.label.props.to,'/operating-reports?view=shortfall');assert.equal(tree.some(node=>node.type==='Result'),false);assert.equal(layout('/operating-reports',p).some(node=>node.type==='Result'),true);});

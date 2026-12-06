@@ -20,6 +20,7 @@ const published={
  'src/components/structure/NgduPanel.tsx':['ngdu'], 'src/components/equipment/EquipmentPassportHistory.tsx':['equipmenthistory'],
 };
 const excluded={
+ 'src/components/operating/ShortfallReport.tsx':{count:2,reason:'scoped one-day shortfall assignment workflow; first-slice contract has no export action'},
  'src/components/ua/UATaskReviewQueue.tsx':{count:1,reason:'current authorised employee result review queue; no personal export under approved UA policy'},
  'src/components/ua/TeamReport.tsx':{count:2,reason:'scoped employee work and result acceptance reports; no personal export under approved UA policy'},
  'src/components/operating/DeviationsReport.tsx':{count:1,reason:'UA deviation workflow projection with personal task notes; no personal task export under UA policy'},
