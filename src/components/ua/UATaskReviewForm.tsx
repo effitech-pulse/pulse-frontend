@@ -86,7 +86,25 @@ export function UATaskReviewForm({
     void c.submit(task, submission, verdict, reason);
   }
   return (
-    <div className="ua-review-form ua-stack">
+    <div
+      className="ua-review-form ua-stack"
+      onKeyDown={(event) => {
+        if (
+          event.key !== "Escape" ||
+          event.nativeEvent.isComposing ||
+          document.querySelector(
+            '.ant-modal-wrap:not([style*="display: none"]),.ant-select-dropdown:not(.ant-select-dropdown-hidden),.ant-picker-dropdown:not(.ant-picker-dropdown-hidden),.ant-dropdown:not(.ant-dropdown-hidden)',
+          )
+        )
+          return;
+        if (!returning && !state.command && !state.pending) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (state.pending || state.command) return;
+        setReturning(false);
+        requestAnimationFrame(() => returnTrigger.current?.focus());
+      }}
+    >
       {state.error && (
         <Alert
           type="warning"

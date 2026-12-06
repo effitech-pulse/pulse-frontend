@@ -70,3 +70,34 @@ test("return reason trims Unicode whitespace, counts codepoints and rejects cont
   assert.equal(reviewReason("😀".repeat(1000)).length, 2000);
   assert.throws(() => reviewReason("bad\u0001"));
 });
+
+test("queue return retains independent report period and scoped review filter", async () => {
+  const { uaWorkReturn } = await import("../src/lib/uaLinks.ts");
+  const value = uaWorkReturn(
+    "/work/team?view=reviews&review_employee=8&report_from=2026-12-01&report_to=2026-12-05&report_employee=9&task=51&submission=24",
+  );
+  const q = new URLSearchParams(value.split("?")[1]);
+  assert.equal(q.get("view"), "reviews");
+  assert.equal(q.get("review_employee"), "8");
+  assert.equal(q.get("report_from"), "2026-12-01");
+  assert.equal(q.get("report_employee"), "9");
+  assert.equal(q.has("submission"), false);
+});
+
+test("redacted return/withdrawal reason remains nullable without rejecting submission history", () => {
+  for (const state of ["returned", "withdrawn"]) {
+    const row = parseTaskSubmission({
+      ...submission,
+      state,
+      resolution: {
+        kind: state,
+        recorded_at: "2026-12-06T10:00:00Z",
+        actor: null,
+        reason: null,
+      },
+      actions: { accept: false, return: false },
+    });
+    assert.equal(row.resolution.reason, null);
+    assert.equal(row.state, state);
+  }
+});

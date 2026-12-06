@@ -144,6 +144,8 @@ export function UATaskSubmissions({
                 {submission.resolution.actor?.display_name ??
                   "Автор недоступен"}
               </p>
+              {submission.resolution.kind !== "accepted" &&
+                !submission.resolution.reason && <p>Причина недоступна</p>}
               {submission.resolution.reason && (
                 <p className="ua-plain">{submission.resolution.reason}</p>
               )}

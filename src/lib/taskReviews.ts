@@ -132,12 +132,6 @@ export function parseTaskSubmission(v: unknown): TaskSubmission {
     (resolution && resolution.kind !== state)
   )
     return invalid();
-  if (
-    resolution &&
-    resolution.kind !== "accepted" &&
-    !resolution.reason?.trim()
-  )
-    return invalid();
   const completion = nullable(o.completion, (v) => {
     const c = obj(v);
     if (c.kind !== "result" && c.kind !== "self_reported") return invalid();
