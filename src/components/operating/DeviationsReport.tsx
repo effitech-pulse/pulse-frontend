@@ -1,3 +1,5 @@
+import { DeviationFundControls } from "./DeviationFundControls";
+import { readDeviationQuery, readDeviationFund } from "@/lib/deviationSelection";
 import { PulseTable } from "../common/PulseTable";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -53,37 +55,18 @@ const reasons: Record<string, string> = {
     "В истории источника менялись единицы или настройка канала",
   ambiguous_mapping: "Неоднозначная связь со скважиной",
 };
-function initialQuery(search: string): DeviationQuery | null {
-  try {
-    const q = JSON.parse(
-      new URLSearchParams(search).get("deviation_query") ?? "null",
-    );
-    return q &&
-      typeof q.as_of === "string" &&
-      typeof q.pair_id === "string" &&
-      q.selection &&
-      ["above", "below"].includes(q.direction) &&
-      ["absolute", "percent"].includes(q.mode) &&
-      ["all", "checks", "deviations"].includes(q.view) &&
-      Number.isFinite(q.threshold)
-      ? q
-      : null;
-  } catch {
-    return null;
-  }
-}
 export function DeviationsReport() {
   const auth = useAuth(),
     ua = useUA(),
     location = useLocation(),
     navigate = useNavigate();
-  const restored = initialQuery(location.search);
+  const restored = readDeviationQuery(location.search);
   const [pairs, setPairs] = useState<DeviationPair[]>([]),
     [query, setQuery] = useState<DeviationQuery>(
       () =>
         restored ?? {
-          as_of: new Date().toISOString(),
-          selection: emptySelection,
+          as_of: readDeviationFund(location.search)?.as_of ?? new Date().toISOString(),
+          selection: readDeviationFund(location.search)?.selection ?? emptySelection,
           pair_id: "",
           direction: "below",
           mode: "absolute",
@@ -257,8 +240,10 @@ export function DeviationsReport() {
   return (
     <section className="operating-page" aria-label="Отклонения от уставок">
       <h2>Отклонения от индивидуальных уставок</h2>
+      {readDeviationFund(location.search) ? <p>Из отчёта перенесён фонд. Условия состояния и полей источников здесь не применяются.</p> : null}
       <section className="operating-panel">
         <div className="operating-controls">
+          <DeviationFundControls value={query.selection} onChange={(selection) => change({selection})}/>
           <label className="operating-field">
             Измерение / индивидуальная уставка
             <Select
@@ -339,6 +324,7 @@ export function DeviationsReport() {
           <label className="operating-field">
             Поиск скважины
             <Input
+              maxLength={200}
               value={query.selection.search}
               onChange={(e) =>
                 change({
@@ -393,7 +379,7 @@ export function DeviationsReport() {
                 width: 180,
                 title: "Скважина",
                 render: (_, r) => (
-                  <Link to={"/wells/" + r.well_id}>
+                  <Link to={"/wells/" + r.well_id} onClick={remember}>
                     {r.well_number ?? "—"} · ID Pulse {r.well_id}
                   </Link>
                 ),

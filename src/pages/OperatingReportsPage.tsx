@@ -1,3 +1,4 @@
+import {deviationFundLink} from "@/lib/deviationSelection";
 import {operatingSelectionJSON} from '@/lib/operatingSelectionLimits';
 import {useSourceFields} from '@/hooks/useSourceFields';
 import {SourceFieldsControls} from '@/components/operating/SourceFieldsControls';
@@ -42,7 +43,7 @@ export function OperatingReportsRoute() {
  const location=useLocation(),auth=useAuth();
  const deviations=new URLSearchParams(location.search).get("view")==="deviations";
  if(!auth.can("operating_reports.read")||auth.privateBlocked)return <Result status="403" title="Эксплуатация недоступна"/>;
- return <><nav className="operating-controls" aria-label="Вид отчёта"><Link to="/operating-reports">Состояния эксплуатации</Link><Link to="/operating-reports?view=deviations">Отклонения от уставок</Link></nav>{deviations?<main className="operating-page"><h1>Эксплуатация</h1><DeviationsReport/></main>:<OperatingReportsPage/>}</>;
+ return deviations?<><nav className="operating-controls" aria-label="Вид отчёта"><Link to="/operating-reports">Состояния эксплуатации</Link><Link to="/operating-reports?view=deviations">Отклонения от уставок</Link></nav><main className="operating-page"><h1>Эксплуатация</h1><DeviationsReport/></main></>:<OperatingReportsPage/>;
 }
 export function OperatingReportsPage() {
     const auth = useAuth(), location = useLocation();
@@ -158,6 +159,7 @@ export function OperatingReportsPage() {
     if (state.denied)
         return <Result status="403" title="Эксплуатация недоступна" extra={<Button onClick={() => void auth.refreshSession()}>Проверить сеанс</Button>}/>;
     return <main className="operating-page">
+  <nav className="operating-controls" aria-label="Вид отчёта"><Link to="/operating-reports">Состояния эксплуатации</Link>{deviationFundLink(table,sourceAsOf||freshReport?.normalized_query.as_of) ? <Link to={{pathname:"/operating-reports",search:deviationFundLink(table,sourceAsOf||freshReport?.normalized_query.as_of)!}}>Отклонения от уставок</Link> : <span>Отклонения: сначала отключите условие «только архивные»</span>}</nav>
   <div className="operating-heading"><h1 ref={heading} tabIndex={-1}>{well ? `Скважина ${well.well_number ?? ''} · ID Pulse ${well.well_id}` : 'Эксплуатация'}</h1>{well ? <Button disabled={busy || state.unknown} onClick={() => { setWell(null); owner.set({ timeline: null, selected: null, history: null, draft: null, command: null }); requestAnimationFrame(() => heading.current?.focus()); }}>К отчёту</Button> : null}</div>
   {state.pending ? <p role="status" aria-live="polite">{state.pending}</p> : null}
   {state.error ? <Alert type="error" showIcon message={operatingErrorText(state.error)} action={!state.draft ? <Button disabled={busy} onClick={() => void (well ? loadTimeline() : cap ? refresh() : api.initialize())}>Повторить</Button> : undefined}/> : null}

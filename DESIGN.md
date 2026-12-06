@@ -525,3 +525,13 @@ UA detail/preview [1348:8960](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qh
 SourceFieldsControls — выбор, поля условий и сортировку, OperatingReportTable —
 прежний PulseTable с добавочными серверными колонками. Условия и поля показывают
 source name/ID/key; независимость фильтра от показа колонки сохранена.
+
+## EXT-03 · фонд отклонений
+
+В представлении отклонений перед парой полей используются три существующих
+searchable multi-select: НГДУ, цех, скважины. Источник — scoped каталог скважин;
+справочники названий читаются только при соответствующем праве, иначе виден ID.
+Применяются существующие Pulse Select [746:397](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=746-397)
+и Dark [940:3083](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=940-3083),
+панель WO-R1 1313:8037. Две видимые метки и счётчик сохраняют компактность.
+Новые визуальные компоненты и live Figma не создавались.
