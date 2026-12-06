@@ -1326,3 +1326,18 @@ Current as_of, source query, legacy query и page size переносятся о
 При изменении представления или отзыве доступа прежние строки очищаются, доступно
 обновление сводки. Таблица переиспользует общий renderer без новых экспортных действий.
 Численная оценка качества остаётся недоступной до сохранения вердикта проверяющего.
+
+## TEAM-RESULT-REVIEW · 06.12.2026
+
+Источник — [очередь](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1407-8789),
+[сдача](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1413-9285),
+[отчёт](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1407-9007).
+`/work/team?view=reviews` хранит отдельный `review_employee`; текущая очередь
+не наследует календарный период отчёта. `task` и `submission` открывают preview,
+`/work/tasks/:id?submission=:id` — ту же сдачу отдельно. По глубокой ссылке
+история продолжается серверными страницами до выбранной сдачи без замены её новой.
+Frozen links открываются существующим exact reader с актуальными предметными правами.
+Решение accepted сохраняет task revision, returned использует серверный reopen.
+При unknown outcome сохраняются request_id и payload, новая команда создаётся
+только после явного отказа от прежней. Ввод причины переживает перечитывание 409.
+После matching receipt обновляются задача, очередь и сводка.
