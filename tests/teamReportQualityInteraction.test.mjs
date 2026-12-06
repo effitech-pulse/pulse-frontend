@@ -22,7 +22,7 @@ test('quality counters and percent open server metrics, percent opens denominato
  const row=table.props.rows[0];for(const [column,expected] of [['first_accepted','first_accepted'],['first_returned','first_returned'],['first_reviewed','first_reviewed'],['first_acceptance_percent','first_reviewed'],['closing_pending_reviews','closing_pending_reviews']]){
   const cell=table.props.columns.find(c=>c.key===column).render(null,row);const button=nodes(cell).find(n=>n.type==='button');assert.ok(button);button.props.onClick({currentTarget:{}});assert.equal(s.state[6].metric,expected);
  }
- assert.ok(text(table.props.columns.find(c=>c.key==='first_acceptance_percent').render(null,row)).includes('80.0%'));
+ assert.ok(text(table.props.columns.find(c=>c.key==='first_acceptance_percent').render(null,row)).includes('80,0%'));
  const other=tree.find(n=>n.type==='button'&&n.props['aria-label']?.startsWith('Повторные и другие проверки'));assert.ok(other);other.props.onClick({currentTarget:{}});assert.equal(s.state[6].metric,'other_review_decisions');
 });
 test('incomplete coverage takes priority over zero denominator; no percent button fabricated',()=>{
