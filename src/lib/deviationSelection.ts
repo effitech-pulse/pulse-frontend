@@ -2,7 +2,7 @@ import type { DeviationQuery } from '../api/deviations';
 import type { OperatingSelection } from '../api/operatingReports';
 import type { Well } from '../api/types';
 import type { TableQuery } from './tableQuery';
-import { splitOperatingTableQuery } from './operatingReports.ts';
+import { operatingTimeKey, splitOperatingTableQuery } from './operatingReports.ts';
 interface Option {value:string;label:string}
 function validSelection(value: unknown): value is OperatingSelection {
  if(!value||typeof value!=='object')return false;
@@ -19,10 +19,15 @@ export function readDeviationFund(search:string):{selection:OperatingSelection;a
  return fund&&validSelection(fund.selection)&&(!fund.as_of||typeof fund.as_of==='string'&&Number.isFinite(Date.parse(fund.as_of)))?fund:null;
  }catch{return null;}
 }
+export function deviationFundLinkProblem(table:TableQuery,asOf?:string):string|null {
+ if(asOf){try{operatingTimeKey(asOf);}catch{return 'Отклонения: укажите корректный момент значений · RFC3339 с часовым поясом';}}
+ const archive=table.filters.find(f=>f.field==='archived'&&f.op==='in');
+ return archive?.op==='in'&&archive.values.length===1&&archive.values[0]===true?'Отклонения: сначала отключите условие «только архивные»':null;
+}
 export function deviationFundLink(table:TableQuery,asOf?:string):string|null {
+ if(deviationFundLinkProblem(table,asOf))return null;
  const {selection}=splitOperatingTableQuery(table);
  const archive=table.filters.find(f=>f.field==='archived'&&f.op==='in');
- if(archive?.op==='in'&&archive.values.length===1&&archive.values[0]===true)return null;
  selection.include_archived=!(archive?.op==='in'&&archive.values.length===1&&archive.values[0]===false);
  return '?'+new URLSearchParams({view:'deviations',deviation_fund:JSON.stringify({selection,...(asOf?{as_of:asOf}:{})})});
 }

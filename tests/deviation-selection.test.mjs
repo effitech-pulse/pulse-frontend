@@ -29,3 +29,9 @@ test('unsafe numeric catalogue IDs are never offered as rounded Pulse IDs',()=>{
  const result=deviationFundOptions([{id:9007199254740992,well_number:'unsafe',ngdu:9007199254740992,department:0}],[],[],{well_ids:[],ngdu_ids:[],department_ids:[],search:'',include_archived:false});
  assert.deepEqual(result.wells,[]);assert.deepEqual(result.ngdus,[]);
 });
+test('own fund links with an invalid snapshot are blocked instead of losing the selected fund on restore',()=>{
+ const table={version:1,filters:[{field:'well_id',op:'contains',value:'7'},{field:'ngdu_id',op:'in',values:['901']},{field:'archived',op:'in',values:[false]}],sort:[]};
+ for(const asOf of ['bad-time','2025-08-06','2025-08-06T18:26:27','2025-02-31T18:26:27Z'])assert.equal(deviationFundLink(table,asOf),null,asOf);
+ const restored=readDeviationFund(deviationFundLink(table,'2025-08-06T18:26:27.000001Z'));
+ assert.deepEqual(restored,{selection:{well_ids:['7'],ngdu_ids:['901'],department_ids:[],search:'',include_archived:false},as_of:'2025-08-06T18:26:27.000001Z'});
+});
