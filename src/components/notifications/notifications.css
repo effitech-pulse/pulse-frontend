@@ -23,16 +23,28 @@
 .f4-panel .ant-tabs-tab+.ant-tabs-tab {margin-left:24px;width:72px}
 
 .f4-feedback {display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:16px 0}
-.f4-target {max-width:1024px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+.f4-target {max-width:720px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:20px}
 .f4-target h1 {margin:0;font:500 28px/40px Roboto,sans-serif}
 .f4-target-card {display:flex;flex-direction:column;gap:16px;background:var(--pulse-surface);padding:20px;border-radius:4px;min-width:0}
-.f4-target-note {padding:16px;background:var(--pulse-selected,#ecf2ff);border-radius:4px;display:flex;flex-direction:column;gap:10px}
-:root[data-theme='dark'] .f4-target-note {background:#1d3455}
+.f4-target-note {display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border:1px solid var(--pulse-border);border-radius:4px}
+.f4-target-note >.anticon {color:var(--pulse-blue);font-size:16px;margin-top:2px}
+.f4-target .f4-target-note h3 {font:500 14px/20px Roboto,sans-serif}
+.f4-target-note p {color:var(--pulse-muted);font-size:13px;line-height:20px}
+.f4-target .f4-back.ant-btn {align-self:flex-start;padding-inline:8px;margin:0 0 -8px -8px;color:var(--pulse-muted)}
+.f4-target h1:focus,.f4-target h1:focus-visible {outline:none}
+.f4-source-head {display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 16px}
+.f4-source-head .ant-tag {margin:0}
+.f4-sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.f4-facts {margin:0;border-top:1px solid var(--pulse-border)}
+.f4-facts >div {display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:4px 16px;padding:10px 0;border-bottom:1px solid var(--pulse-border)}
+.f4-facts dt {color:var(--pulse-muted)}
+.f4-facts dd {margin:0}
 .f4-target-divider {border:0;border-top:1px solid var(--pulse-border);width:100%;margin:0}
 .f4-target-status {padding:16px;background:var(--pulse-selected,#ecf2ff);display:flex;flex-direction:column;gap:8px}
 :root[data-theme='dark'] .f4-target-status {background:#1d3455}
 .f4-panel :is(button,a,[tabindex]):focus-visible,.f4-target :is(button,a,[tabindex]):focus-visible {outline:2px solid var(--pulse-blue);outline-offset:3px}
 .f4-bell.ant-btn {min-width:44px;min-height:44px}
+@media(max-width:480px){.f4-facts >div{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:768px){.f4-panel{padding:16px}.f4-target h1{font-size:16px;line-height:22px}.f4-target-card{padding:20px}}
 @media(prefers-reduced-motion:reduce){.f4-page *,.f4-target * {transition:none!important;animation:none!important}}
 

@@ -13,7 +13,7 @@ test('changing filters during pending report releases loading and discards late 
  const render=()=>{pointer=0;effects=[];tree=DeviationsReport();effects.forEach(fn=>fn());};const find=predicate=>walk(tree).find(predicate);const button=()=>find(n=>n.props?.children==='Сформировать отчёт');
  render();await new Promise(r=>setImmediate(r));render();assert.equal(button().props.disabled,false);
  const pending=button().props.onClick();render();assert.equal(button().props.disabled,true);
- const field=find(n=>n.type==='label'&&React.Children.toArray(n.props.children)[0]==='Момент среза · RFC3339');walk(field).find(n=>typeof n.props?.onChange==='function').props.onChange({target:{value:'2025-08-06T18:26:27Z'}});render();assert.equal(button().props.disabled,false);
+ const field=find(n=>n.type==='label'&&React.Children.toArray(n.props.children)[0]==='Дата и время среза');walk(field).find(n=>typeof n.props?.onChange==='function').props.onChange({toISOString:()=>'2025-08-06T18:26:27Z'});render();assert.equal(button().props.disabled,false);
  resolve({normalized_query:{},items:[{well_id:'old'}],captured_at:'old'});await pending;await new Promise(r=>setImmediate(r));render();assert.equal(find(n=>n.props?.rows?.some?.(r=>r.well_id==='old')),undefined);
  button().props.onClick();resolve({normalized_query:{as_of:'2025-08-06T18:26:27Z'},items:[],captured_at:'now'});await new Promise(r=>setImmediate(r));render();assert.equal(typeof events.focus,'function');const before=calls;events.focus();assert.equal(calls,before+1,'returning from another tab refreshes the projection');
  }finally{global.window=oldWindow;global.document=oldDocument;}

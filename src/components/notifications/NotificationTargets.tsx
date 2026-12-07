@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Button } from 'antd';
+import { Button, Tag } from 'antd';
+import { ArrowLeftOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
 import type { NotificationAlertContext, NotificationSourceOverview } from '@/api/notifications';
 import { NotificationTime, useNotificationNavigation } from './NotificationsPanel';
@@ -7,7 +8,7 @@ import './notifications.css';
 function Note({ title, children }: {
     title: string;
     children: ReactNode;
-}) { return <section className="f4-target-note"><h2>{title}</h2><div>{children}</div></section>; }
+}) { return <section className="f4-target-note"><InfoCircleOutlined aria-hidden/><div><h3>{title}</h3><p>{children}</p></div></section>; }
 export function NotificationTargetFrame({ title, loading, error, onRetry, children }: {
     title: string;
     loading: boolean;
@@ -17,7 +18,7 @@ export function NotificationTargetFrame({ title, loading, error, onRetry, childr
 }) {
     const heading = useRef<HTMLHeadingElement>(null), navigation = useNotificationNavigation();
     useEffect(() => { navigation.focusTarget(heading.current); }, [title]);
-    return <div className="f4-target"><Button type="text" block onClick={navigation.back}>К уведомлениям</Button><h1 tabIndex={-1} ref={heading}>{title}</h1>{loading ? <section className="f4-target-card" aria-busy="true">Загружаем сведения…</section> : error ? <section className="f4-target-card"><h2>{error}</h2>{error !== 'Объект недоступен' && error !== 'Некорректная ссылка' ? <Button onClick={() => { heading.current?.focus(); onRetry(); }}>Повторить</Button> : null}</section> : children}</div>;
+    return <div className="f4-target"><Button type="text" className="f4-back" icon={<ArrowLeftOutlined aria-hidden/>} onClick={navigation.back}>К уведомлениям</Button><h1 tabIndex={-1} ref={heading}>{title}</h1>{loading ? <section className="f4-target-card" aria-busy="true">Загружаем сведения…</section> : error ? <section className="f4-target-card"><h2>{error}</h2>{error !== 'Объект недоступен' && error !== 'Некорректная ссылка' ? <Button onClick={() => { heading.current?.focus(); onRetry(); }}>Повторить</Button> : null}</section> : children}</div>;
 }
 const reviewLabels = { new: 'Новая', confirmed: 'Подтверждена технологом', false_positive: 'Ложная', unknown: 'Неизвестно' };
 export function NotificationAlertView({ data }: {
@@ -42,8 +43,22 @@ export function NotificationAlertView({ data }: {
 }
 const statusLabels = { draft: 'Черновик', running: 'Работает', paused: 'Приостановлен', error: 'Ошибка', unknown: 'Неизвестно' };
 const kindLabels = { json_pull: 'JSON · получение', json_push: 'JSON · приём', clickhouse: 'ClickHouse', postgres: 'PostgreSQL', mysql: 'MySQL', file: 'Файл', unknown: 'Неизвестно' };
+const statusColors: Record<string, string> = { running: 'success', paused: 'warning', error: 'error' };
 export function NotificationSourceView({ data }: {
     data: NotificationSourceOverview;
 }) {
-    return <section className="f4-target-card"><h2>{data.name}</h2><p>Источник {data.id}</p><p className={data.status === 'running' ? 'f4-success' : data.status === 'error' ? 'f4-danger' : ''}>Текущее состояние: {statusLabels[data.status] ?? 'Неизвестно'}</p><Note title="Уведомление о прошлой попытке">Уведомление описывает прошлую неудачную попытку сбора. Текущее состояние источника показано отдельно.</Note>{data.error_code === 'collection_failed' ? <p className="f4-danger">Попытка сбора завершилась ошибкой</p> : null}<div className="f4-small f4-muted"><p>Тип: {kindLabels[data.kind] ?? 'Неизвестно'}</p><p>Интервал сбора: {data.interval_seconds} с</p><p>Последний приём: <NotificationTime value={data.last_received}/></p><p>Последнее измерение: <NotificationTime value={data.last_measured}/></p></div></section>;
+    return <section className="f4-target-card">
+  <header className="f4-source-head">
+   <div><h2>{data.name}</h2><p className="f4-small f4-muted">Источник {data.id}</p></div>
+   <Tag color={statusColors[data.status]}><span className="f4-sr-only">Текущее состояние: </span>{statusLabels[data.status] ?? 'Неизвестно'}</Tag>
+  </header>
+  {data.error_code === 'collection_failed' ? <p className="f4-danger">Попытка сбора завершилась ошибкой</p> : null}
+  <dl className="f4-facts">
+   <div><dt>Тип</dt><dd>{kindLabels[data.kind] ?? 'Неизвестно'}</dd></div>
+   <div><dt>Интервал сбора</dt><dd>{data.interval_seconds} с</dd></div>
+   <div><dt>Последний приём</dt><dd><NotificationTime value={data.last_received}/></dd></div>
+   <div><dt>Последнее измерение</dt><dd><NotificationTime value={data.last_measured}/></dd></div>
+  </dl>
+  <Note title="Уведомление о прошлой попытке">Оно описывает прошлую неудачную попытку сбора. Текущее состояние источника показано отдельно.</Note>
+ </section>;
 }
