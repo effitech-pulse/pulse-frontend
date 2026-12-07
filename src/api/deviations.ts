@@ -161,7 +161,7 @@ export const deviationApi = {
     (
       await apiClient.get<{ items: Observation[] }>(
         "/api/v1/telemetry/observations",
-        { params: { well_id, source_id }, signal },
+        { params: { well_id, ...(source_id ? {source_id} : {}) }, signal },
       )
     ).data,
   observe: async (
@@ -206,7 +206,7 @@ export const deviationApi = {
   ) =>
     (
       await apiClient.get("/api/v1/telemetry/observations/export", {
-        params: { well_id, source_id },
+        params: { well_id, ...(source_id ? {source_id} : {}) },
         signal,
       })
     ).data,

@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Measurement } from '@/api/integrations';
+import {telemetryTimeKey} from '@/lib/telemetryTime';
 import { channels, normalizedValue } from '@/lib/telemetry';
 
 export type ZoomRange = [number, number];
@@ -7,6 +8,7 @@ interface Props {
   points: Measurement[]; selected: string[]; normalized?: boolean; dual?: boolean; elapsed?: boolean;
   zoom: ZoomRange; onZoom: (v: ZoomRange) => void; cursor: number | null; onCursor: (v: number | null) => void;
   timeBounds?:[string,string];
+  highlightedRange?: ZoomRange;
   channelMetadata?: Record<string,{label:string;unit:string}>;
   sharedBounds?: Record<string, [number, number]>;
   fixedBounds?: Record<string, [number, number]>;
@@ -14,14 +16,18 @@ interface Props {
 export const seriesColors = ['var(--series-blue)', 'var(--series-amber)', 'var(--series-green)', '#ba4e98', '#8c82ed', '#36a9b0'];
 
 /** SVG-график: причинные исходные значения, разрывы, общий курсор и масштаб. */
-export function TelemetryChart({ points, selected, normalized, dual, elapsed, zoom, onZoom, cursor, onCursor, sharedBounds, fixedBounds, channelMetadata, timeBounds }: Props) {
+export function TelemetryChart({ points, selected, normalized, dual, elapsed, zoom, onZoom, cursor, onCursor, sharedBounds, fixedBounds, channelMetadata, timeBounds, highlightedRange }: Props) {
   const host = useRef<HTMLDivElement>(null); const [width, setWidth] = useState(800); const [drag, setDrag] = useState<number | null>(null);
   const clip = useId().replace(/:/g, '');
   useEffect(() => { const node = host.current; if (!node) return; const o = new ResizeObserver(entries => setWidth(Math.max(280, entries[0].contentRect.width))); o.observe(node); return () => o.disconnect(); }, []);
   const h = 280, left = 55, right = width - (dual ? 55 : 20), top = 20, bottom = 240;
   const start = timeBounds?Date.parse(timeBounds[0]):points.length ? Date.parse(points[0].timestamp) : 0, end = timeBounds?Date.parse(timeBounds[1]):points.length ? Date.parse(points[points.length - 1].timestamp) : 1;
   const duration = Math.max(end - start, 1);
-  const fraction = (p: Measurement) => (Date.parse(p.timestamp) - start) / duration;
+  const exactStart = timeBounds ? telemetryTimeKey(timeBounds[0]) : points.length ? telemetryTimeKey(points[0].timestamp) : 0n;
+  const exactEnd = timeBounds ? telemetryTimeKey(timeBounds[1]) : points.length ? telemetryTimeKey(points[points.length-1].timestamp) : 1n;
+  const exactDuration = exactEnd > exactStart ? exactEnd-exactStart : 1n;
+  const fractions = useMemo(() => new Map(points.map(p => [p, Number(telemetryTimeKey(p.timestamp)-exactStart) / Number(exactDuration)])), [points,exactStart,exactDuration]);
+  const fraction = (p: Measurement) => fractions.get(p)!;
   const visible = points.filter(p => fraction(p) >= zoom[0] && fraction(p) <= zoom[1]);
   const base = Object.fromEntries(selected.map(k => [k, points.find(p => p.values[k] != null)?.values[k] ?? null]));
   const value = (p: Measurement, k: string) => normalized ? normalizedValue(p.values[k] ?? null, base[k]) : p.values[k] ?? null;
@@ -59,6 +65,11 @@ export function TelemetryChart({ points, selected, normalized, dual, elapsed, zo
       {[0, .5, 1].map(t => <g key={t}><line x1={left} x2={right} y1={top + t * (bottom - top)} y2={top + t * (bottom - top)} className="chart-grid" />{units.slice(0, dual ? 2 : 1).map((u, i) => <text key={u} x={i ? right + 6 : left - 6} y={top + t * (bottom - top) + 4} textAnchor={i ? 'start' : 'end'} className="chart-label">{(ranges[u][1] - t * (ranges[u][1] - ranges[u][0])).toLocaleString('ru', { maximumFractionDigits: 1 })}</text>)}</g>)}
       {units.slice(0, dual ? 2 : 1).map((u, i) => <text key={u} x={i ? right : left} y={12} textAnchor={i ? 'end' : 'start'} className="chart-label">{u}</text>)}
       {(width<480?[0,.5,1]:[0, .33, .66, 1]).map(t => <text key={t} x={left + t * (right - left)} y={265} textAnchor={t === 0 ? 'start' : t === 1 ? 'end' : 'middle'} className="chart-label">{elapsed ? `${((zoom[0] + t * (zoom[1] - zoom[0])) * duration / 3600000).toFixed(1)} ч` : new Date(start + (zoom[0] + t * (zoom[1] - zoom[0])) * duration).toLocaleString('ru', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' })}</text>)}
+      {highlightedRange ? <g clipPath={`url(#${clip})`}><rect
+        x={x(highlightedRange[0])} y={top}
+        width={Math.max(0, x(highlightedRange[1])-x(highlightedRange[0]))}
+        height={bottom-top} fill="var(--series-blue)" opacity={.15}
+        aria-label="Выделенный интервал наблюдения"/></g> : null}
       <g clipPath={`url(#${clip})`}>{selected.map((key, index) => {
         let path = '', connected = false;
         // Отрисовываем все загруженные точки: пики и пропуски не сглаживаются.

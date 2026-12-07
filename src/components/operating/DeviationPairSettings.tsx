@@ -1,3 +1,4 @@
+import {sourceFieldsApi,type SourceFieldDefinition} from "@/api/sourceFields";
 import { useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -35,6 +36,8 @@ export function DeviationPairSettings({ sources }: { sources: Source[] }) {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     lock = useRef(false);
+  const [fields,setFields]=useState<SourceFieldDefinition[]|null>(null);
+  const [dictionaryError,setDictionaryError]=useState("");
   const source = sources.find((s) => s.id === draft.source_id);
   useEffect(() => {
     if (!open) return;
@@ -51,14 +54,26 @@ export function DeviationPairSettings({ sources }: { sources: Source[] }) {
       });
     return () => abort.abort();
   }, [open, auth.privateEpoch]);
+  useEffect(()=>{
+    setFields(null);setDictionaryError("");
+    if(!open||!source)return;
+    const ticket=auth.capturePrivate(),abort=new AbortController();
+    void sourceFieldsApi.dictionary(source.id,abort.signal).then(result=>{
+      if(ticket.current()&&!abort.signal.aborted)setFields(result.fields);
+    }).catch(()=>{if(ticket.current()&&!abort.signal.aborted)setDictionaryError("Словарь источника недоступен. Публикация пары недоступна.");});
+    return ()=>abort.abort();
+  },[open,source?.id,auth.privateEpoch]);
+  const measurementUnit=source?.mappings.find(m=>m.parameter===draft.measurement_channel)?.unit;
+  const temperature=["°C","C","degC","deg C","Celsius"].includes(measurementUnit??"");
+  const eligible=(parameter:string,purpose:SourceFieldDefinition["purpose"])=>fields?.some(f=>f.source_id===source?.id&&f.key===parameter&&f.type==="number"&&f.purpose===purpose)??false;
   if (!auth.canFull("integrations.update")) return null;
   const update = (patch: Partial<PairDraft>) =>
     setDraft((value) => ({ ...value, ...patch }));
   async function save() {
-    if (lock.current || !source) return;
+    if (lock.current || !source || !fields) return;
     const ticket = auth.capturePrivate();
     try {
-      const input = buildDeviationPair(draft, source);
+      const input = buildDeviationPair(draft, source, fields);
       lock.current = true;
       setBusy(true);
       setError("");
@@ -104,6 +119,7 @@ export function DeviationPairSettings({ sources }: { sources: Source[] }) {
           onFinish={() => void save()}
         >
           {error ? <Alert type="info" message={error} /> : null}
+          {dictionaryError ? <Alert type="warning" message={dictionaryError}/> : null}
           <Form.Item label="Опубликованная пара">
             <Select
               allowClear
@@ -150,13 +166,13 @@ export function DeviationPairSettings({ sources }: { sources: Source[] }) {
               aria-label="Измерение пары"
               value={draft.measurement_channel || undefined}
               options={source?.mappings
-                .filter((m) => !m.is_set)
+                .filter((m) => !m.is_set && eligible(m.parameter,"measurement"))
                 .map((m) => ({
                   value: m.parameter,
                   label: `${m.parameter} · ${m.unit}`,
                 }))}
               onChange={(measurement_channel) =>
-                update({ measurement_channel })
+                update({ measurement_channel, setpoint_channel:"", relative_allowed:false })
               }
             />
           </Form.Item>
@@ -165,7 +181,7 @@ export function DeviationPairSettings({ sources }: { sources: Source[] }) {
               aria-label="Уставка пары"
               value={draft.setpoint_channel || undefined}
               options={source?.mappings
-                .filter((m) => m.is_set)
+                .filter((m) => m.is_set && eligible(m.parameter,"setpoint") && (!measurementUnit || m.unit===measurementUnit))
                 .map((m) => ({
                   value: m.parameter,
                   label: `${m.parameter} · ${m.unit}`,
@@ -189,7 +205,7 @@ export function DeviationPairSettings({ sources }: { sources: Source[] }) {
               aria-label="Канал состояния пары"
               value={draft.running_field || undefined}
               options={source?.mappings
-                .filter((m) => !m.is_set)
+                .filter((m) => !m.is_set && eligible(m.parameter,"measurement"))
                 .map((m) => ({
                   value: m.parameter,
                   label: `${m.parameter} · ${m.unit}`,
@@ -222,10 +238,11 @@ export function DeviationPairSettings({ sources }: { sources: Source[] }) {
             />
           </Form.Item>
           <Checkbox
-            checked={draft.relative_allowed}
+            disabled={temperature}
+            checked={draft.relative_allowed && !temperature}
             onChange={(e) => update({ relative_allowed: e.target.checked })}
           >
-            Шкала допускает относительное отклонение
+            Шкала допускает относительное отклонение{temperature ? " · для °C доступна абсолютная разница" : ""}
           </Checkbox>
           <Checkbox
             checked={draft.demo}
@@ -241,7 +258,7 @@ export function DeviationPairSettings({ sources }: { sources: Source[] }) {
             <Button disabled={busy} onClick={() => setOpen(false)}>
               Закрыть
             </Button>
-            <Button loading={busy} type="primary" htmlType="submit">
+            <Button disabled={!fields} loading={busy} type="primary" htmlType="submit">
               Опубликовать пару
             </Button>
           </Space>
