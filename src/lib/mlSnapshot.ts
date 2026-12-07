@@ -11,8 +11,9 @@ export function mlOutcomeRow(outcome: CohortOutcome): MlDisplayWell {
     risk: result?.latest_risk ?? null, alert: result ? result.verdict === 'alert' : null,
     tier: result?.verdict === 'alert' ? 'alert' : result?.verdict === 'watch' ? 'watch' : null,
     windows_fired: result?.windows_above_watch ?? null, windows_total: result?.n_windows ?? null,
-    // Upload does not report last-window data_ok. Unknown quality stays unknown.
-    data_ok: null, rule_findings: [], window_end: result?.timeline?.at(-1)?.window_end ?? null,
+    // Missing legacy checks stay unknown; findings alone never imply a check.
+    data_ok: result?.last_window_data_ok ?? null,
+    rule_findings: typeof result?.last_window_data_ok === 'boolean' ? result.last_window_rule_findings ?? [] : [], window_end: result?.timeline?.at(-1)?.window_end ?? null,
     true_failure_type: null, true_failure_type_name: null, true_failure_at: null,
     status: outcome.status, reason_code: outcome.reason_code, contributions: result?.contributions ?? [],
     metadata: outcome.metadata, run_id: outcome.run_id, snapshot_id: outcome.snapshot_id,

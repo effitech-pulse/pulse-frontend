@@ -1,7 +1,7 @@
 import type { OrganizationTree } from '../api/people';
 import type { OrganizationTreeRow } from './organizationTree';
 
-export const CHART = { width: 248, minHeight: 88, siblingGap: 104, levelGap: 24, employeeGap: 24, rail: 24, left: 64, top: 16 } as const;
+export const CHART = { width: 216, minHeight: 88, siblingGap: 64, levelGap: 24, employeeGap: 24, rail: 24, left: 20, top: 16 } as const;
 export interface ChartRect { x: number; y: number; width: number; height: number }
 export interface ChartCard extends ChartRect { key: string; row: OrganizationTreeRow }
 export interface ChartSegment { x1: number; y1: number; x2: number; y2: number }
@@ -15,7 +15,7 @@ export function initialChartExpansion(data: OrganizationTree): Set<string> {
 /** One coordinate system for HTML cards and SVG. Parents lead their first child column. */
 export function layoutOrganizationChart(rows: readonly OrganizationTreeRow[], heights: ReadonlyMap<string, number>): ChartLayout {
     const children = new Map<string | null, OrganizationTreeRow[]>(), widths = new Map<string, number>();
-    const defaults = new Map(rows.map(row => [row.key, row.employee ? CHART.minHeight : 110]));
+    const defaults = new Map(rows.map(row => [row.key, CHART.minHeight]));
     const height = (key: string) => Math.max(CHART.minHeight, heights.get(key) ?? defaults.get(key) ?? CHART.minHeight);
     const levelHeights: number[] = [CHART.minHeight, CHART.minHeight, CHART.minHeight];
     for (const row of rows) { const siblings = children.get(row.parent) ?? []; siblings.push(row); children.set(row.parent, siblings); if (!row.employee) levelHeights[row.depth] = Math.max(levelHeights[row.depth], height(row.key)); }
@@ -92,4 +92,24 @@ export function zoomChartCamera(scroll: ChartPoint, viewport: Pick<ChartRect, 'w
     const clamp = (point: ChartPoint) => ({x: Math.max(0, Math.min(point.x, bounds.width * after - viewport.width)), y: Math.max(0, Math.min(point.y, bounds.height * after - viewport.height))});
     const centered = clamp(zoomChartScroll(scroll, viewport, before, after));
     return active ? clamp(revealChartCard(active, { ...centered, ...viewport }, after)) : centered;
+}
+
+/** Placement is local view state: logical rows and server relationships are never mutated. */
+export function moveChartCard(layout:ChartLayout,offsets:ReadonlyMap<string,ChartPoint>,key:string,delta:ChartPoint):Map<string,ChartPoint>{
+ const card=layout.cards.find(item=>item.key===key),next=new Map(offsets);
+ if(!card||!Number.isFinite(delta.x)||!Number.isFinite(delta.y))return next;
+ const before=offsets.get(key)??{x:0,y:0};
+ next.set(key,{x:Math.max(-card.x,Math.min(100000, before.x+delta.x)),y:Math.max(-card.y,Math.min(100000,before.y+delta.y))});
+ return next;
+}
+export function arrangeChart(layout:ChartLayout,offsets:ReadonlyMap<string,ChartPoint>):ChartLayout{
+ if(!offsets.size)return layout;
+ const cards=layout.cards.map(card=>{const delta=offsets.get(card.key);return delta?{...card,x:card.x+delta.x,y:card.y+delta.y}:card;});
+ const byKey=new Map(cards.map(card=>[card.key,card])),edges:ChartEdge[]=[];
+ for(const child of cards){const parent=child.row.parent?byKey.get(child.row.parent):undefined;if(!parent)continue;
+  const x1=parent.x+parent.width/2,y1=parent.y+parent.height,x2=child.x+child.width/2,y2=child.y,mid=(y1+y2)/2;
+  const kind:ChartEdge['kind']=child.row.employee?'employee':'branch';
+  edges.push({key:`${child.key}:a`,parent:parent.key,kind,x1,y1,x2:x1,y2:mid},{key:`${child.key}:b`,parent:parent.key,kind,x1,y1:mid,x2,y2:mid},{key:`${child.key}:c`,parent:parent.key,kind,x1:x2,y1:mid,x2,y2});
+ }
+ return{cards,edges,width:Math.max(layout.width,...cards.map(c=>c.x+c.width+CHART.left)),height:Math.max(layout.height,...cards.map(c=>c.y+c.height+CHART.top))};
 }

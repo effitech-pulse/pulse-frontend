@@ -1,11 +1,14 @@
+import {PulseTable} from '@/components/common/PulseTable';
+import {serverColumns,serverReport,reportColumns,localReport} from '@/lib/tableReport';
+import {integrationTab} from '@/lib/integrationNavigation';
 import {ServerEntityTable} from '@/components/common/ServerEntityTable';
 import {getTablePage} from '@/api/table';
 import {LocalEntityTable} from '@/components/common/LocalEntityTable';
 import {useAuth} from '@/auth/AuthProvider';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router-dom';
-import { Alert, App, Button, Card, Checkbox, Col, Drawer, Form, Input, InputNumber, Modal, Radio, Row, Select, Space, Steps, Table, Tabs, Tag, Typography } from 'antd';
+import { Link, useSearchParams, useLocation, useNavigate } from 'react-router-dom';
+import { Alert, App, Button, Card, Checkbox, Col, Drawer, Form, Input, InputNumber, Modal, Radio, Row, Select, Space, Steps, Tabs, Tag, Typography } from 'antd';
 import { ApiOutlined, DatabaseOutlined, ExperimentOutlined, FileExcelOutlined } from '@ant-design/icons';
 import { integrationsApi, type Mapping, type Source, type SourceInput, type SourceKind } from '@/api/integrations';
 import { toApiError } from '@/api/client';
@@ -24,10 +27,11 @@ export function IntegrationsPage() {
   const {can,canFull}=useAuth();
   const { message } = App.useApp(); const cache = useQueryClient();
   const sources = useQuery({ enabled:can('integrations.read'), queryKey: ['integrations'], queryFn: integrationsApi.list, refetchInterval: 30000 });
-  const [search] = useSearchParams();
+  const [search] = useSearchParams(); const location=useLocation(),navigate=useNavigate();
   const ml = useQuery({ enabled:can('risks.read'), queryKey: ['ml-wells'], queryFn: () => mlApi.wells(false) });
   const linksReadOnly = !ml.isSuccess || ml.data.profile === 'cohort';
-  const [tab, setTab] = useState(search.get('tab') === 'emulator' ? 'connector' : search.get('tab') ?? 'sources'), [wizard, setWizard] = useState(false), [step, setStep] = useState(0), [editing, setEditing] = useState<string>();
+  const tab=integrationTab(search.get('tab'));
+  const [wizard, setWizard] = useState(false), [step, setStep] = useState(0), [editing, setEditing] = useState<string>();
   const [draft, setDraft] = useState<SourceInput>(newSource), [sample, setSample] = useState(''), [checked, setChecked] = useState(''), [checkError, setCheckError] = useState('');
   const [preview, setPreview] = useState<unknown[]>([]), [importing, setImporting] = useState(false), [detail, setDetail] = useState<Source | null>(null);
 
@@ -39,23 +43,22 @@ export function IntegrationsPage() {
   const collect = useMutation({ mutationFn: (id:string) => {if(!canFull('integrations.collect'))throw new Error('Недостаточно прав');return integrationsApi.collect(id);}, onSuccess: async data => { message.info(data.message); await refresh(); }, onError: e => message.error(toApiError(e).message) });
   const mapped = preview.length ? mapRecords(preview, draft.mappings, draft.well_field, draft.time_field) : null;
   const list = sources.data ?? [];
-  const connector = list.find(source => source.name === 'Pulse Connector' && source.kind === 'json_pull');
   function open(source?: Source) { setDraft(source ? { ...source, secret: undefined } : newSource()); setEditing(source?.id); setStep(source ? 1 : 0); setChecked(''); setCheckError(''); setPreview([]); setSample(''); setWizard(true); }
   function mapping(index: number, patch: Partial<Mapping>) { update({ mappings: draft.mappings.map((m, i) => i === index ? { ...m, ...patch } : m) }); }
-  const mappingTable = <Table<Mapping> rowKey={(_, i) => String(i)} size="small" pagination={false} scroll={{ x: 1000 }} dataSource={draft.mappings} columns={[
-    { title: 'Поле источника', render: (_, m, i) => <Input aria-label={`Поле ${i + 1}`} value={m.field} onChange={e => mapping(i, { field: e.target.value })} /> },
-    { title: 'Параметр', width: 240, render: (_, m, i) => <Select aria-label={`Параметр ${i + 1}`} style={{ width: '100%' }} showSearch optionFilterProp="label" value={m.parameter || undefined} onChange={parameter => mapping(i, { parameter })} options={channels.map(c => ({ value: c.key, label: `${c.label} · ${c.unit}` }))} /> },
-    { title: 'Единица источника', render: (_, m, i) => <Input aria-label={`Единица источника ${i + 1}`} value={m.unit} onChange={e => mapping(i, { unit: e.target.value })} /> },
-    { title: '×', render: (_, m, i) => <InputNumber aria-label={`Множитель ${i + 1}`} value={m.scale} onChange={v => mapping(i, { scale: v ?? 1 })} /> },
-    { title: '+', render: (_, m, i) => <InputNumber aria-label={`Смещение ${i + 1}`} value={m.offset} onChange={v => mapping(i, { offset: v ?? 0 })} /> },
-    { title: 'Маркеры', render: (_, m, i) => <Input aria-label={`Маркеры ${i + 1}`} value={m.missing} onChange={e => mapping(i, { missing: e.target.value })} /> },
-    { title: 'Уставка', render: (_, m, i) => <Checkbox aria-label={`Уставка ${i + 1}`} checked={m.is_set} onChange={e => mapping(i, { is_set: e.target.checked })} /> },
-    { title: '', render: (_, _m, i) => <Button danger size="small" onClick={() => update({ mappings: draft.mappings.filter((_, j) => i !== j) })}>Удалить</Button> },
+  const mappingTable = <PulseTable<Mapping> mode="static" rowKey={(_, i) => String(i)} size="small" pagination={false} scroll={{ x: 1000 }} rows={draft.mappings} columns={[
+    { key:'field', title: 'Поле источника', render: (_, m, i) => <Input aria-label={`Поле ${i + 1}`} value={m.field} onChange={e => mapping(i, { field: e.target.value })} /> },
+    { key:'parameter', title: 'Параметр', width: 240, render: (_, m, i) => <Select aria-label={`Параметр ${i + 1}`} style={{ width: '100%' }} showSearch optionFilterProp="label" value={m.parameter || undefined} onChange={parameter => mapping(i, { parameter })} options={channels.map(c => ({ value: c.key, label: `${c.label} · ${c.unit}` }))} /> },
+    { key:'unit', title: 'Единица источника', render: (_, m, i) => <Input aria-label={`Единица источника ${i + 1}`} value={m.unit} onChange={e => mapping(i, { unit: e.target.value })} /> },
+    { key:'scale', title: '×', render: (_, m, i) => <InputNumber aria-label={`Множитель ${i + 1}`} value={m.scale} onChange={v => mapping(i, { scale: v ?? 1 })} /> },
+    { key:'offset', title: '+', render: (_, m, i) => <InputNumber aria-label={`Смещение ${i + 1}`} value={m.offset} onChange={v => mapping(i, { offset: v ?? 0 })} /> },
+    { key:'missing', title: 'Маркеры', render: (_, m, i) => <Input aria-label={`Маркеры ${i + 1}`} value={m.missing} onChange={e => mapping(i, { missing: e.target.value })} /> },
+    { key:'is_set', title: 'Уставка', render: (_, m, i) => <Checkbox aria-label={`Уставка ${i + 1}`} checked={m.is_set} onChange={e => mapping(i, { is_set: e.target.checked })} /> },
+    { key:'delete', title: '', render: (_, _m, i) => <Button danger size="small" onClick={() => update({ mappings: draft.mappings.filter((_, j) => i !== j) })}>Удалить</Button> },
   ]} />;
   return <div className="pulse-stack pulse-system-page pulse-system-integrations">
     <div className="pulse-page-heading"><h1>Источники данных</h1><p>Подключайте телеметрию, проверяйте качество и управляйте сбором.</p></div>
     {sources.isError && <Alert type="warning" showIcon message="API интеграций недоступен" description={toApiError(sources.error).message} action={<Button onClick={() => sources.refetch()}>Повторить</Button>} />}
-    <Tabs className="pulse-system-tabs" activeKey={tab} onChange={setTab} items={[
+    <Tabs className="pulse-system-tabs" activeKey={tab} onChange={next=>{const params=new URLSearchParams(search);params.set('tab',next);navigate({pathname:location.pathname,search:`?${params}`,hash:location.hash},{state:location.state});}} items={[
       { key: 'sources', label: 'Источники', children: <div className="pulse-stack">
         <div className="pulse-toolbar"><Typography.Title level={4} style={{ margin: 0 }}>Подключения организации</Typography.Title><Space wrap><Button onClick={() => setImporting(true)}>Загрузить файл</Button><Button type="primary" disabled={!canFull('integrations.create')} onClick={() => open()}>Добавить источник</Button></Space></div>
         <div className="pulse-system-metrics">{[
@@ -64,32 +67,31 @@ export function IntegrationsPage() {
           ['Ошибки сбора', list.filter(s => s.status === 'error').length, 'Требуют проверки'],
           ['На паузе', list.filter(s => s.status === 'paused').length, 'Сбор приостановлен'],
         ].map(([title, value, hint]) => <div className="pulse-system-metric" key={String(title)}><span>{title}</span><strong>{sources.isSuccess ? value : '—'}</strong><small>{hint}</small></div>)}</div>
-        <Card className="pulse-system-table-card" title="Подключённые источники"><LocalEntityTable<Source> onRefresh={()=>void sources.refetch()} refreshing={sources.isFetching} refreshDisabled={!can('integrations.read')} tableKey="sources" fields={[
- {key:'name',label:'Название источника',column:'Источник / тип',primary:true,kind:'text',read:r=>r.name},
- {key:'kind',label:'Тип источника',column:'Источник / тип',kind:'enum',options:Object.entries(kinds).map(([value,label])=>({value,label})),read:r=>r.kind},
+        <Card className="pulse-system-table-card" title="Подключённые источники"><LocalEntityTable<Source> shareSelection={can('integrations.read')} onRefresh={()=>void sources.refetch()} refreshing={sources.isFetching} refreshDisabled={!can('integrations.read')} tableKey="sources" exportSpec={localReport('sources',list,can('integrations.read'))} rowActionLabel={s=>`Действия с источником ${s.name}`} rowActions={s=>[{key:'open',label:'Открыть',onClick:()=>setDetail(s)}]} fields={[
+ {key:'name',label:'Название источника',column:'Источник',primary:true,kind:'text',read:r=>r.name},
+ {key:'kind',label:'Тип источника',column:'Тип',kind:'enum',options:Object.entries(kinds).map(([value,label])=>({value,label})),read:r=>r.kind},
  {key:'status',label:'Состояние',kind:'enum',options:Object.entries(statusUI).map(([value,labels])=>({value,label:labels[0]})),read:r=>r.status},
  {key:'last_measured',label:'Измерения до · МСК',kind:'datetime',read:r=>r.last_measured},
- {key:'interval_seconds',label:'Сбор',kind:'number',unit:'с',read:r=>r.interval_seconds}]} defaultSort={[{field:'name',direction:'asc'}]} rowKey="id" size="middle" loading={sources.isLoading} scroll={{ x: 900 }} dataSource={list} columns={[
-          { title: 'Источник / тип', render: (_, s) => <button className="pulse-system-source-link" onClick={() => setDetail(s)}>{s.name} · {kinds[s.kind]}</button> },
+ {key:'interval_seconds',label:'Сбор',kind:'number',unit:'с',read:r=>r.interval_seconds}]} defaultSort={[{field:'name',direction:'asc'}]} rowKey="id" size="middle" loading={sources.isLoading} scroll={{ x: 900 }} dataSource={list} columns={reportColumns<Source>([
+          { key:'name', filterKey:'name',sortKey:'name', title: 'Источник', render: (_, s) => <button className="pulse-system-source-link" onClick={() => setDetail(s)}>{s.name}</button> },
+          {key:'kind',title:'Тип',filterKey:'kind',sortKey:false,render:(_,s)=>kinds[s.kind]},
           { title: 'Состояние', render: (_, s) => <Tag color={statusUI[s.status][1]}>{statusUI[s.status][0]}</Tag> },
           { title: 'Измерения до · МСК', render: (_, s) => date(s.last_measured) }, { title: 'Сбор', render: (_, s) => `${s.interval_seconds} с` },
-          { title: 'Действия', key:'actions', render: (_, s) => <Button type="text" onClick={() => setDetail(s)}>Открыть →</Button> },
-        ]} /></Card>
+],[{key:'source',read:s=>`${s.name} · ${kinds[s.kind]}`},false,{key:'status',read:s=>statusUI[s.status][0]},{key:'last_measured',read:s=>date(s.last_measured)},{key:'interval_seconds',read:s=>s.interval_seconds}])} /></Card>
         <div className="pulse-system-callout"><Button type="link" onClick={() => setImporting(true)}>Нужен разовый анализ?</Button><p>Загрузите Excel, CSV или Parquet. Перед импортом проверьте колонки и свяжите их со словарём. Графики доступны в <Link to="/structure">карточке скважины</Link>.</p></div>
       </div> },
 
-      { key: 'mapping', label: 'Словарь полей', children: <Card title="Профили сопоставления"><LocalEntityTable<Source> onRefresh={()=>void sources.refetch()} refreshing={sources.isFetching} refreshDisabled={!can('integrations.read')} tableKey="mapping-profiles" fields={[
+      { key: 'mapping', label: 'Словарь полей', children: <Card title="Профили сопоставления"><LocalEntityTable<Source> shareSelection={can('integrations.read')} onRefresh={()=>void sources.refetch()} refreshing={sources.isFetching} refreshDisabled={!can('integrations.read')} tableKey="mapping-profiles" fields={[
  {key:'name',label:'Источник',kind:'text',read:r=>r.name},{key:'count',label:'Параметры',kind:'number',read:r=>r.mappings.length}]} defaultSort={[{field:'name',direction:'asc'}]} rowKey="id" scroll={{ x: 700 }} dataSource={list} columns={[{ title: 'Источник', dataIndex: 'name' }, { title: 'Параметры', render: (_, s) => s.mappings.length }, { title: '', key:'actions', render: (_, s) => <Button disabled={!canFull('integrations.update')} onClick={() => { open(s); setStep(2); }}>Редактировать словарь</Button> }]} /><Typography.Text type="secondary">Профиль задаёт поля времени и скважины, коэффициенты, маркеры датчиков и уставки. Новые каналы не расширяют автоматически вход модели.</Typography.Text></Card> },
-      { key: 'connector', label: 'Pulse Connector', children: <Card title="Pulse Connector"><div className="pulse-stack"><Typography.Paragraph>Pulse Connector генерирует тестовую выборку и передаёт телеметрию через JSON API. Графики и результаты проверок доступны в карточках скважин.</Typography.Paragraph><Typography.Paragraph type="secondary">Состав доступных скважин и права определяет сервер. Генерация данных не назначает риск: оценка сохраняется отдельно после расчёта модели.</Typography.Paragraph><Button type="primary" loading={sources.isLoading} disabled={!sources.isSuccess||!canFull(connector?'integrations.update':'integrations.create')} onClick={() => { if (connector) { open(connector); } else { open(); update({name:'Pulse Connector',kind:'json_pull',well_identity:'unitek',endpoint:'http://data:8092/v1/stream',records_path:'points',interval_seconds:5}); setStep(1); } }}>{connector?'Настроить Pulse Connector':'Подключить Pulse Connector'}</Button></div></Card> },
-      { key:'logs',label:'Журнал сбора',children:<Card title="Циклы сбора"><ServerEntityTable<{id:string;timestamp:string;source_id:string;accepted:number;duplicates:number;rejected:number;message:string}> tableKey="collection-logs" enabled={can('integrations.logs.read')&&tab==='logs'} read={(q,s)=>getTablePage('/api/v1/integrations/logs',q,s)} rowKey="id" scroll={{x:900}}
+      { key:'logs',label:'Журнал сбора',children:<Card title="Циклы сбора"><ServerEntityTable<{id:string;timestamp:string;source_id:string;accepted:number;duplicates:number;rejected:number;message:string}> shareSelection={can('integrations.logs.read')} tableKey="collection-logs" exportSpec={serverReport('ingestlogs',{},can('integrations.logs.read'))} enabled={can('integrations.logs.read')&&tab==='logs'} read={(q,s)=>getTablePage('/api/v1/integrations/logs',q,s)} rowKey="id" scroll={{x:900}}
  fields={[{key:'timestamp',label:'Время · МСК',kind:'datetime',read:r=>r.timestamp},{key:'source_id',label:'Источник',kind:'enum',options:list.map(s=>({value:s.id,label:s.name})),read:r=>r.source_id},
  {key:'accepted',label:'Принято',kind:'number',read:r=>r.accepted},{key:'duplicates',label:'Повторы',kind:'number',read:r=>r.duplicates},{key:'rejected',label:'Отклонено',kind:'number',read:r=>r.rejected},{key:'message',label:'Результат',kind:'text',read:r=>r.message}]}
- columns={[{title:'Время · МСК',dataIndex:'timestamp',render:date},{title:'Источник',dataIndex:'source_id'},{title:'Принято',dataIndex:'accepted'},{title:'Повторы',dataIndex:'duplicates'},{title:'Отклонено',dataIndex:'rejected'},{title:'Результат',dataIndex:'message'}]}/></Card>},
+ columns={serverColumns<{id:string;timestamp:string;source_id:string;accepted:number;duplicates:number;rejected:number;message:string}>([{title:'Время · МСК',dataIndex:'timestamp',render:date},{title:'Источник',dataIndex:'source_id'},{title:'Принято',dataIndex:'accepted'},{title:'Повторы',dataIndex:'duplicates'},{title:'Отклонено',dataIndex:'rejected'},{title:'Результат',dataIndex:'message'}],['timestamp', 'source_id', 'accepted', 'duplicates', 'rejected', 'message'])}/></Card>},
       {key:'wells',label:'Связи скважин',children:<><Alert type="info" showIcon message={linksReadOnly ? 'Связи с источниками доступны для просмотра' : 'Связи скважин с источниками'} description={ml.isError ? 'Не удалось проверить режим доступа. Повторите загрузку перед изменением связей.' : linksReadOnly ? 'Идентификаторы текущей выборки управляются Pulse Connector. Изменение связей здесь недоступно.' : 'Изменение внешних идентификаторов сохраняет ID Pulse и полученные измерения.'} />{ml.isError && <Button className="pulse-spacing-top" onClick={() => ml.refetch()}>Повторить проверку доступа</Button>}<WellConnections readOnly={linksReadOnly} initialWellId={Number(search.get('well')) || undefined} /></>},
     ]} />
     <Modal className="pulse-system-overlay" title={editing ? 'Настроить источник' : 'Добавить источник'} open={wizard} onCancel={() => setWizard(false)} footer={null} width={1180} destroyOnClose>
       <div className="pulse-stack"><Steps current={step} items={['Тип источника', 'Подключение', 'Словарь полей', 'Сбор и запуск'].map(title => ({ title }))} />
-        {step === 0 && <Row gutter={[16, 16]}>{([['json_pull', 'JSON API', <ApiOutlined />, 'Получение из API или приём JSON'], ['postgres', 'База данных', <DatabaseOutlined />, 'ClickHouse, PostgreSQL или MySQL'], ['file', 'Файл', <FileExcelOutlined />, 'Excel, CSV и Parquet'], ['connector', 'Pulse Connector', <ExperimentOutlined />, 'Поток через JSON API']] as const).map(([kind, title, icon, description]) => <Col xs={24} md={12} key={kind}><Card title={<Space>{icon}{title}</Space>}><Typography.Paragraph type="secondary">{description}</Typography.Paragraph><Button onClick={() => { if (kind === 'file') { setWizard(false); setImporting(true); } else if (kind === 'connector') { setWizard(false); setTab('connector'); } else { update({ kind }); setStep(1); } }}>Выбрать</Button></Card></Col>)}</Row>}
+        {step === 0 && <Row gutter={[16, 16]}>{([['json_pull', 'JSON API', <ApiOutlined />, 'Получение из API или приём JSON'], ['postgres', 'База данных', <DatabaseOutlined />, 'ClickHouse, PostgreSQL или MySQL'], ['file', 'Файл', <FileExcelOutlined />, 'Excel, CSV и Parquet'], ['connector', 'Pulse Connector', <ExperimentOutlined />, 'Поток через JSON API']] as const).map(([kind, title, icon, description]) => <Col xs={24} md={12} key={kind}><Card title={<Space>{icon}{title}</Space>}><Typography.Paragraph type="secondary">{description}</Typography.Paragraph><Button onClick={() => { if (kind === 'file') { setWizard(false); setImporting(true); } else if (kind === 'connector') { update({name:'Pulse Connector',kind:'json_pull',well_identity:'unitek',endpoint:'http://data:8092/v1/stream',records_path:'points',interval_seconds:5}); setStep(1); } else { update({ kind }); setStep(1); } }}>Выбрать</Button></Card></Col>)}</Row>}
         {step === 1 && <Card title="Параметры подключения"><Form layout="vertical"><div className="pulse-form-grid">
           <Form.Item label="Название источника" required><Input aria-label="Название источника" value={draft.name} onChange={e => update({ name: e.target.value })} /></Form.Item>
           <Form.Item label="Тип"><Select aria-label="Тип источника" value={draft.kind} onChange={kind => update({ kind })} options={Object.entries(kinds).filter(([k]) => k !== 'file').map(([value, label]) => ({ value, label }))} /></Form.Item>

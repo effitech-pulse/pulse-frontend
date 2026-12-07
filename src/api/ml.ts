@@ -22,7 +22,7 @@ export interface MlWell {
   windows_fired: number;
   /** всего окон наблюдения у скважины */
   windows_total: number;
-  /** достоверно ли последнее окно (не было потери связи) */
+  /** Проверка связи последнего окна; не полнота каналов и не текущая доступность. */
   data_ok: boolean;
   /** сработавшие правила Стадии 0 — основания рядом с вкладом признаков */
   rule_findings: string[];
@@ -120,11 +120,15 @@ export interface MlHistoryView {
 export type DriftVerdict = 'stable' | 'moderate' | 'severe' | 'unknown';
 
 export interface MlRun {
-  snapshot_id?: string | null;
   id: number;
   started_at: string;
   finished_at: string | null;
-  status: 'running' | 'done' | 'error';
+  status: 'queued' | 'running' | 'done' | 'error';
+  state?: 'queued' | 'running' | 'success' | 'failed';
+  enqueued_at?: string | null;
+  execution_started_at?: string | null;
+  snapshot_id?: string | null;
+  failure_reason_code?: string | null;
   trigger: 'manual' | 'scheduled';
   wells_scored: number | null;
   alerts_count: number | null;

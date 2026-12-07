@@ -1,3 +1,4 @@
+import {runState} from '@/lib/calculationRuns';
 import {useAuth} from '@/auth/AuthProvider';
 import { App } from 'antd';
 import { useEffect, useRef } from 'react';
@@ -19,7 +20,7 @@ export const useMlRun = (profile?:'research'|'cohort') => {
     refetchIntervalInBackground: true,
   });
   const running = runsQ.data?.running ?? false;
-  const lastRun = runsQ.data?.runs.find((r) => r.status !== 'running') ?? null;
+  const lastRun = runsQ.data?.runs.find((r) => ['success','failed'].includes(runState(r))) ?? null;
 
   // Прогон завершился (running true -> false) — перечитать скоринг.
   const wasRunning = useRef(false);

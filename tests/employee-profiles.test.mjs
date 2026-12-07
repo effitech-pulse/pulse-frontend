@@ -28,10 +28,10 @@ test('profile-only draft change and 422 preserve metadata and invalidate receipt
 });
 test('directory allows authenticated local zero permissions and keeps management closed',()=>{
  const local={authenticated:true,mechanism:'session',account_id:23,access_model:'rbac_v1',permission_keys:[],role:'viewer'};
- assert.equal(routeAccess(local,'/people'),true);assert.equal(routeAccess(local,'/people/23'),true);
- assert.equal(routeAccess(local,'/system/access/users/23/edit'),false);
- assert.equal(routeAccess({...local,authenticated:false},'/people'),false);
- assert.equal(routeAccess({...local,mechanism:'shared-key'},'/people'),false);
+ assert.equal(routeAccess(local,'/users'),true);assert.equal(routeAccess(local,'/users/23'),true);
+ assert.equal(routeAccess(local,'/users/23/edit'),false);
+ assert.equal(routeAccess({...local,authenticated:false},'/users'),false);
+ assert.equal(routeAccess({...local,mechanism:'shared-key'},'/users'),false);
 });
 test('incomplete profile objects cannot silently clear fields or lose manager selection',()=>{
  const u=userChange(account,{}).user;

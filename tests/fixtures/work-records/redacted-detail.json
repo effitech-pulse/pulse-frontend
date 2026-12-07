@@ -1,0 +1,25 @@
+{
+  "id": "1",
+  "well_id": "1",
+  "revision": "1",
+  "state": "recorded",
+  "source_namespace": "archive",
+  "source_record_key": "doc-1",
+  "origin": "work_record",
+  "effect": "applied_replacement",
+  "kind": "replacement",
+  "started_on": null,
+  "completed_on": "2026-10-24",
+  "duration_hours": null,
+  "description": "Ремонт",
+  "result": null,
+  "performer": null,
+  "source_reference": null,
+  "equipment_redacted": true,
+  "recorded_at": "2026-10-26T01:15:03.586584+03:00",
+  "actor": {
+    "account_id": "1",
+    "name": "Иван"
+  },
+  "input_channel": "manual"
+}

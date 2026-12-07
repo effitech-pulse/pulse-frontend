@@ -1,7 +1,9 @@
+import {LocalReportTable} from '@/components/common/LocalReportTable';
+import {serverColumns,serverReport} from '@/lib/tableReport';
 import {ServerEntityTable} from '@/components/common/ServerEntityTable';
 import {getTablePage} from '@/api/table';
 import {useAuth} from '@/auth/AuthProvider';
-import { Alert, Button, Card, Descriptions, Drawer, Empty, Space, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Descriptions, Drawer, Empty, Space,  Tag, Typography } from 'antd';
 import { TelemetryChart, type ZoomRange } from './TelemetryChart';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -30,16 +32,16 @@ export function ManualChecks({wellId,periodEnabled=true}: {wellId: string;period
     <h2>Проверки за период</h2>
     {selected.kind==='invalid'&&<Alert type="warning" message="Некорректная ссылка на проверку"/>}
     <Typography.Text type="secondary">Сохранённые ручные проверки телеметрии. Для новой проверки выберите период от 30 суток во вкладке «Телеметрия» → «⋯» → «Проверить моделью».</Typography.Text>
-    <ServerEntityTable<ManualCheck> tableKey={`manual-checks-${wellId}`} read={(q,s)=>getTablePage(`/api/v1/wells/${wellId}/checks`,q,s)} enabled={can('checks.read')&&periodEnabled}
+    <ServerEntityTable<ManualCheck> shareSelection={can('checks.read')} tableKey={`manual-checks-${wellId}`} exportSpec={serverReport('manualchecks',{well_id:wellId},can('checks.read')&&periodEnabled)} read={(q,s)=>getTablePage(`/api/v1/wells/${wellId}/checks`,q,s)} enabled={can('checks.read')&&periodEnabled}
  fields={[{key:'created_at',label:'Проверка, МСК',kind:'datetime',read:r=>r.created_at},
  {key:'period',label:'Период, МСК',kind:'datetime',read:r=>r.start,readEnd:r=>r.end},
  {key:'verdict',label:'Результат',kind:'enum',options:Object.entries(verdicts).map(([value,label])=>({value,label})),read:r=>r.result.verdict},
- {key:'model_name',label:'Модель',kind:'text',read:r=>r.result.model_name}]} rowKey="id" scroll={{x: 760}} locale={{emptyText: <Empty description="Сохранённых проверок пока нет" />}} columns={[
+ {key:'model_name',label:'Модель',kind:'text',read:r=>r.result.model_name}]} rowKey="id" scroll={{x: 760}} locale={{emptyText: <Empty description="Сохранённых проверок пока нет" />}} columns={serverColumns<ManualCheck>([
       {title: 'Проверка, МСК', dataIndex: 'created_at', render: (value: string, row) => <Button type="link" onClick={() => open(row.id)}>{dates(value)}</Button>},
       {title: 'Период, МСК', render: (_, row) => `${dates(row.start)} — ${dates(row.end)}`},
       {title: 'Результат', render: (_, row) => <CheckVerdict result={row.result} />},
       {title: 'Модель', render: (_, row) => row.result.model_name ?? 'Версия не передана'},
-    ]} />
+    ],['created_at', 'period', 'verdict', 'model_name'])} />
     <FileJobsHistory key={wellId} wellId={wellId}/>
     <Drawer title={`Ручная проверка · ID Pulse ${wellId}`} open={!!id && search.get('tab') === 'checks'} onClose={() => open()} width={960}>
       {detail.isLoading && <Typography.Text>Загрузка проверки…</Typography.Text>}
@@ -57,7 +59,7 @@ export function ManualChecks({wellId,periodEnabled=true}: {wellId: string;period
         </Descriptions>
         {r.verdict === 'insufficient' ? <Alert type="warning" message="Недостаточно данных для заключения модели" /> : <Typography.Text>Последний риск: {(r.latest_risk * 100).toFixed(1)}% · максимальный: {(r.peak_risk * 100).toFixed(1)}%{r.peak_window_end ? ` · ${dates(r.peak_window_end)} МСК` : ''}</Typography.Text>}
         {!!r.timeline?.length && <Card title="Сохранённая динамика риска"><SavedRiskChart key={v.id} check={v} /><Typography.Text type="secondary">МСК · выделите участок для увеличения · колесо — масштаб · Escape — сброс.</Typography.Text></Card>}
-        <Card title="Признаки в окне максимального риска"><Table size="small" rowKey="feature" pagination={false} dataSource={r.contributions ?? []} locale={{emptyText:'Модель не передала объяснение'}} columns={[
+        <Card title="Признаки в окне максимального риска"><LocalReportTable key={v.id} reportKey="check-contributions" context={{well_id:wellId,check_id:v.id}} readPermission="checks.read" descriptors={[{key:'feature',read:c=>c.label||c.feature},{key:'value_source',read:c=>({computed:'Рассчитано по данным',training_median:'Медиана обучения',zero_fallback:'Заполнение нулём'}[c.value_source??'']??'Источник не передан')},{key:'value',read:c=>c.value},{key:'shap',read:c=>c.shap}]} size="small" rowKey="feature" pagination={false} dataSource={r.contributions ?? []} locale={{emptyText:'Модель не передала объяснение'}} columns={[
           {title:'Признак', render: (_, c) => c.label || c.feature},
           {title:'Источник значения', dataIndex:'value_source', render:(source: string | null) => <Typography.Text type={source === 'computed' ? undefined : 'secondary'}>{({computed:'Рассчитано по данным',training_median:'Медиана обучения',zero_fallback:'Заполнение нулём'} as Record<string,string>)[source ?? ''] ?? 'Источник не передан'}</Typography.Text>},
           {title:'Значение', dataIndex:'value', render:(n: number) => n.toLocaleString('ru', {maximumFractionDigits:4})},

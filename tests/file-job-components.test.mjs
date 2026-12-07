@@ -1,4 +1,5 @@
-import {loadDependency} from './load-dependency.mjs';
+import {loadDependency as loadActualDependency} from './load-dependency.mjs';
+const loadDependency=(id,parent,boundaries={})=>loadActualDependency(id,parent,{'@/hooks/useTableState':{useTableState:()=>({query:{version:1,filters:[],sort:[]},page:1,pageSize:20,setPage:()=>{},selectionLink:()=>"https://pulse.test/wells/1004"})},...boundaries});
 import {legacyAuth} from './auth-fixture.mjs';
 import * as authorization from '../src/auth/authorization.ts';
 import test from 'node:test';

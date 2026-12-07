@@ -31,19 +31,19 @@ async function history(url,run){
 test('fresh equipment history keeps server source order without a selected sort and cycles ascending, descending, none',async()=>{
  await history('/wells/1001?tab=equipment#history',async({render,read,requests,router})=>{
   let table=render();
-  assert.match(table.columns[0].title.props['aria-label'],/Без сортировки$/);
-  assert.equal(table.columns[0].onHeaderCell()['aria-sort'],undefined);
+  assert.match(table.columns[1].title.props['aria-label'],/Без сортировки$/);
+  assert.equal(table.columns[1].onHeaderCell()['aria-sort'],undefined);
   assert.deepEqual(table.dataSource.map(row=>row.id),['12','11'],'server order is preserved');
   await read();assert.deepEqual(requests.at(-1).query.sort,[]);
   for(const [direction,label] of [['asc','ascending'],['desc','descending'],[null,undefined]]){
-   table.columns[0].title.props.onClick();table=render();
-   assert.equal(table.columns[0].onHeaderCell()['aria-sort'],label);
+   table.columns[1].title.props.onClick();table=render();
+   assert.equal(table.columns[1].onHeaderCell()['aria-sort'],label);
    await read();assert.deepEqual(requests.at(-1).query.sort,direction?[{field:'recorded_at',direction}]:[]);
    assert.equal(requests.at(-1).wellId,'1001');
    assert.equal(new URLSearchParams(router.state.location.search).get('tab'),'equipment');
    assert.equal(router.state.location.hash,'#history');
   }
-  assert.match(table.columns[0].title.props['aria-label'],/Без сортировки$/);
+  assert.match(table.columns[1].title.props['aria-label'],/Без сортировки$/);
   assert.deepEqual(table.dataSource.map(row=>row.id),['12','11']);
  });
 });
@@ -51,7 +51,7 @@ test('fresh equipment history keeps server source order without a selected sort 
 test('equipment history still restores explicitly saved descending sort',async()=>{
  const params=new URLSearchParams({tab:'equipment','table.equipmenthistory-1001':JSON.stringify({query:{version:1,filters:[],sort:[{field:'recorded_at',direction:'desc'}]}})});
  await history(`/wells/1001?${params}`,async({render,read,requests})=>{
-  const table=render();assert.equal(table.columns[0].onHeaderCell()['aria-sort'],'descending');
+  const table=render();assert.equal(table.columns[1].onHeaderCell()['aria-sort'],'descending');
   await read();assert.deepEqual(requests.at(-1).query.sort,[{field:'recorded_at',direction:'desc'}]);
  });
 });

@@ -14,7 +14,7 @@ const require = createRequire(import.meta.url);
 const { MemoryRouter } = require('react-router-dom');
 const { QueryClient, QueryClientProvider } = require('@tanstack/react-query');
 const { App } = require('antd');
-function renderRegistry(role, management = false, registryError = null, assessment = 'all') {
+function renderRegistry(role, management = false, registryError = null, assessment = 'all', capture) {
   const filename = fileURLToPath(new URL('../src/pages/WellsPage.tsx', import.meta.url));
   const code = ts.transpileModule(readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
   const boundaries = {
@@ -30,6 +30,7 @@ function renderRegistry(role, management = false, registryError = null, assessme
     '@/components/wells/WellImportModal': { WellImportModal: () => null },
     '@/components/wells/AddWellModal': { AddWellModal: () => null },
   };
+  if(capture)boundaries['@/components/common/LocalEntityTable']={LocalEntityTable:props=>{capture(props);return null;}};
   const mod = new Module(filename); mod.filename = filename; mod.paths = Module._nodeModulePaths(path.dirname(filename));
   mod.require = id => id==='@/auth/authorization'?authorization:id==='@/auth/AuthProvider'&&!Object.hasOwn(boundaries,id)?{useAuth:()=>legacyAuth()}:Object.hasOwn(boundaries, id) ? boundaries[id] : loadDependency(id,filename,boundaries);
   mod._compile(code, filename);
@@ -42,22 +43,28 @@ for (const role of ['viewer', 'technologist', 'admin']) {
     const html = renderRegistry(role);
     assert.match(html, /Фильтр: Архив/);
     assert.match(html, /Архив/);
-    assert.match(html, /Экспорт в Excel/);
-    assert.match(html, /Фильтры: Активность, Полнота окна/);
+    assert.match(html, /Экспорт текущей выборки/);
+    assert.match(html, /Фильтр: Активность/);
+    assert.match(html, /Фильтр: Проверка связи в последнем окне/);
+    assert.match(html, /Режим\. Без сортировки/);
+    assert.match(html, /Данные\. Без сортировки/);
+    assert.doesNotMatch(html, /Режим \/ данные|Фильтры: Активность/);
     assert.doesNotMatch(html, /Импорт из Excel|>Добавить</);
   });
 }
 test('admin management preserves create and import alongside read actions', () => {
   const html = renderRegistry('admin', true);
-  assert.match(html, /Экспорт в Excel/);
+  assert.match(html, /Экспорт текущей выборки/);
   assert.match(html, /Импорт из Excel/);
   assert.match(html, />Добавить</);
 });
 
 test('assessment export remains disabled when the registry request failed after ML succeeded', () => {
   const html = renderRegistry('viewer', false, new Error('Registry unavailable'), 'alert');
-  const label = html.indexOf('Экспорт в Excel');
+  const label = html.indexOf('Экспорт текущей выборки');
   const start = html.lastIndexOf('<button', label);
   assert.ok(label > start && start >= 0);
   assert.match(html.slice(start, html.indexOf('>', start)), /disabled/);
 });
+
+test('management export describes both active switch states with the registry display text',()=>{let table;renderRegistry('admin',true,null,'all',props=>table=props);const descriptor=table.columns.find(column=>column.key==='active').export;assert.equal(descriptor.read({active:true}),'Да');assert.equal(descriptor.read({active:false}),'Нет');});

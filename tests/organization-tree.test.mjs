@@ -1,6 +1,9 @@
+import {loadDependency} from './load-dependency.mjs';
+import * as accessDraft from '../src/lib/accessDraft.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as tree from '../src/lib/organizationTree.ts';
+import * as workplace from '../src/lib/workplace.ts';
 import * as chart from '../src/lib/organizationChart.ts';
 export const snapshot={complete:true,employee_count:2,organizations:[{key:'org-null',value:null,employee_count:1,divisions:[{key:'div-null',value:null,employee_count:1,departments:[{key:'dept-null',value:'Не указано',employee_count:1,employees:[{id:'9007199254740993',name:'Коллега',job_title:null,active:false}]}]}]},{key:'org-text',value:'Организация не указана',employee_count:1,divisions:[{key:'div-text',value:'Цех',employee_count:1,departments:[{key:'dept-text',value:'Не указано',employee_count:1,employees:[{id:'2',name:'Другой коллега',job_title:'Технолог',active:true}]}]}]}]};
 test('complete tree validates counts, typed arrays and exact positive string identities without merging null paths',()=>{
@@ -39,14 +42,14 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 const require=createRequire(import.meta.url);
 const animationFrames=new Map();let nextFrame=0;globalThis.requestAnimationFrame=fn=>{const id=++nextFrame;animationFrames.set(id,fn);return id;};globalThis.cancelAnimationFrame=id=>animationFrames.delete(id);function flushAnimationFrames(){const frames=[...animationFrames.values()];animationFrames.clear();for(const frame of frames)frame();}
-function load(file,boundaries={}){const filename=fileURLToPath(new URL(file,import.meta.url));const code=ts.transpileModule(readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;const mod=new Module(filename);mod.filename=filename;mod.paths=Module._nodeModulePaths(path.dirname(filename));mod.require=id=>id.endsWith('.css')?{}:id==='@/lib/organizationChart'?chart:id==='@/lib/organizationTree'||id==='../lib/organizationTree'?tree:boundaries[id]??require(id);mod._compile(code,filename);return mod.exports;}
+function load(file,boundaries={}){const filename=fileURLToPath(new URL(file,import.meta.url));const code=ts.transpileModule(readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;const mod=new Module(filename);mod.filename=filename;mod.paths=Module._nodeModulePaths(path.dirname(filename));mod.require=id=>id.endsWith('.css')?{}:id==='@/lib/accessDraft'?accessDraft:id==='@/lib/workplace'?workplace:id==='@/lib/organizationChart'?chart:id==='@/lib/organizationTree'||id==='../lib/organizationTree'?tree:boundaries[id]??loadDependency(id,filename,boundaries);mod._compile(code,filename);return mod.exports;}
 test('organization transport is one complete fixed-endpoint request with filters and cancellation, never list cursors',async()=>{
  const calls=[];const {peopleApi}=load('../src/api/people.ts',{'./client':{apiClient:{get:async(url,config)=>{calls.push({url,config});return{data:snapshot};}}}});const controller=new AbortController();const data=await peopleApi.organizationTree({search:'%_ Цех',include_inactive:true},controller.signal);assert.equal(data.complete,true);assert.deepEqual(calls,[{url:'/api/v1/people/organization/tree',config:{params:{search:'%_ Цех',include_inactive:true},signal:controller.signal}}]);
 });
 test('real chart initial markup has first connected path, native profile link, null distinction and bounded root DOM',()=>{
  const {OrganizationTree}=load('../src/components/people/OrganizationTree.tsx');const {MemoryRouter}=require('react-router-dom');
  const render=data=>renderToStaticMarkup(React.createElement(MemoryRouter,null,React.createElement(OrganizationTree,{data})));
- const html=render(tree.parseOrganizationTree(snapshot));assert.match(html,/В текущей выборке: 2 сотрудника/);assert.equal((html.match(/aria-expanded="true"/g)??[]).length,3);assert.match(html,/Не заполнено/);assert.match(html,/href="\/people\/9007199254740993"/);assert.match(html,/<svg/);assert.match(html,/По центру/);assert.doesNotMatch(html,/manager|login|scope/);
+ const html=render(tree.parseOrganizationTree(snapshot));assert.match(html,/В текущей выборке: 2 сотрудника/);assert.equal((html.match(/aria-expanded="true"/g)??[]).length,3);assert.match(html,/Не заполнено/);assert.match(html,/href="\/users\/9007199254740993"/);assert.match(html,/<svg/);assert.match(html,/По центру/);assert.doesNotMatch(html,/manager|login|scope/);
  const large={complete:true,employee_count:5000,organizations:Array.from({length:5000},(_,i)=>({key:`root-${i}`,value:`Организация${i}`,employee_count:1,divisions:[{key:`division-${i}`,value:null,employee_count:1,departments:[{key:`department-${i}`,value:null,employee_count:1,employees:[{id:String(i+1),name:'Коллега',job_title:null,active:true}]}]}]}))};const markup=render(tree.parseOrganizationTree(large));assert.ok((markup.match(/role="treeitem"/g)??[]).length<45);assert.match(markup,/5000 сотрудников/);
 });
 test('People integration preserves table filters/transport while structure uses its own safe filters and private scope',async()=>{
@@ -57,7 +60,7 @@ test('People integration preserves table filters/transport while structure uses 
  const {PeoplePage}=load('../src/pages/PeoplePage.tsx',boundaries);
  function render(){pointer=0;queries=[];return PeoplePage();}
  function nodes(value,out=[]){if(!value||typeof value!=='object')return out;if(Array.isArray(value)){for(const v of value)nodes(v,out);}else if(value.props){out.push(value);nodes(value.props.children,out);}return out;}
- let view=render();let table=nodes(view).find(n=>n.type==='ServerTable');assert.equal(table.props.tableKey,'people');assert.deepEqual(table.props.initialQuery,{version:1,sort:[],filters:[{field:'active',op:'in',values:[true]}]});assert.equal(table.props.fields.length,7);
+ let view=render();let table=nodes(view).find(n=>n.type==='ServerTable');assert.equal(table.props.tableKey,'people');assert.deepEqual(table.props.initialQuery,{version:1,sort:[],filters:[{field:'active',op:'in',values:[true]}]});assert.equal(table.props.fields.length,9);
  const request={query:{version:1,sort:[{field:'job_title',direction:'asc'},{field:'name',direction:'desc'}],filters:[{field:'workplace_department',op:'contains',value:'Диагностика'}]},pageSize:25,cursor:'opaque-list-cursor',graph_revision:'91'};const signal=new AbortController().signal;await table.props.read(request,signal);assert.deepEqual(reads,[['table','/api/v1/people',request,signal]]);
  assert.equal(queries[0]?.options.enabled,false,'structure query exists but is disabled in list mode');assert.equal(nodes(view).some(n=>n.type==='Input'),false,'list keeps column filters without duplicate legacy toolbar');
  nodes(view).find(n=>n.type==='Button'&&n.props.children==='Структура').props.onClick();view=render();assert.equal(nodes(view).some(n=>n.type==='ServerTable'),false);assert.equal(queries[0].options.enabled,true);
@@ -97,6 +100,16 @@ test('far keyboard focus follows later row measurements and resize until explici
  let last=nodes(result).find(n=>n.props.card?.key==='employee:320');last.props.children.props.onKeyDown({key:'ArrowUp',preventDefault(){}});result=render();assert.equal(focused,'employee:319');last=nodes(result).find(n=>n.props.card?.key==='employee:319');last.props.children.props.onKeyDown({key:'ArrowDown',preventDefault(){}});result=render();assert.equal(focused,'employee:320');
  nodes(result).find(n=>n.props.children==='По центру').props.onClick();result=render();assert.equal(nodes(result).find(n=>n.props.className==='organization-chart-world').props.style.transform,'scale(1)');assert.equal(focused,'employee:320');assert.equal(nodes(result).filter(n=>n.props.role==='treeitem'&&n.props.tabIndex===0).length,1);
  for(let i=0;i<2;i++){nodes(result).find(n=>n.props['aria-label']==='Уменьшить масштаб').props.onClick();result=render();}assert.equal(nodes(result).find(n=>n.props.className==='organization-chart-world').props.style.transform,'scale(0.5)');assert.equal(nodes(result).find(n=>n.props['aria-label']==='Уменьшить масштаб').props.disabled,true);
+ for(const wanted of [.5,1,2]){
+  while(Number(nodes(result).find(n=>n.props['aria-label']==='Масштаб').props.children[0])/100<wanted){nodes(result).find(n=>n.props['aria-label']==='Увеличить масштаб').props.onClick();result=render();}
+  const key='employee:320',before=nodes(result).find(n=>n.props.card?.key===key).props.card;
+  for(let i=0;i<12;i++){nodes(result).find(n=>n.props.card?.key===key).props.handle.props.onKeyDown({key:'ArrowRight',shiftKey:true,preventDefault(){},stopPropagation(){}});result=render();}
+  const moved=nodes(result).find(n=>n.props.card?.key===key).props.card;
+  assert.ok((moved.x+moved.width)*wanted<=host.scrollLeft+host.clientWidth,'moving focus handle must remain inside viewport at every zoom');
+  nodes(result).find(n=>n.props.card?.key===key).props.handle.props.onKeyDown({key:'Escape',preventDefault(){}});result=render();
+  const restored=nodes(result).find(n=>n.props.card?.key===key).props.card;assert.equal(restored.x,before.x);assert.ok((restored.x+restored.width)*wanted<=host.scrollLeft+host.clientWidth,'rollback reveals original handle');
+ }
+ for(let i=0;i<6;i++){nodes(result).find(n=>n.props['aria-label']==='Уменьшить масштаб').props.onClick();result=render();}
  const child=nodes(result).find(n=>n.props.card?.key==='employee:320');cursor=states.length;effects=[];const measured=child.type(child.props);measured.ref.current={getBoundingClientRect:()=>({height:280})};for(const effect of effects)effect();result=render();assert.equal(nodes(result).find(n=>n.props.card?.key==='employee:320').props.card.height,560,'physical measurement must be converted to world units at50%');
 
  }finally{globalThis.ResizeObserver=previous;}
@@ -118,4 +131,22 @@ test('mounted long card measurements yield before parent layout updates and flus
  const states=[];let cursor=0,writes=0;const mountEffects=[];const react={useState(initial){const i=cursor++;if(!states[i])states[i]={value:typeof initial==='function'?initial():initial};return[states[i].value,v=>{writes++;states[i].value=typeof v==='function'?v(states[i].value):v;}];},useRef(initial){const i=cursor++;if(!states[i])states[i]={value:{current:initial}};return states[i].value;},useMemo:fn=>fn(),useCallback:fn=>fn,useLayoutEffect(fn){mountEffects.push(fn);}};
  const {OrganizationTree}=load('../src/components/people/OrganizationTree.tsx',{'react':react});function nodes(value,out=[]){if(!value||typeof value!=='object')return out;if(Array.isArray(value)){for(const v of value)nodes(v,out);}else if(value.props){out.push(value);nodes(value.props.children,out);}return out;}
  flushAnimationFrames();cursor=0;let result=OrganizationTree({data:snapshot});const cards=nodes(result).filter(n=>n.props.card);cards[0].props.measure(cards[0].props.card.key,340);cards[1].props.measure(cards[1].props.card.key,410);assert.equal(writes,0,'child layout measurement must not synchronously re-enter parent updates');flushAnimationFrames();assert.equal(writes,1,'all mounted measurements are applied together');cursor=0;result=OrganizationTree({data:snapshot});assert.equal(nodes(result).find(n=>n.props.card?.key===cards[0].props.card.key).props.card.height,340);const cleanup=mountEffects[0]();writes=0;cards[0].props.measure(cards[0].props.card.key,500);cleanup();cards[0].props.measure(cards[0].props.card.key,600);flushAnimationFrames();assert.equal(writes,1,'cleanup/setup cycle must release the cancelled frame so new measurements can schedule');
+});
+
+test('linked tree keeps opaque keys and signed IDs, labels NGDU/CDNG and rejects cross-parent metadata',()=>{
+ const input=structuredClone(snapshot);const division=input.organizations[0].divisions[0],dept=division.departments[0];
+ division.reference={ngdu_id:'-9223372036854775808',department_id:null};dept.reference={ngdu_id:'-9223372036854775808',department_id:null};dept.value=null;
+ const parsed=tree.parseOrganizationTree(input);assert.deepEqual(parsed.organizations[0].divisions[0].reference,division.reference);
+ const rows=tree.flattenOrganizationTree(parsed,new Set(['org-null','div-null','dept-null']));
+ assert.equal(rows[1].level,'НГДУ');assert.equal(rows[2].level,'ЦДНГ');assert.equal(rows[2].label,'ЦДНГ не указан');assert.equal(rows[3].key,'employee:9007199254740993');
+ division.value='Переименовано';assert.equal(tree.flattenOrganizationTree(tree.parseOrganizationTree(input),new Set(['org-null']))[1].key,'div-null');
+ for(const bad of [{ngdu_id:'0',department_id:null},{ngdu_id:'-0',department_id:null},{ngdu_id:'9223372036854775808',department_id:null}]){dept.reference=bad;assert.throws(()=>tree.parseOrganizationTree(input));}
+ dept.reference={ngdu_id:'-9223372036854775808',department_id:'0'};assert.doesNotThrow(()=>tree.parseOrganizationTree(input));
+ delete division.reference;assert.throws(()=>tree.parseOrganizationTree(input));
+});
+
+test('legacy branches expose their unlinked status without changing path identity or generic levels',()=>{
+ const rows=tree.flattenOrganizationTree(tree.parseOrganizationTree(snapshot),new Set(['org-text','div-text']));
+ assert.equal(rows.find(r=>r.key==='div-text').unlinked,true);assert.equal(rows.find(r=>r.key==='div-text').level,'Подразделение');
+ assert.equal(rows.find(r=>r.key==='dept-text').unlinked,true);
 });

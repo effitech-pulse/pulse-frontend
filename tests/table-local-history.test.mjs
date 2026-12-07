@@ -30,7 +30,7 @@ async function localHistory(url,run,mode='local'){
  try{await run({router,render,pushes});}finally{off();router.dispose();React.useLayoutEffect=previous;React.useEffect=previousEffect;}
 }
 const actions=[
- {name:'sort',before:empty,after:{...empty,sort:[{field:'name',direction:'asc'}]},click:view=>view.table.columns[0].title.props.onClick()},
+ {name:'sort',before:empty,after:{...empty,sort:[{field:'name',direction:'asc'}]},click:view=>view.table.columns[1].title.props.onClick()},
  {name:'filter',before:{...empty,sort:[{field:'name',direction:'desc'}]},after:ordered,click:view=>view.input.onChange({target:{value:'Name'}})},
  {name:'reset filters',before:ordered,after:{...empty,sort:[{field:'name',direction:'desc'}]},click:view=>view.buttons.get('Сбросить фильтры').onClick()},
  {name:'reset sort',before:ordered,after:filtered,click:view=>view.buttons.get('Сбросить сортировку').onClick()},
@@ -55,7 +55,7 @@ for(const action of actions)test(`local ${action.name} from page2 updates query/
 for(const mode of ['local','server'])test(`first ${mode} sort on a fresh route needs one Back to remove table state and a second to leave the list`,async()=>{
  await localHistory(new URL('https://pulse.test/list?tab=saved'),async({router,render,pushes})=>{
   const original=router.state.location;
-  render().table.columns[0].title.props.onClick();assert.equal(pushes.length,1);
+  render().table.columns[1].title.props.onClick();assert.equal(pushes.length,1);
   await router.navigate(-1);assert.equal(router.state.location.key,original.key);assert.equal(router.state.location.search,'?tab=saved');assert.equal(router.state.location.hash,'#anchor');
   await router.navigate(-1);assert.equal(router.state.location.pathname,'/previous');
  },mode);

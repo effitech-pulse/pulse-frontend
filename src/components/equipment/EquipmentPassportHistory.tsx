@@ -1,3 +1,6 @@
+import {NavigationAction} from '../common/NavigationAction';
+import {formatRecordTime} from '@/lib/displayTime';
+import {serverColumns,serverReport} from '@/lib/tableReport';
 import {useCallback,useState} from 'react';
 import {Button,Card,Space} from 'antd';
 import {useAuth} from '../../auth/AuthProvider';
@@ -8,7 +11,6 @@ import type {TableQuery} from '../../lib/tableQuery';
 import type {EntityField} from '../common/LocalEntityTable';
 import {entityColumns} from '../common/LocalEntityTable';
 import {useServerTable} from '../../hooks/useServerTable';
-import {NavigationAction} from '../common/NavigationAction';
 import {PulseTable} from '../common/PulseTable';
 import {actionLabel,slotLabel} from '../../lib/equipmentPassportDraft';
 import {PassportFullDiff} from './EquipmentPassportPreview';
@@ -22,25 +24,25 @@ const fields:EntityField<PassportEvent>[]=[
  {key:'reason',label:'Причина',column:'Причина',kind:'text',read:event=>event.reason},
 ];
 const initialQuery:TableQuery={version:1,filters:[],sort:[]};
-export function EquipmentPassportHistory({wellId,canUpdate,onBack,onEdit,onFailure}:{wellId:string;canUpdate:boolean;onBack:()=>void;onEdit:(action:PassportAction,target:PassportInstallation,linked?:string)=>void;onFailure:(error:unknown)=>void}){
+export function EquipmentPassportHistory({wellId,canUpdate,canExport,onBack,onEdit,onFailure}:{wellId:string;canUpdate:boolean;canExport:boolean;onBack:()=>void;onEdit:(action:PassportAction,target:PassportInstallation,linked?:string)=>void;onFailure:(error:unknown)=>void}){
  const auth=useAuth();const [selected,setSelected]=useState<PassportEvent>();
  const read=useCallback(async(request:TablePageRequest,signal:AbortSignal)=>{try{return await readEquipmentPassportHistory(wellId,request,signal);}catch(error){if(!signal.aborted)onFailure(error);throw error;}},[wellId,onFailure]);
  const table=useServerTable(`equipmenthistory-${wellId}`,fields,read,auth.can('equipment_passports.history.read'),initialQuery);
  return <><NavigationAction direction="back" onClick={onBack}>Актуальное</NavigationAction>
  <Card className="passport-surface" title="История оборудования">
-  <p>Фильтры выполняются сервером по всей доступной истории. Редакция — справочное значение. Экспорт: не более 1000 событий.</p>
+  <p>Время записи — МСК (UTC+03:00). Фильтры выполняются сервером по всей доступной истории. Редакция — справочное значение. Экспорт: не более 1000 событий.</p>
   {table.notice?<p role="status">{table.notice}</p>:null}
-  <PulseTable<PassportEvent> scroll={{x:'max-content'}} mode="server" schema={{fields,defaultSort:initialQuery.sort,rowId:event=>event.id}} query={table.state.query} onQueryChange={table.state.setQuery} page={table.data??{items:[],next_cursor:null}} pagination={table.pagination} onRefresh={table.refresh} refreshing={table.isFetching} refreshDisabled={table.refreshDisabled} loading={table.isFetching} error={table.isError?'Не удалось загрузить историю':undefined}
-   columns={entityColumns<PassportEvent>([
-    {key:'recorded_at',title:'Дата',render:(_,event)=>event.recorded_at},
+  <PulseTable<PassportEvent> scroll={{x:'max-content'}} exportSpec={serverReport('equipmenthistory',{well_id:wellId},canExport)} rowActions={r=>[{key:'open',label:'Открыть',onClick:()=>setSelected(r)}]} selectionLink={auth.can('equipment_passports.history.read')?table.state.selectionLink:undefined} mode="server" schema={{fields,defaultSort:initialQuery.sort,rowId:event=>event.id}} query={table.state.query} onQueryChange={table.state.setQuery} page={table.data??{items:[],next_cursor:null}} pagination={table.pagination} onRefresh={table.refresh} refreshing={table.isFetching} refreshDisabled={table.refreshDisabled} loading={table.isFetching} error={table.isError?'Не удалось загрузить историю':undefined}
+   columns={entityColumns<PassportEvent>(serverColumns<PassportEvent>([
+    {key:'recorded_at',title:'Дата',render:(_,event)=>formatRecordTime(event.recorded_at)},
     {key:'actor_name',title:'Автор',render:(_,event)=>event.actor.name},
     {key:'source',title:'Источник',render:(_,event)=>event.source},
     {key:'slot',title:'Слот',render:(_,event)=>slotLabel[event.slot]},
     {key:'action',title:'Действие',render:(_,event)=>actionLabel[event.action]},
     {key:'changes',title:'Изменения',render:(_,event)=><span>{event.diff.before.length} → {event.diff.after.length} эпизодов</span>},
     {key:'reason',title:'Причина',render:(_,event)=>event.reason||'Причина не указана'},
-    {key:'revision',title:'Редакция',render:(_,event)=><Button type="link" onClick={()=>setSelected(event)}>{event.revision} · Открыть</Button>},
-   ],fields)}/>
+    {key:'revision',title:'Редакция',render:(_,event)=>event.revision},
+   ],['time',false,false,'slot-action',false,'changes-reason',false,'revision']),fields)}/>
  </Card>{selected?<Card className="passport-surface" title={`Событие ${selected.id} · исходная запись сохранена`}>
   <dl className="passport-metadata"><dt>Способ ввода</dt><dd>{selected.source}</dd><dt>Автор</dt><dd>{selected.actor.name} · {selected.actor.account_id}</dd><dt>Время</dt><dd>{selected.recorded_at}</dd><dt>Причина</dt><dd>{selected.reason||'Не указана'}</dd><dt>Документ</dt><dd>{selected.source_reference??'Не указан'}</dd><dt>Квитанция</dt><dd>{selected.receipt_id??'Неизвестно'}</dd><dt>SHA-256</dt><dd>{selected.source_file_sha256??'Не указан'}</dd><dt>Шаблон</dt><dd>{selected.template_version??'Неизвестно'}</dd><dt>Строка источника</dt><dd>{selected.source_row?`${selected.source_row.sheet}, строка ${selected.source_row.index} · ${selected.source_row.row_key}`:'Не указана'}</dd></dl>
   <PassportFullDiff diff={selected.diff}/>

@@ -38,7 +38,7 @@ export function validateDailyFlow(value:unknown,wellId:string,query:DailyQuery={
  return v;
 }
 export function dailySettings(search:URLSearchParams):{mode:'daily'|'parameters';period:DailyPeriod}{const p=search.get('daily_period');return {mode:search.get('daily_mode')==='daily'?'daily':'parameters',period:p==='7'?7:p==='90'?90:30};}
-export function dailySearch(search:URLSearchParams,settings:{mode:'daily'|'parameters';period:DailyPeriod}){const next=new URLSearchParams(search);next.set('daily_mode',settings.mode);next.set('daily_period',String(settings.period));return next;}
+export function dailySearch(search:URLSearchParams,settings:{mode:'daily'|'parameters';period:DailyPeriod}){const next=new URLSearchParams(search);next.set('daily_mode',settings.mode);next.set('daily_period',String(settings.period));for(const key of ['daily_start','daily_end','daily_dataset'])next.delete(key);return next;}
 export function dailySegments(rows:Pick<DailyRow,'actual'|'expected'>[],field:'actual'|'expected') {const segments:{index:number;value:number}[][]=[];let part:{index:number;value:number}[]=[];rows.forEach((row,index)=>{const value=row[field];if(value===null){if(part.length)segments.push(part);part=[];}else part.push({index,value});});if(part.length)segments.push(part);return segments;}
 export const dailyStatus=(row:DailyRow):string=>row.record_state==='missing_day'?'Нет записи за день':({paired:'Оба значения есть',zero_expected:'Ожидание 0 · % не определён',missing_actual:'Нет факта',missing_expected:'Нет ожидания',missing_both:'Оба значения отсутствуют'}[row.comparison_status]);
 /** Отдельная последовательность для read/export; cleanup отменяет даже transport, игнорирующий abort. */

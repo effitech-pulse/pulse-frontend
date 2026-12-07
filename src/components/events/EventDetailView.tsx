@@ -1,4 +1,5 @@
-import {Alert,Button,Card,Spin,Table} from 'antd';
+import {LocalReportTable} from '@/components/common/LocalReportTable';
+import {Alert,Button,Card,Spin} from 'antd';
 import axios from 'axios';
 import type {ReactNode} from 'react';
 import type {EventDetailResponse,EventSavedResult,EventProvenance,EventReviewSnapshot,EventWellSnapshot,EventThresholdRule,EventManifestEntry} from '@/api/events';
@@ -58,7 +59,7 @@ function Threshold({label,rule}:{label:string;rule:EventThresholdRule|null}) {
   ['Шкала',rule.scale],['Сравнение',rule.comparison],['Порог',String(rule.threshold)],['Окон',rule.k_windows],['История, суток',shown(rule.lookback_days)],
  ]}/>}</section>;
 }
-function SavedEventResult({result:r}:{result:EventSavedResult}) {
+function SavedEventResult({result:r,eventId,wellId}:{result:EventSavedResult;eventId:string;wellId:string}) {
  const verdict=eventVerdictCopy(r.verdict);
  return <div className="pulse-event-result">
   <Alert type={r.verdict==='alert'?'error':r.verdict==='norm'?'info':'warning'} message={verdict} description={r.verdict==='insufficient'?'Не оценено. Сохранённый результат не означает норму.':r.verdict===null||!['norm','watch','alert'].includes(r.verdict)?'Сохранённое заключение не позволяет считать результат нормой.':undefined}/>
@@ -69,14 +70,14 @@ function SavedEventResult({result:r}:{result:EventSavedResult}) {
    <p>Окон выше наблюдения: {r.windows_above_watch} · Выше тревоги: {r.windows_above_alert}</p>
   </div>
   <p>Сохранённые значения риска: последний {shown(r.latest_risk)}; максимальный {shown(r.peak_risk)}. Результат: {verdict.toLocaleLowerCase('ru')}.</p>
-  <section className="pulse-event-subsection"><h3>История окон</h3>{r.timeline.length===0?<p>Сохранённых окон нет.</p>:<div className="pulse-events-table" role="region" aria-label="Сохранённая история окон" tabIndex={0}><Table size="small" rowKey="key" pagination={{pageSize:25,showSizeChanger:false}} scroll={{x:760}} dataSource={r.timeline.map((point,index)=>({key:String(index),window_end:point.window_end,risk:point.risk,raw_score:point.raw_score,watch_fired:point.watch_fired,high_fired:point.high_fired}))} columns={[
+  <section className="pulse-event-subsection"><h3>История окон</h3><div className="pulse-events-table" role="region" aria-label="Сохранённая история окон" tabIndex={0}><LocalReportTable key={`${eventId}:timeline`} context={{event_id:eventId,well_id:wellId}} locale={{emptyText:'Сохранённых окон нет.'}} reportKey="event-timeline" readPermission="checks.read" descriptors={[{key:'window_end',read:p=>formatEventTime(p.window_end)},{key:'risk',read:p=>p.risk},{key:'raw_score',read:p=>p.raw_score},{key:'watch_fired',read:p=>p.watch_fired},{key:'high_fired',read:p=>p.high_fired}]} size="small" rowKey="key" pagination={{pageSize:25,showSizeChanger:false}} scroll={{x:760}} dataSource={r.timeline.map((point,index)=>({key:String(index),window_end:point.window_end,risk:point.risk,raw_score:point.raw_score,watch_fired:point.watch_fired,high_fired:point.high_fired}))} columns={[
    {title:'Окно · UTC',dataIndex:'window_end',render:formatEventTime},{title:'Риск',dataIndex:'risk',render:shown},
    {title:'Исходная оценка',dataIndex:'raw_score',render:shown},{title:'Наблюдение',dataIndex:'watch_fired',render:shown},{title:'Тревога',dataIndex:'high_fired',render:shown},
-  ]}/></div>}</section>
-  <section className="pulse-event-subsection"><h3>Вклад признаков</h3>{r.contributions.length===0?<p>Сохранённых вкладов нет.</p>:<div className="pulse-events-table" role="region" aria-label="Сохранённые вклады признаков" tabIndex={0}><Table size="small" rowKey="key" pagination={{pageSize:25,showSizeChanger:false}} scroll={{x:760}} dataSource={r.contributions.map((entry,index)=>({key:String(index),feature:entry.feature,label:entry.label,value:entry.value,shap:entry.shap,value_source:entry.value_source}))} columns={[
+  ]}/></div></section>
+  <section className="pulse-event-subsection"><h3>Вклад признаков</h3><div className="pulse-events-table" role="region" aria-label="Сохранённые вклады признаков" tabIndex={0}><LocalReportTable key={`${eventId}:features`} context={{event_id:eventId,well_id:wellId}} locale={{emptyText:'Сохранённых вкладов нет.'}} reportKey="event-contributions" readPermission="checks.read" descriptors={[{key:'feature',read:c=>c.feature},{key:'label',read:c=>c.label??null},{key:'value',read:c=>c.value},{key:'shap',read:c=>c.shap},{key:'value_source',read:c=>c.value_source===null?'Не указано':({computed:'Рассчитано по данным',training_median:'Медиана обучения',zero_fallback:'Заполнение нулём'}[c.value_source]??`Источник не распознан: ${c.value_source}`)}]} size="small" rowKey="key" pagination={{pageSize:25,showSizeChanger:false}} scroll={{x:760}} dataSource={r.contributions.map((entry,index)=>({key:String(index),feature:entry.feature,label:entry.label,value:entry.value,shap:entry.shap,value_source:entry.value_source}))} columns={[
    {title:'Признак',dataIndex:'feature'},{title:'Название',dataIndex:'label',render:shown},{title:'Значение',dataIndex:'value',render:shown},{title:'Вклад SHAP',dataIndex:'shap',render:shown},
    {title:'Источник значения',dataIndex:'value_source',render:(v:string|null)=>v===null?'Не указано':({computed:'Рассчитано по данным',training_median:'Медиана обучения',zero_fallback:'Заполнение нулём'}[v]??`Источник не распознан: ${v}`)},
-  ]}/></div>}</section>
+  ]}/></div></section>
   <Provenance value={r.provenance}/>
   {r.decision_rule===null?<p>Правило решения: не указано</p>:<section className="pulse-event-subsection"><h3>Правило решения</h3><Fields items={[
    ['Версия контекста',r.decision_rule.context_version],['Политика',r.decision_rule.policy_id],['SHA256 правила',r.decision_rule.rule_sha256],['Высокий порог включён',shown(r.decision_rule.high_enabled)],
@@ -95,7 +96,7 @@ export function EventDetailView({data}:{data:EventDetailResponse}) {
    {detail.kind==='check'?<>
     <h2>Сохранённая проверка</h2><p>ID проверки: {detail.check.id}</p><p className="pulse-event-muted">Период: {formatEventTime(detail.check.start)} — {formatEventTime(detail.check.end)}</p>
     <p className="pulse-event-muted">Сохранена: {formatEventTime(detail.check.created_at)} · ID Pulse: {detail.check.well_id}</p>
-    <SavedEventResult result={detail.result}/>
+    <SavedEventResult result={detail.result} eventId={data.event.event_id} wellId={data.event.well.id}/>
    </>:detail.kind==='review'?<>
     <h2>Ревизия обработки {detail.revision}</h2><p>{detail.review_kind==='check'?'Проверка':'Тревога'}: {event.target.id}</p>
     <p className="pulse-event-muted">Сохранена: {formatEventTime(detail.created_at)}</p>

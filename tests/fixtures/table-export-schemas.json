@@ -1,0 +1,1051 @@
+{
+  "source_sha256": "8d76a7da6de8f3763646b4304163b34b57c16365c27ea7e17273753df107ab7f",
+  "reports": [
+    {
+      "report_key": "wells",
+      "view": "fund",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "well",
+          "header": "Скважина",
+          "kind": "text"
+        },
+        {
+          "key": "ngdu",
+          "header": "НГДУ",
+          "kind": "text"
+        },
+        {
+          "key": "archive",
+          "header": "Архив",
+          "kind": "text"
+        },
+        {
+          "key": "department",
+          "header": "Цех",
+          "kind": "text"
+        },
+        {
+          "key": "assessment",
+          "header": "Оценка модели",
+          "kind": "text"
+        },
+        {
+          "key": "active",
+          "header": "Режим",
+          "kind": "text"
+        },
+        {
+          "key": "data_ok",
+          "header": "Данные",
+          "kind": "text"
+        },
+        {
+          "key": "updated",
+          "header": "Период данных",
+          "kind": "text"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "wells",
+      "view": "management",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "id",
+          "header": "ID Pulse",
+          "kind": "int64"
+        },
+        {
+          "key": "well_number",
+          "header": "№ скв.",
+          "kind": "text"
+        },
+        {
+          "key": "responsible",
+          "header": "Ответственный",
+          "kind": "text"
+        },
+        {
+          "key": "archive",
+          "header": "Состояние",
+          "kind": "text"
+        },
+        {
+          "key": "ngdu",
+          "header": "НГДУ",
+          "kind": "text"
+        },
+        {
+          "key": "department",
+          "header": "Цех",
+          "kind": "text"
+        },
+        {
+          "key": "active",
+          "header": "Активна",
+          "kind": "text"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "alerts",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "well",
+          "header": "Скважина",
+          "kind": "text"
+        },
+        {
+          "key": "ngdu",
+          "header": "НГДУ",
+          "kind": "text"
+        },
+        {
+          "key": "department",
+          "header": "Цех",
+          "kind": "text"
+        },
+        {
+          "key": "model",
+          "header": "Модель",
+          "kind": "text"
+        },
+        {
+          "key": "processing",
+          "header": "Обработка",
+          "kind": "text"
+        },
+        {
+          "key": "reason",
+          "header": "Основание / окно",
+          "kind": "text"
+        },
+        {
+          "key": "owner",
+          "header": "Ответственный за скважину",
+          "kind": "text"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "people",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "name",
+          "header": "Сотрудник",
+          "kind": "text"
+        },
+        {
+          "key": "job_title",
+          "header": "Должность",
+          "kind": "text"
+        },
+        {
+          "key": "workplace",
+          "header": "Место работы",
+          "kind": "text"
+        },
+        {
+          "key": "manager",
+          "header": "Руководитель",
+          "kind": "text"
+        },
+        {
+          "key": "active",
+          "header": "Учётная запись",
+          "kind": "text"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "access-users",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "user",
+          "header": "Пользователь",
+          "kind": "text"
+        },
+        {
+          "key": "roles",
+          "header": "Роли и группы",
+          "kind": "text"
+        },
+        {
+          "key": "organization",
+          "header": "Подразделение",
+          "kind": "text"
+        },
+        {
+          "key": "status",
+          "header": "Статус",
+          "kind": "text"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "access-roles",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "name",
+          "header": "Роль",
+          "kind": "text"
+        },
+        {
+          "key": "description",
+          "header": "Описание",
+          "kind": "text"
+        },
+        {
+          "key": "permissions",
+          "header": "Разрешения",
+          "kind": "text"
+        },
+        {
+          "key": "scope",
+          "header": "Область",
+          "kind": "text"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "access-groups",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "name",
+          "header": "Группа",
+          "kind": "text"
+        },
+        {
+          "key": "description",
+          "header": "Описание",
+          "kind": "text"
+        },
+        {
+          "key": "roles",
+          "header": "Роли",
+          "kind": "text"
+        },
+        {
+          "key": "members",
+          "header": "Участники",
+          "kind": "text"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "manualchecks",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "created_at",
+          "header": "Проверка, МСК",
+          "kind": "datetime"
+        },
+        {
+          "key": "period",
+          "header": "Период, МСК",
+          "kind": "text"
+        },
+        {
+          "key": "verdict",
+          "header": "Результат",
+          "kind": "text"
+        },
+        {
+          "key": "model_name",
+          "header": "Модель",
+          "kind": "text"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "filejobs",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "created_at",
+          "header": "Проверка",
+          "kind": "datetime"
+        },
+        {
+          "key": "state",
+          "header": "Состояние",
+          "kind": "text"
+        },
+        {
+          "key": "model_name",
+          "header": "Модель",
+          "kind": "text"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "wellhistory",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "created_at",
+          "header": "Дата, МСК",
+          "kind": "datetime"
+        },
+        {
+          "key": "action",
+          "header": "Действие",
+          "kind": "text"
+        },
+        {
+          "key": "actor",
+          "header": "Автор",
+          "kind": "text"
+        },
+        {
+          "key": "changes",
+          "header": "Изменения",
+          "kind": "text"
+        },
+        {
+          "key": "reason",
+          "header": "Причина",
+          "kind": "text"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "ingestlogs",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "timestamp",
+          "header": "Время · МСК",
+          "kind": "datetime"
+        },
+        {
+          "key": "source_id",
+          "header": "Источник",
+          "kind": "text"
+        },
+        {
+          "key": "accepted",
+          "header": "Принято",
+          "kind": "number"
+        },
+        {
+          "key": "duplicates",
+          "header": "Повторы",
+          "kind": "number"
+        },
+        {
+          "key": "rejected",
+          "header": "Отклонено",
+          "kind": "number"
+        },
+        {
+          "key": "message",
+          "header": "Результат",
+          "kind": "text"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "sources",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "source",
+          "header": "Источник / тип",
+          "kind": "text"
+        },
+        {
+          "key": "status",
+          "header": "Состояние",
+          "kind": "text"
+        },
+        {
+          "key": "last_measured",
+          "header": "Измерения до · МСК",
+          "kind": "datetime"
+        },
+        {
+          "key": "interval_seconds",
+          "header": "Сбор, с",
+          "kind": "number"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "connections",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "id",
+          "header": "ID Pulse",
+          "kind": "int64"
+        },
+        {
+          "key": "well_number",
+          "header": "№ скважины",
+          "kind": "text"
+        },
+        {
+          "key": "unitek_id",
+          "header": "ID в Unitek",
+          "kind": "int64"
+        },
+        {
+          "key": "armits_id",
+          "header": "ID в Armits",
+          "kind": "int64"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "equipmenthistory",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "time",
+          "header": "Время / автор",
+          "kind": "text"
+        },
+        {
+          "key": "slot-action",
+          "header": "Слот / действие",
+          "kind": "text"
+        },
+        {
+          "key": "changes-reason",
+          "header": "Было → стало",
+          "kind": "text"
+        },
+        {
+          "key": "revision",
+          "header": "Редакция",
+          "kind": "int64"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "workhistory",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "recorded_at",
+          "header": "Время записи",
+          "kind": "datetime"
+        },
+        {
+          "key": "actor_name",
+          "header": "Автор",
+          "kind": "text"
+        },
+        {
+          "key": "action",
+          "header": "Действие",
+          "kind": "text"
+        },
+        {
+          "key": "reason",
+          "header": "Причина",
+          "kind": "text"
+        },
+        {
+          "key": "revision",
+          "header": "Редакция",
+          "kind": "int64"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "workrecords",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "completed_on",
+          "header": "Окончание",
+          "kind": "date"
+        },
+        {
+          "key": "kind",
+          "header": "Вид работы",
+          "kind": "text"
+        },
+        {
+          "key": "description",
+          "header": "Описание",
+          "kind": "text"
+        },
+        {
+          "key": "performer",
+          "header": "Исполнитель",
+          "kind": "text"
+        },
+        {
+          "key": "state",
+          "header": "Состояние",
+          "kind": "text"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "overview-attention",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "well",
+          "header": "Скважина",
+          "kind": "text"
+        },
+        {
+          "key": "department",
+          "header": "Цех",
+          "kind": "text"
+        },
+        {
+          "key": "status",
+          "header": "Результат",
+          "kind": "text"
+        },
+        {
+          "key": "reason",
+          "header": "Основание оценки",
+          "kind": "text"
+        },
+        {
+          "key": "window_end",
+          "header": "Период данных",
+          "kind": "date"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "calculation-runs",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "id",
+          "header": "Запуск",
+          "kind": "text"
+        },
+        {
+          "key": "state",
+          "header": "Статус",
+          "kind": "text"
+        },
+        {
+          "key": "started_at",
+          "header": "Начало",
+          "kind": "datetime"
+        },
+        {
+          "key": "duration",
+          "header": "Длительность",
+          "kind": "text"
+        },
+        {
+          "key": "result",
+          "header": "Результат",
+          "kind": "text"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "run-snapshot",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "app_well_id",
+          "header": "ID Pulse",
+          "kind": "int64"
+        },
+        {
+          "key": "status",
+          "header": "Результат",
+          "kind": "text"
+        },
+        {
+          "key": "reason_code",
+          "header": "Основание",
+          "kind": "text"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "event-timeline",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "window_end",
+          "header": "Окно · UTC",
+          "kind": "datetime"
+        },
+        {
+          "key": "risk",
+          "header": "Риск",
+          "kind": "number"
+        },
+        {
+          "key": "raw_score",
+          "header": "Исходная оценка",
+          "kind": "number"
+        },
+        {
+          "key": "watch_fired",
+          "header": "Наблюдение",
+          "kind": "boolean"
+        },
+        {
+          "key": "high_fired",
+          "header": "Тревога",
+          "kind": "boolean"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "event-contributions",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "feature",
+          "header": "Признак",
+          "kind": "text"
+        },
+        {
+          "key": "label",
+          "header": "Название",
+          "kind": "text"
+        },
+        {
+          "key": "value",
+          "header": "Значение",
+          "kind": "number"
+        },
+        {
+          "key": "shap",
+          "header": "Вклад SHAP",
+          "kind": "number"
+        },
+        {
+          "key": "value_source",
+          "header": "Источник значения",
+          "kind": "text"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "file-timeline",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "window_end",
+          "header": "Окно",
+          "kind": "datetime"
+        },
+        {
+          "key": "risk",
+          "header": "Риск",
+          "kind": "text"
+        },
+        {
+          "key": "raw_score",
+          "header": "Исходная оценка",
+          "kind": "number"
+        },
+        {
+          "key": "watch_fired",
+          "header": "Наблюдение",
+          "kind": "boolean"
+        },
+        {
+          "key": "high_fired",
+          "header": "Тревога",
+          "kind": "boolean"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "file-contributions",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "feature",
+          "header": "Признак",
+          "kind": "text"
+        },
+        {
+          "key": "value_source",
+          "header": "Источник",
+          "kind": "text"
+        },
+        {
+          "key": "value",
+          "header": "Значение",
+          "kind": "number"
+        },
+        {
+          "key": "shap",
+          "header": "Вклад SHAP",
+          "kind": "number"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "check-contributions",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "feature",
+          "header": "Признак",
+          "kind": "text"
+        },
+        {
+          "key": "value_source",
+          "header": "Источник значения",
+          "kind": "text"
+        },
+        {
+          "key": "value",
+          "header": "Значение",
+          "kind": "number"
+        },
+        {
+          "key": "shap",
+          "header": "Вклад SHAP",
+          "kind": "number"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "daily-flow",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "date",
+          "header": "Дата",
+          "kind": "date"
+        },
+        {
+          "key": "actual",
+          "header": "Факт, м³/сут",
+          "kind": "number"
+        },
+        {
+          "key": "expected",
+          "header": "Ожидание, м³/сут",
+          "kind": "number"
+        },
+        {
+          "key": "delta",
+          "header": "Откл., м³/сут",
+          "kind": "number"
+        },
+        {
+          "key": "delta_percent",
+          "header": "Откл., %",
+          "kind": "number"
+        },
+        {
+          "key": "status",
+          "header": "Состояние",
+          "kind": "text"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "ngdu",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "id",
+          "header": "Код НГДУ",
+          "kind": "number"
+        },
+        {
+          "key": "name",
+          "header": "Название",
+          "kind": "text"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "departments",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "id",
+          "header": "Код цеха (CEX)",
+          "kind": "number"
+        },
+        {
+          "key": "name",
+          "header": "Название",
+          "kind": "text"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "complications",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "code",
+          "header": "Код",
+          "kind": "text"
+        },
+        {
+          "key": "name",
+          "header": "Название",
+          "kind": "text"
+        },
+        {
+          "key": "category",
+          "header": "Категория",
+          "kind": "text"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "events",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "event_type",
+          "header": "Тип события",
+          "kind": "text"
+        },
+        {
+          "key": "well",
+          "header": "Скважина",
+          "kind": "text"
+        },
+        {
+          "key": "archive",
+          "header": "Карточка сейчас",
+          "kind": "text"
+        },
+        {
+          "key": "occurred_at",
+          "header": "Время события · UTC",
+          "kind": "datetime"
+        },
+        {
+          "key": "actor",
+          "header": "Автор",
+          "kind": "text"
+        },
+        {
+          "key": "outcome",
+          "header": "Результат",
+          "kind": "text"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "incidents",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "failure_type",
+          "header": "Тип поломки",
+          "kind": "text"
+        },
+        {
+          "key": "failure_date",
+          "header": "Дата отказа",
+          "kind": "date"
+        },
+        {
+          "key": "days_before",
+          "header": "История, дней",
+          "kind": "number"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "telemetry",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "timestamp",
+          "header": "Время, МСК",
+          "kind": "datetime"
+        },
+        {
+          "key": "parameter:F_out",
+          "header": "Частота, Гц",
+          "kind": "number"
+        },
+        {
+          "key": "parameter:Ia",
+          "header": "Ток фазы A, А",
+          "kind": "number"
+        },
+        {
+          "key": "parameter:Ib",
+          "header": "Ток фазы B, А",
+          "kind": "number"
+        },
+        {
+          "key": "parameter:Ic",
+          "header": "Ток фазы C, А",
+          "kind": "number"
+        },
+        {
+          "key": "parameter:Ped_load",
+          "header": "Загрузка ПЭД, %",
+          "kind": "number"
+        },
+        {
+          "key": "parameter:CosF",
+          "header": "cos φ, ",
+          "kind": "number"
+        },
+        {
+          "key": "parameter:R_izol",
+          "header": "Сопротивление изоляции, МОм",
+          "kind": "number"
+        },
+        {
+          "key": "parameter:Pump_intake_pressure_kgs",
+          "header": "Давление на приёме, кгс/см²",
+          "kind": "number"
+        },
+        {
+          "key": "parameter:Annulus_pressure",
+          "header": "Затрубное давление, кгс/см²",
+          "kind": "number"
+        },
+        {
+          "key": "parameter:Motor_winding_temperature",
+          "header": "Температура обмотки ПЭД, °C",
+          "kind": "number"
+        },
+        {
+          "key": "parameter:Vibration_X",
+          "header": "Вибрация X, ед. источника",
+          "kind": "number"
+        },
+        {
+          "key": "parameter:Vibration_Y",
+          "header": "Вибрация Y, ед. источника",
+          "kind": "number"
+        },
+        {
+          "key": "parameter:Vibration_Z",
+          "header": "Вибрация Z, ед. источника",
+          "kind": "number"
+        },
+        {
+          "key": "parameter:Flowrate for current day",
+          "header": "Суточный дебит, м³/сут",
+          "kind": "number"
+        },
+        {
+          "key": "quality",
+          "header": "Качество",
+          "kind": "text"
+        }
+      ],
+      "golden": []
+    },
+    {
+      "report_key": "audit",
+      "view": "default",
+      "schema_version": 1,
+      "columns": [
+        {
+          "key": "ts",
+          "header": "Время записи · пояс не задан",
+          "kind": "datetime"
+        },
+        {
+          "key": "actor",
+          "header": "Автор",
+          "kind": "text"
+        },
+        {
+          "key": "method",
+          "header": "Метод",
+          "kind": "text"
+        },
+        {
+          "key": "path",
+          "header": "Путь",
+          "kind": "text"
+        },
+        {
+          "key": "status_code",
+          "header": "Код ответа",
+          "kind": "number"
+        }
+      ],
+      "golden": []
+    }
+  ]
+}

@@ -1,9 +1,10 @@
-import {CopyTableSelectionButton} from '@/components/common/CopyTableSelectionButton';
+import {reportColumns,serverReport} from '@/lib/tableReport';
+import {ruleFindingsCaption} from '@/lib/overviewPresentation';
+import {connectionWindowLabel, CONNECTION_WINDOW_HELP} from '@/lib/connectionWindow';
 import {LocalEntityTable} from '@/components/common/LocalEntityTable';
-import type {EntityField} from '@/components/common/LocalEntityTable';
-import { Alert, App, Button, Card, Collapse, Descriptions, Dropdown, Modal, Select, Space, Tag, Typography } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import type {EntityField,EntityColumn} from '@/components/common/LocalEntityTable';
+import { Alert, Button, Card, Collapse, Descriptions,  Modal, Select, Space, Tag, Typography } from 'antd';
+import { useEffect, useMemo,  useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/auth/AuthProvider';
@@ -16,9 +17,7 @@ import { PageSpin } from '@/components/common/PageSpin';
 import { ExplainBars } from '@/components/ml/ExplainBars';
 import { ReviewPanel } from '@/components/telemetry/ReviewPanel';
 import { useMlRun } from '@/hooks/useMlRun';
-import {DownloadOutlined, MenuOutlined} from '@ant-design/icons';
-import {availableAlertRuns, createAlertWorkbook, normalizeResponsible, selectAlertRun} from '@/lib/alertExport';
-import type {TableQuery} from '@/lib/tableQuery';
+import {availableAlertRuns, normalizeResponsible, selectAlertRun} from '@/lib/alertExport';
 import {useTableState} from '@/hooks/useTableState';
 import {guardTablePage} from '@/lib/tableTransport';
 import { FAILURE_TYPE_RU } from '@/lib/labels';
@@ -35,7 +34,6 @@ const MODELS = [
 
 export function MlRiskPage() {
   const {can, canFull, privateBlocked, privateEpoch, capturePrivate} = useAuth();
-  const {message} = App.useApp();
   const [search] = useSearchParams();
   const rawRun = search.get('run_id');
   const selectedRun = rawRun !== null && /^[1-9]\d*$/.test(rawRun) && Number.isSafeInteger(Number(rawRun)) ? Number(rawRun) : undefined;
@@ -47,8 +45,6 @@ export function MlRiskPage() {
   const explainWell = detail?.context === contextKey && canRead ? detail.row : null;
   const setExplainWell = (row: MlDisplayWell | null) => setDetail(row ? {row, context:contextKey} : null);
   useEffect(() => {setDetail(null);}, [contextKey]);
-  const [exporting, setExporting] = useState(false);
-  const exportVersion = useRef('');
   const model = (MODELS.some(item => item.value === search.get('model')) ? search.get('model') : 'attention') as AlertModelFilter;
   const processing = (['new','acknowledged','confirmed','false_positive','inconclusive','unlinked'].includes(search.get('processing') ?? '') ? search.get('processing') : 'all') as AlertProcessingFilter;
   const runsQ = useQuery({enabled:canReadRuns, queryKey:['ml-alert-run-options',1000,privateEpoch],
@@ -59,19 +55,6 @@ export function MlRiskPage() {
   const cohort = data?.profile === 'cohort';
   const runOptions = availableAlertRuns(canReadRuns ? runsQ.data?.runs ?? [] : []);
   const dataError = invalidRun ? new Error('Некорректный номер расчёта') : !canRead ? new Error('Нет доступа к выбранному расчёту') : wellsQ.error;
-  const exportRows = async (rows: MlDisplayWell[], query: TableQuery) => {
-    if (!canRead || !can('risks.export') || !data || wellsQ.isFetching || dataError || !rows.length || exporting) return;
-    const ticket = capturePrivate(), version = exportVersion.current;
-    setExporting(true);
-    try {
-      const runId = data.profile === 'cohort' ? data.run_id : selectedRun;
-      const book = await createAlertWorkbook(rows,{runId,query,exportedAt:new Date().toISOString(),asOf:data.profile === 'cohort' ? data.as_of : null,metadata});
-      const XLSX = await import('xlsx');
-      if (!ticket.current() || version !== exportVersion.current) return;
-      XLSX.writeFile(book,`Тревоги_расчёт_${runId ?? 'последний'}.xlsx`);
-    } catch {if (ticket.current()) message.error('Не удалось создать Excel. Повторите выгрузку.');}
-    finally {if (ticket.current()) setExporting(false);}
-  };
   const metricsQ = useQuery({ queryKey: ['ml-metrics'], queryFn: mlApi.metrics, enabled: can('metrics.read') && !!data && !cohort && !privateBlocked });
   const { running, lastRun, start } = useMlRun(data ? (data.profile === 'cohort' ? 'cohort' : 'research') : undefined);
   const registry = useWells(false, false, 'all');
@@ -85,15 +68,16 @@ export function MlRiskPage() {
   const report = stage1?.metrics.report, perWell = stage1?.calibration?.per_well;
   const recall = perWell?.recall ?? report?.class_recall['1'];
   const precision = perWell?.precision ?? report?.class_precision['1'];
-  const exportContext = `${contextKey}:${search.toString()}:${wellsQ.dataUpdatedAt}:${wellsQ.isFetching}:${registry.dataUpdatedAt}:${registry.isFetching}:${!!dataError}:${can('risks.export')}`;
   const metadata = (row: MlDisplayWell) => row.metadata ?? (!cohort && row.app_well_id != null ? registryById.get(String(row.app_well_id)) : undefined);
-  const columns: ColumnsType<MlDisplayWell> = [
-    { title: 'Скважина', key: 'well', width: 165, render: (_, row) => row.app_well_id != null ? <Link to={`/wells/${row.app_well_id}${row.run_id != null ? `?run_id=${row.run_id}` : ''}`}>№ {metadata(row)?.well_number ?? '—'}<small className="pulse-cell-meta">ID Pulse {row.app_well_id}</small></Link> : 'Не сопоставлена' },
+  const columns: EntityColumn<MlDisplayWell>[] = [
+    { title: 'Скважина', key: 'well', filterKey:'number',sortKey:'number', width: 165, render: (_, row) => row.app_well_id != null ? <Link to={`/wells/${row.app_well_id}${row.run_id != null ? `?run_id=${row.run_id}` : ''}`}>№ {metadata(row)?.well_number ?? '—'}<small className="pulse-cell-meta">ID Pulse {row.app_well_id}</small></Link> : 'Не сопоставлена' },
+    {title:'ID Pulse',key:'id',filterKey:'id',sortKey:false,export:false,render:(_,row)=>row.app_well_id??'Не сопоставлена'},
     { title: 'Модель', key: 'model', width: 150, sorter: (a,b) => (a.risk ?? -1) - (b.risk ?? -1), render: (_,row) => <><span className={row.risk === null ? 'pulse-muted' : row.tier === 'alert' ? 'pulse-danger' : row.tier === 'watch' ? 'pulse-warning' : 'pulse-success'}>{cohortStatusLabel(row)}</span>{row.risk !== null && <small className="pulse-cell-meta">Риск {(row.risk * 100).toFixed(1)}%</small>}</> },
     { title: 'Обработка', key: 'processing', width: 145, render: (_,row) => row.alert_id != null && row.alert_status ? <Tag color={PROCESSING[row.alert_status]?.color ?? 'default'}>{PROCESSING[row.alert_status]?.label ?? 'Статус не передан'}</Tag> : <span className="pulse-muted">Нет записи обработки</span> },
-    { title: 'Основание / окно', key: 'reason', render: (_,row) => <>{row.rule_findings.length ? row.rule_findings.join(' · ') : row.risk === null ? row.reason_code ?? 'Нет оценки' : `${row.windows_fired ?? '—'} из ${row.windows_total ?? '—'} окон сработало`}<small className="pulse-cell-meta">{row.window_end ? formatSnapshotTime(row.window_end) : 'Дата окна не передана'}{row.data_ok === false ? ' · есть пропуски' : row.data_ok === null ? ' · полнота неизвестна' : ''}</small></> },
+    { title: 'Основание / окно', key: 'reason', filterKey:'window_end',sortKey:'window_end', render: (_,row) => <>{ruleFindingsCaption(row) && <small className="pulse-cell-meta">{ruleFindingsCaption(row)}</small>}{row.rule_findings.length ? row.rule_findings.join(' · ') : row.risk === null ? row.reason_code ?? 'Нет оценки' : `${row.windows_fired ?? '—'} из ${row.windows_total ?? '—'} окон сработало`}<small className="pulse-cell-meta">{row.window_end ? `Конец окна: ${formatSnapshotTime(row.window_end)}` : 'Граница окна не передана'} · {connectionWindowLabel(row.data_ok)}</small></> },
+    {title:'Основание',key:'reason-text',filterKey:'reason',sortKey:false,export:false,render:(_,row)=>row.rule_findings.join(' · ')||row.reason_code||'—'},
     { title: 'Ответственный за скважину', key: 'owner', width: 170, render: (_,row) => normalizeResponsible(metadata(row)?.responsible) ?? 'Не назначен' },
-    { title: 'Действия', key: 'action', width: 100, render: (_,row) => <Dropdown trigger={['click']} menu={{items:[{key:'review',label:row.alert_status === 'new' ? 'Проверить' : row.alert_status === 'acknowledged' ? 'Продолжить' : 'Открыть',onClick:()=>setExplainWell(row)}]}}><Button aria-label={`Действия скважины ${row.app_well_id ?? 'не сопоставлена'}`} icon={<MenuOutlined />} /></Dropdown> },
+
   ];
   const fields:EntityField<MlDisplayWell>[]=[
  {key:'id',label:'ID Pulse',column:'Скважина',kind:'pulseId',read:r=>r.app_well_id},
@@ -107,20 +91,15 @@ export function MlRiskPage() {
  ];
  const initialQuery={version:1 as const,sort:[],filters:[...(model==='all'?[]:[{field:'assessment',op:'in' as const,values:model==='attention'?[1,2]:[model==='alert'?2:model==='watch'?1:model==='normal'?0:null]}]),...(processing==='all'?[]:[{field:'processing',op:'in' as const,values:[processing==='unlinked'?null:processing]}])]};
   const tableState=useTableState('alerts',fields,initialQuery);
-  exportVersion.current = `${exportContext}:${JSON.stringify({query:tableState.query,page:tableState.page,pageSize:tableState.pageSize,cursors:tableState.cursors,revision:tableState.revision})}`;
   const tableLoading = canRead && !invalidRun && (wellsQ.isLoading || (!!data && !cohort && registry.isLoading));
   const tableError = dataError || (!cohort ? registry.error : undefined);
   const runControl = <label className="pulse-alert-run-field"><span>Расчёт</span><Select aria-label="Расчёт" value={selectedRun ?? 'latest'}
         disabled={!canReadRuns} loading={runsQ.isFetching} showSearch optionFilterProp="label"
         options={[{value:'latest',label:'Последний доступный'},...runOptions.map(run=>({value:run.id,label:`№ ${run.id} · ${formatSnapshotTime(run.finished_at ?? run.started_at)}`})) ,...(selectedRun && !runOptions.some(run=>run.id === selectedRun) ? [{value:selectedRun,label:`№ ${selectedRun}`}]:[])]}
         onChange={value=>{setExplainWell(null);tableState.resetForSearch(selectAlertRun(search,value === 'latest' ? undefined : Number(value)));}} /></label>;
-  const renderReportControls = (rows?: MlDisplayWell[], query?: TableQuery) => <div className="pulse-alert-report-controls">
+  const renderReportControls = () => <div className="pulse-alert-report-controls">
     {runControl}
-    {can('risks.export') && !privateBlocked ? <Button icon={<DownloadOutlined />} loading={exporting}
-      disabled={!data || !!tableError || wellsQ.isFetching || (!cohort && registry.isFetching) || !rows?.length}
-      onClick={()=>{if(rows && query) void exportRows(rows,query);}}>Экспорт в Excel</Button> : null}
-    {can('risks.read') ? <CopyTableSelectionButton getLink={tableState.selectionLink} /> : null}
-    {rows && !rows.length && data ? <span role="status" className="pulse-muted">Нет строк для экспорта по текущим фильтрам</span> : null}
+
   </div>;
   return <div className="pulse-stack pulse-monitoring-page pulse-monitoring-alerts">
     <div className="pulse-page-heading pulse-toolbar"><div><h1>Тревоги</h1><p>Оценка модели и статус обработки отображаются раздельно</p></div>{!privateBlocked && canFull('runs.start') && <Button type="primary" loading={running || wellsQ.data?.running || start.isPending} onClick={() => start.mutate()}>Запустить расчёт</Button>}</div>
@@ -129,15 +108,15 @@ export function MlRiskPage() {
     {canReadRuns && (runsQ.data?.runs.length ?? 0) >= 1000 ? <p className="pulse-monitoring-caption">Список ограничен последними 1000 расчётами текущей версии фонда.</p> : null}
     {(tableLoading || tableError) ? renderReportControls() : null}
     <Card className="pulse-monitoring-table-card"><PageSpin loading={tableLoading} error={tableError}>
-      <LocalEntityTable<MlDisplayWell> variant="alerts" renderControls={({rows,query}) => renderReportControls(rows,query)} onRefresh={()=>{void wellsQ.refetch();if(canReadRuns)void runsQ.refetch();if(!cohort && can('wells.read'))void registry.refetch();}} refreshing={wellsQ.isFetching||registry.isFetching} refreshDisabled={!canRead} tableKey="alerts" fields={fields} initialQuery={initialQuery} defaultSort={[{field:'assessment',direction:'desc'},{field:'window_end',direction:'desc'}]} rowKey={row=>row.app_well_id ?? row.well_id!} columns={[...columns.slice(0,1),{title:'НГДУ',render:(_,r)=>metadata(r)?.ngdu??'—'},{title:'Цех',render:(_,r)=>metadata(r)?.department??'—'},...columns.slice(1)]} dataSource={wells} scroll={{x:1080}} pagination={{pageSize:15,showSizeChanger:false,showTotal:total=>`Количество: ${total}`}} locale={{emptyText: <span className="pulse-muted">{model === 'attention' ? 'Тревог и наблюдений в выбранной выборке нет' : 'Нет доступных оценок по выбранным фильтрам'}</span>}} />
+      <LocalEntityTable<MlDisplayWell> shareSelection={canRead} exportSpec={serverReport('alerts',{...(data?.profile==='cohort'&&data.run_id!=null?{run_id:String(data.run_id)}:selectedRun?{run_id:String(selectedRun)}:{})},can('risks.export')&&!privateBlocked&&!tableError&&!wellsQ.isFetching)} rowActionLabel={row=>`Действия скважины ${row.app_well_id??'не сопоставлена'}`} rowActions={row=>[{key:'review',label:row.alert_status==='new'?'Проверить':row.alert_status==='acknowledged'?'Продолжить':'Открыть',onClick:()=>setExplainWell(row)}]} renderControls={() => renderReportControls()} onRefresh={()=>{void wellsQ.refetch();if(canReadRuns)void runsQ.refetch();if(!cohort && can('wells.read'))void registry.refetch();}} refreshing={wellsQ.isFetching||registry.isFetching} refreshDisabled={!canRead} tableKey="alerts" fields={fields} initialQuery={initialQuery} defaultSort={[{field:'assessment',direction:'desc'},{field:'window_end',direction:'desc'}]} rowKey={row=>row.app_well_id ?? row.well_id!} columns={reportColumns<MlDisplayWell>([...columns.slice(0,1),{title:'НГДУ',render:(_,r)=>metadata(r)?.ngdu??'—'},{title:'Цех',render:(_,r)=>metadata(r)?.department??'—'},...columns.slice(1)],[{key:'well',read:r=>r.app_well_id!=null?`№ ${metadata(r)?.well_number??'—'}\nID Pulse ${r.app_well_id}`:'Не сопоставлена'},{key:'ngdu',read:r=>String(metadata(r)?.ngdu??'—')},{key:'department',read:r=>String(metadata(r)?.department??'—')},false,{key:'model',read:r=>`${cohortStatusLabel(r)}${r.risk!==null?`\nРиск ${(r.risk*100).toFixed(1)}%`:''}`},{key:'processing',read:r=>r.alert_id!=null&&r.alert_status?PROCESSING[r.alert_status]?.label??'Статус не передан':'Нет записи обработки'},{key:'reason',read:r=>[ruleFindingsCaption(r),r.rule_findings.length?r.rule_findings.join(' · '):r.risk===null?r.reason_code??'Нет оценки':`${r.windows_fired??'—'} из ${r.windows_total??'—'} окон сработало`,`${r.window_end?`Конец окна: ${formatSnapshotTime(r.window_end)}`:'Граница окна не передана'} · ${connectionWindowLabel(r.data_ok)}`].filter(Boolean).join('\n')},false,{key:'owner',read:r=>normalizeResponsible(metadata(r)?.responsible)??'Не назначен'}])} dataSource={wells} scroll={{x:1080}} pagination={{pageSize:15,showSizeChanger:false,showTotal:total=>`Количество: ${total}`}} locale={{emptyText: <span className="pulse-muted">{model === 'attention' ? 'Тревог и наблюдений в выбранной выборке нет' : 'Нет доступных оценок по выбранным фильтрам'}</span>}} />
     </PageSpin>{wellsQ.isError && <Button onClick={()=>void wellsQ.refetch()}>Повторить</Button>}</Card>
     {canRead && !!data && can('metrics.read') && !cohort && <Collapse items={[{key:'metrics',label:'Метрики модели · историческая CV',children:<PageSpin loading={metricsQ.isLoading} error={metricsQ.error}><Descriptions column={{xs:1,md:2}} items={[{key:'model',label:'Модель',children:stage1?.name ?? '—'},{key:'recall',label:'Recall',children:recall == null ? '—' : `${(recall*100).toFixed(1)}%`},{key:'precision',label:'Precision',children:precision == null ? '—' : `${(precision*100).toFixed(1)}%`}]} /><p className="pulse-monitoring-caption">Историческая CV не является временной приёмкой и не подтверждает качество на текущем фонде.</p></PageSpin>}]} />}
     <Modal open={explainWell !== null} onCancel={()=>setExplainWell(null)} width={720} title={explainWell ? `Скважина · ID Pulse ${explainWell.app_well_id ?? 'не сопоставлена'}` : ''} footer={explainWell?.app_well_id != null ? <Link to={`/wells/${explainWell.app_well_id}${explainWell.run_id != null ? `?run_id=${explainWell.run_id}` : ''}`}><Button type="primary">Открыть карточку скважины</Button></Link> : null}>
       {explainWell && <div className="pulse-stack pulse-monitoring-review">
         {reviewPath !== null && <ReviewPanel key={reviewPath} path={reviewPath} />}
         <div><Typography.Text strong>{cohortStatusLabel(explainWell)}{explainWell.risk !== null ? ` · риск ${(explainWell.risk*100).toFixed(1)}%` : ''}</Typography.Text><p className="pulse-monitoring-caption">Сохранённый ярус и заключение технолога независимы.</p></div>
-        {explainWell.rule_findings.length > 0 && <Space wrap>{explainWell.rule_findings.map(finding=><Tag key={finding}>{finding}</Tag>)}</Space>}
-        {explainWell.data_ok === false && <Alert type="warning" showIcon message="В последнем окне есть пропуски" description="Ярус опирается на историю наблюдения. Полнота последнего окна не подтверждает текущую связь с установкой." />}
+        {explainWell.rule_findings.length > 0 && <div><Typography.Text type="secondary">{ruleFindingsCaption(explainWell)}</Typography.Text><Space wrap>{explainWell.rule_findings.map(finding=><Tag key={finding}>{finding}</Tag>)}</Space></div>}
+        <Alert type={explainWell.data_ok === false ? "warning" : "info"} showIcon message={connectionWindowLabel(explainWell.data_ok)} description={<>{explainWell.window_end ? `Окно заканчивается ${formatSnapshotTime(explainWell.window_end)}` : "Граница окна не передана"}. {CONNECTION_WINDOW_HELP}</>} />
         {explainWell.risk === null ? <Alert type="info" message={cohortStatusLabel(explainWell)} description={explainWell.reason_code} /> : <ExplainBars wellId={explainWell.well_id} contributions={explainWell.contributions} windowKind={explainWell.explanation_window_kind} windowEnd={explainWell.explanation_window_end} />}
         <Typography.Text type="secondary">Зарегистрированный исход по КРС: {explainWell.true_failure_type_name ? FAILURE_TYPE_RU[explainWell.true_failure_type_name] ?? explainWell.true_failure_type_name : 'Не передан'}{explainWell.true_failure_at ? ` · ${formatSnapshotTime(explainWell.true_failure_at)}` : ''}</Typography.Text>
       </div>}

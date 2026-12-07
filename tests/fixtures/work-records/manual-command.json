@@ -1,0 +1,40 @@
+{
+  "schema_version": "work-history-v1",
+  "rows": [
+    {
+      "row_key": "r",
+      "action": "create",
+      "intent": "apply_replacement",
+      "expected_revision": "0",
+      "well_id": "1",
+      "expected_well_revision": "1",
+      "source_namespace": "archive",
+      "source_record_key": "doc-1",
+      "equipment": {
+        "slot": "pump",
+        "old_model": null,
+        "old_serial": null,
+        "new_model": null,
+        "new_serial": null
+      },
+      "replacement": {
+        "row_key": "",
+        "well_id": "1",
+        "expected_well_revision": "1",
+        "expected_passport_revision": "1",
+        "slot": "pump",
+        "action": "replace",
+        "component_id": "1",
+        "installation_id": "1",
+        "linked_installation_id": null,
+        "change_reason": "",
+        "source_reference": null,
+        "model": "Новый"
+      },
+      "reason": "",
+      "kind": "replacement",
+      "completed_on": "2026-10-24",
+      "description": "Ремонт"
+    }
+  ]
+}

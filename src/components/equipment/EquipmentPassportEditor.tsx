@@ -36,7 +36,7 @@ export function EquipmentPassportEditor({row,original,linkedId,issues,busy,check
    <div className="passport-fields">
     {row.action!=='close'&&row.action!=='void'?slotAttributes(row.slot).map(key=>field(key,attributeLabels[key])):null}
     {dateFields}
-    <Form.Item label="Источник документа (необязательно)" htmlFor="passport-source_reference"><Input id="passport-source_reference" value={row.source_reference} maxLength={200} disabled={busy} onChange={event=>change('source_reference',event.target.value)}/></Form.Item>
+    <Form.Item label="Источник документа (необязательно)" htmlFor="passport-source_reference"><Input id="passport-source_reference" value={row.source_reference??''} maxLength={200} disabled={busy} onChange={event=>change('source_reference',event.target.value)}/></Form.Item>
     <Form.Item label={`Причина${row.action==='register'?' (необязательно)':' изменения'}`} htmlFor="passport-change_reason" help={issues.filter(issue=>issue.field==='change_reason').map(issue=>issue.message).join('; ')}><Input.TextArea id="passport-change_reason" value={row.change_reason} maxLength={500} disabled={busy} onChange={event=>change('change_reason',event.target.value)}/></Form.Item>
    </div>
    <p>Номинальные характеристики из паспорта. Единицы фиксированы. Неизвестные даты не определяют длительность.</p>

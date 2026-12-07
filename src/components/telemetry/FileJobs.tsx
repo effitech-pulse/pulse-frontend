@@ -1,3 +1,4 @@
+import {serverColumns,serverReport} from '@/lib/tableReport';
 import {ServerEntityTable} from '@/components/common/ServerEntityTable';
 import {getTablePage} from '@/api/table';
 import {Alert,Button,Card,Drawer,Empty,Space,Spin,Typography} from 'antd';
@@ -51,11 +52,11 @@ export function FileJobsHistory({wellId}:{wellId:string}){
  return <section className="pulse-stack" aria-label="Мои проверки файлов"><h2>Мои проверки файлов</h2>
   {capability.enabled?<>
    {auth.can('filechecks.run')&&<Link to={`/upload-check?well=${wellId}`}>Новая проверка синтетического файла</Link>}
-   <ServerEntityTable<FileJobStatus> tableKey={`file-jobs-${wellId}`} enabled={capability.enabled} read={(q,s)=>request(signal=>getTablePage(`/api/v1/wells/${wellId}/file-check-jobs`,q,signal),s)}
- fields={[{key:'created_at',label:'Проверка',kind:'datetime',read:r=>r.created_at},{key:'state',label:'Состояние',kind:'enum',options:Object.entries(fileJobStates).map(([value,label])=>({value,label})),read:r=>r.state},{key:'model_name',label:'Модель',kind:'text',read:r=>r.execution.model_name}]} rowKey="id" scroll={{x:620}} locale={{emptyText:<Empty description="У вас пока нет сохранённых проверок файлов"/>}} columns={[
+   <ServerEntityTable<FileJobStatus> shareSelection={capability.enabled} tableKey={`file-jobs-${wellId}`} exportSpec={serverReport('filejobs',{well_id:wellId},capability.enabled)} enabled={capability.enabled} read={(q,s)=>request(signal=>getTablePage(`/api/v1/wells/${wellId}/file-check-jobs`,q,signal),s)}
+ fields={[{key:'created_at',label:'Проверка',kind:'datetime',read:r=>r.created_at},{key:'state',label:'Состояние',kind:'enum',options:Object.entries(fileJobStates).map(([value,label])=>({value,label})),read:r=>r.state},{key:'model_name',label:'Модель',kind:'text',read:r=>r.execution.model_name}]} rowKey="id" scroll={{x:620}} locale={{emptyText:<Empty description="У вас пока нет сохранённых проверок файлов"/>}} columns={serverColumns<FileJobStatus>([
     {title:'Проверка',dataIndex:'created_at',render:(value,row)=><Button type="link" onClick={()=>{if(row.state==='succeeded'&&row.check_id)setCheck(row.check_id);else setSelected(row.id);}}>{new Date(value).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})} МСК</Button>},
     {title:'Состояние',dataIndex:'state',render:value=>fileJobStates[value]??'Состояние не передано'},{title:'Модель',render:(_,row)=>row.execution.model_name||'Не передана'},
-   ]}/>
+   ],['created_at', 'state', 'model_name'])}/>
   </>:<Typography.Text type="secondary">Сохранённая проверка файлов сейчас недоступна.</Typography.Text>}
   <Drawer title={`Проверка файла · ID Pulse ${wellId}`} open={!!job&&search.get('tab')==='checks'} onClose={close} destroyOnClose width={960}>{job&&<FileJobPanel key={`${wellId}/${job}`} well={wellId} job={job}/>}</Drawer>
  </section>;

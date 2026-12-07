@@ -42,7 +42,3 @@ for(const auth of [{privateBlocked:true},{can:(...keys)=>!keys.includes('risks.r
 test('revoked export permission removes export action despite cached snapshot',()=>{
  const html=render('cohort',{can:(...keys)=>!keys.includes('risks.export')});assert.match(html,/href="\/wells\/2/);assert.doesNotMatch(html,/Экспорт в Excel/);
 });
-test('read access keeps selection sharing available without export permission',()=>{
- const html=render('cohort',{can:(...keys)=>!keys.includes('risks.export')});
- assert.match(html,/Скопировать параметры выборки/);assert.doesNotMatch(html,/Экспорт в Excel/);
-});

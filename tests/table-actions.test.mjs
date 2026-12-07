@@ -11,16 +11,16 @@ function nodes(value,result=[]){if(!value||typeof value!=='object')return result
 const query={version:1,filters:[{field:'name',op:'contains',value:'A'}],sort:[{field:'name',direction:'desc'}]};
 const base={mode:'local',schema:{fields:[{key:'name',label:'Имя',kind:'text',read:r=>r.name}],rowId:r=>r.id,defaultSort:[]},rows:[],query,pagination:{page:3,pageSize:25,onPageChange:()=>{}},onQueryChange:()=>{}};
 function rendered(props={}){const tree=PulseTable({...base,columns:[{key:'name',title:'Имя'}],...props});return {tree,columns:nodes(tree).find(n=>n.type===antd.Table).props.columns};}
-function actions(columns){return nodes(columns.at(-1).children[0].title).filter(n=>n.type===antd.Button);}
-test('three stable actions occupy only the second header row, reuse explicit last service column and preserve body controls',()=>{
+function actions(columns){return nodes(columns[0].children[0].title).filter(n=>n.type===antd.Button);}
+test('three stable actions occupy only the second header row, use their own utility column and preserve membership/editor controls',()=>{
  const body=()=> 'OPEN';const {tree,columns}=rendered({columns:[{key:'name',title:'Имя'},{key:'actions',title:'Действия',width:96,render:body}]});
- assert.equal(rendered({columns:[{key:'name',title:'Имя'},{key:'actions',title:'Действия',width:'8%'}]}).columns.at(-1).width,120);
- assert.equal(columns.length,2);assert.equal(columns.at(-1).children[0].render,body);assert.ok(columns.at(-1).width>=120);
+ assert.equal(rendered({columns:[{key:'name',title:'Имя'},{key:'actions',title:'Действия',width:'8%'}]}).columns[0].width,120);
+ assert.equal(columns.length,3);assert.equal(columns[2].children[0].render,body);assert.ok(columns[0].width>=120);
  assert.deepEqual(actions(columns).map(n=>n.props['aria-label']),['Обновить','Сбросить сортировку','Сбросить фильтры']);
- assert.equal(nodes(columns.at(-1).title).filter(n=>n.type===antd.Button).length,0);
+ assert.equal(nodes(columns[0].title).filter(n=>n.type===antd.Button).length,0);
  assert.equal(nodes(tree).filter(n=>n.type===antd.Button&&n.props.children==='Сбросить фильтры').length,0);
- for(const cols of [[{key:'name',title:'Имя'}],[{key:'name',title:'Имя'},{key:'plain',title:''}],[{key:'actions',title:'Действия'},{key:'name',title:'Имя'}],[{key:'name',title:'Имя'},{key:'actions',title:'Действия',sortKey:'name'}],[{key:'name',title:'Имя'},{key:'actions',title:'Действия',filterKeys:['name']}]]){
-  const result=rendered({columns:cols}).columns;assert.equal(result.length,cols.length+1);assert.equal(result.at(-1).fixed,undefined);assert.equal(result.at(-1).children[0].render({}),null);assert.equal(actions(result).length,3);
+ for(const cols of [[{key:'name',title:'Имя'}],[{key:'name',title:'Имя'},{key:'plain',title:''}],[{key:'actions',title:'Действия'},{key:'name',title:'Имя'}],[{key:'name',title:'Имя'},{key:'actions',title:'Действия',sortKey:'name'}],[{key:'name',title:'Имя'},{key:'actions',title:'Действия',filterKey:'name'}]]){
+  const result=rendered({columns:cols}).columns;assert.equal(result.length,cols.length+1);assert.equal(result[0].fixed,undefined);assert.equal(result[0].children[0].render({}),null);assert.equal(actions(result).length,3);
  }
 });
 test('query reset actions notify the controlled owner once without a separate page callback; refresh guards stay independent',()=>{

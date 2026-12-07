@@ -1,3 +1,5 @@
+import type {Complication} from '@/api/types';
+import {reportColumns,localReport} from '@/lib/tableReport';
 import {EquipmentPassportPanel} from '@/components/equipment/EquipmentPassportPanel';
 import {LocalEntityTable} from '@/components/common/LocalEntityTable';
 import { Alert, Card, Col, Descriptions, Empty, Row, Tabs } from 'antd';
@@ -15,7 +17,7 @@ import { mlRiskRow, mlHistory, cohortStatusLabel } from '@/lib/mlSnapshot';
 import { mlApi } from '@/api/ml';
 import { ExplainBars } from '@/components/ml/ExplainBars';
 import { ManualChecks } from '@/components/telemetry/ManualChecks';
-import {WellHistoryPanel} from '@/components/wells/WellHistoryPanel';
+import {WellHistoryWorkspace} from '@/components/wells/WellHistoryWorkspace';
 import {useAuth} from '@/auth/AuthProvider';
 import {validPulseId} from '@/lib/fileJobs';
 import { TelemetryWorkspace } from '@/components/telemetry/TelemetryWorkspace';
@@ -159,7 +161,7 @@ export function WellDetailPage() {
           { key: 'telemetry', disabled:!can('telemetry.read'), label: 'Телеметрия', children: can('telemetry.read') && well.data ? <TelemetryWorkspace key={wellId} wellId={String(wellId)} /> : <PageSpin loading={well.isLoading} error={well.error}><span /></PageSpin> },
           { key: 'checks', disabled:!can('checks.read')&&!can('filechecks.read'), label: 'Проверки', children: <ManualChecks key={exactWellId} wellId={exactWellId} periodEnabled={Number(wellId)>0} /> },
           { key: 'failures', disabled:!can('incidents.read'), label: 'Отказы', children: <IncidentsTab wellId={wellId} /> },
-          { key: 'history', disabled:!can('wells.history.read'), label: 'История', children: <WellHistoryPanel wellId={wellId} /> },
+          { key: 'history', disabled:!(can('wells.history.read')||can('work_records.read')), label: 'История', children: <WellHistoryWorkspace key={exactWellId} wellId={exactWellId} /> },
           { key: 'equipment', disabled:!can('equipment_passports.read'), label: 'Оборудование', children: <EquipmentPassportPanel key={exactWellId} wellId={exactWellId} /> },
           { key: 'details', label: 'Сведения', children: (
             <div className="pulse-stack">
@@ -184,15 +186,15 @@ export function WellDetailPage() {
               <Row gutter={16}>
                 <Col xs={24}>
                   <Card title="Осложнения">
-                    <PageSpin loading={complications.isLoading} error={complications.error}>
-                      <LocalEntityTable onRefresh={()=>void complications.refetch()} refreshing={complications.isFetching} refreshDisabled={!can('risks.read')||Number(wellId)<=0} tableKey={`complications-${wellId}`} fields={[
+                    <PageSpin keepReport={can('risks.read')} loading={complications.isLoading} error={complications.error}>
+                      <LocalEntityTable loading={complications.isLoading} reportError={(complications.error)?'Не удалось загрузить данные':undefined} shareSelection={can('risks.read')} onRefresh={()=>void complications.refetch()} refreshing={complications.isFetching} refreshDisabled={!can('risks.read')||Number(wellId)<=0} tableKey={`complications-${wellId}`} exportSpec={localReport('complications',complications.data??[],can('risks.read'),'default',{well_id:String(wellId)})} fields={[
  {key:'code',label:'Код',kind:'text',read:r=>r.code},{key:'name',label:'Название',kind:'text',read:r=>r.name},{key:'category',label:'Категория',kind:'enum',read:r=>r.category}]} defaultSort={[{field:'code',direction:'asc'}]}
                         rowKey="id"
-                        columns={[
+                        columns={reportColumns<Complication>([
                           { title: 'Код', dataIndex: 'code', key: 'code' },
                           { title: 'Название', dataIndex: 'name', key: 'name' },
                           { title: 'Категория', dataIndex: 'category', key: 'category' },
-                        ]}
+                        ],[{key:'code',read:r=>r.code},{key:'name',read:r=>r.name},{key:'category',read:r=>r.category}])}
                         dataSource={complications.data ?? []}
                         size="small"
                         pagination={false}
