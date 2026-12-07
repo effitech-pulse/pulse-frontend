@@ -1,7 +1,7 @@
+import {PulseTable,type PulseColumn} from '@/components/common/PulseTable';
 import {useAuth} from '@/auth/AuthProvider';
-import { App, Button, Input, Modal, Select, Space, Table, Tag, Typography, Upload } from 'antd';
+import { App, Button, Input, Modal, Select, Space, Tag, Typography, Upload } from 'antd';
 import { DeleteOutlined, InboxOutlined } from '@ant-design/icons';
-import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { wellsApi } from '@/api/wells';
@@ -37,9 +37,11 @@ export function WellImportModal({
   const [parsed, setParsed] = useState<ParsedSheet | null>(null);
   const [mapping, setMapping] = useState<ColumnMapping>({});
   const [rows, setRows] = useState<PreviewRow[]>([]);
+  const [page, setPage] = useState(1);
   const [committing, setCommitting] = useState(false);
 
   const reset = () => {
+    setPage(1);
     setParsed(null);
     setMapping({});
     setRows([]);
@@ -62,6 +64,7 @@ export function WellImportModal({
       const m = autoMap(parsedSheet.columns);
       setParsed(parsedSheet);
       setMapping(m);
+      setPage(1);
       setRows(buildPreview(parsedSheet, m));
     } catch {
       message.error('Не удалось прочитать файл Excel');
@@ -77,6 +80,7 @@ export function WellImportModal({
   const remap = (key: CanonicalKey, col?: string) => {
     const m: ColumnMapping = { ...mapping, [key]: col };
     setMapping(m);
+    setPage(1);
     if (parsed) setRows(buildPreview(parsed, m));
   };
 
@@ -119,6 +123,7 @@ export function WellImportModal({
 
   const editColumn = (field: CanonicalKey) => ({
     title: CANONICAL_FIELDS.find(f=>f.key===field)?.label ?? field,
+    key: field,
     dataIndex: field,
     render: (_: unknown, r: PreviewRow) => (
       <Input
@@ -130,7 +135,7 @@ export function WellImportModal({
     ),
   });
 
-  const columns: ColumnsType<PreviewRow> = [
+  const columns: PulseColumn<PreviewRow>[] = [
     ...EDITABLE.map(editColumn),
     {
       title: 'Статус',
@@ -213,12 +218,12 @@ export function WellImportModal({
               Загрузить другой файл
             </Button>
           </div>
-          <Table
+          <PulseTable mode="static"
             rowKey="key"
             size="small"
             columns={columns}
-            dataSource={rows}
-            pagination={{ pageSize: 8 }}
+            rows={rows}
+            pagination={{page,pageSize:8,onPageChange:setPage,showSizeChanger:false}}
             scroll={{ y: 320 }}
           />
         </>

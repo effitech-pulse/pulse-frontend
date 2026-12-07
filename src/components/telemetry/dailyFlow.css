@@ -11,7 +11,7 @@
 .daily-mode { margin-bottom:16px; }
 .daily-mode .ant-radio-button-wrapper:first-child { width:140px; }
 .daily-mode .ant-radio-button-wrapper:last-child { width:186px; }
-.daily-flow .ant-btn { min-height:44px; height:auto; white-space:normal; border-color:var(--pulse-muted); }
+.daily-controls .ant-btn { min-height:44px; height:auto; white-space:normal; border-color:var(--pulse-muted); }
 .daily-controls>.ant-btn { width:154px; }
 .daily-dates { min-width:184px; }
 .daily-small { font-size:12px; line-height:17px; color:var(--pulse-ink); }
@@ -33,13 +33,9 @@
 .daily-chart-output { min-height:24px; font-size:12px; line-height:17px; margin:4px 0; }
 .daily-days { min-width:0; }
 .daily-days>p { margin-top:8px; }
-.daily-table-region { max-height:310px; overflow:auto; margin-top:12px; background:var(--pulse-surface); }
-.daily-table { border-collapse:separate; border-spacing:0; width:100%; min-width:780px; font-size:14px; line-height:20px; }
-.daily-table th,.daily-table td { padding:12px; height:46px; box-sizing:border-box; text-align:right; border-bottom:1px solid var(--pulse-border); white-space:nowrap; font-weight:400; }
-.daily-table thead th { position:sticky; top:0; z-index:1; height:54px; background:var(--pulse-canvas); font-weight:500; font-size:12px; }
-.daily-table th:first-child,.daily-table td:last-child,.daily-table th:last-child { text-align:left; }
+.daily-table-region { min-width:0; margin-top:12px; }
 .daily-scroll-hint { display:none; }
-.daily-flow :focus-visible,.daily-mode :focus-visible { outline:2px solid var(--pulse-blue); outline-offset:2px; }
+.daily-controls :focus-visible,.daily-chart:focus-visible,.daily-table-region:focus-visible,.daily-mode :focus-visible { outline:2px solid var(--pulse-blue); outline-offset:2px; }
 @media(max-width:600px) {
  .daily-flow h2 { font-size:16px; line-height:22px; }
  .daily-heading { flex-direction:column; align-items:flex-start; gap:8px; }

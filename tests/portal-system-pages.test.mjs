@@ -107,10 +107,16 @@ test('safe directory zero-permission list uses safe profile links without admini
  assert.match(html,/href="\/users\/23"/);assert.match(html,/Безопасный коллега/);assert.doesNotMatch(html,/PRIVATE_LOGIN|PRIVATE_LAST_LOGIN|users.update|777|Настроить/);
 });
 
-test('employee profile back navigation is a single labelled link in the profile heading',()=>{
+test('employee profile back navigation is a single semantic link across its whole button-sized target',()=>{
  const html=profileHtml();
- assert.doesNotMatch(html,/<button[^>]*user-back/);
- assert.match(html,/<div class="pulse-page-heading"><a[^>]*class="employee-back-link"[^>]*href="\/users"[^>]*><span aria-hidden="true">←<\/span><span>Все сотрудники<\/span><\/a><h1/);
+ const backLinks=[...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].filter(([,attributes])=>/\bhref="\/users"/.test(attributes));
+ assert.equal(backLinks.length,1,'Back navigation must be a single link to the directory');
+ const content=backLinks[0][2];
+ assert.equal(content.replace(/<[^>]*>/g,'').trim(),'Все сотрудники');
+ assert.doesNotMatch(content,/<(?:button|a)\b/,'The link must not contain another interactive control');
+ const icons=[...content.matchAll(/<[^>]+\brole="img"[^>]*>/g)];
+ assert.ok(icons.length>0,'Back navigation includes a directional icon');
+ for(const [icon] of icons)assert.match(icon,/\baria-hidden="true"/,'Directional icons must be decorative');
 });
 test('mobile directory preserves safe manager name, link and inactive status',()=>{
  const {PeoplePage}=load('../src/pages/PeoplePage.tsx',{'@/api/people':{peopleApi:{list:()=>{throw Error('Unexpected network');}}},'@/auth/AuthProvider':{useAuth:()=>directoryAuth()},'@/components/access/UsersPanel':{AccessError:()=>null}});
@@ -126,8 +132,16 @@ test('published managed personal fields do not expand safe colleague table expor
  let captured;
  const {PeoplePage}=load('../src/pages/PeoplePage.tsx',{'@/auth/AuthProvider':{useAuth:()=>({...directoryAuth(),can:()=>false})},'@/components/common/ServerEntityTable':{ServerEntityTable:props=>{captured=props;return null;}}});
  render(PeoplePage,client());assert.equal(captured.exportSpec.reportKey,'people');
- assert.deepEqual(captured.columns.map(c=>c.export.key),['name','job_title','workplace','manager','active']);
+ // Split workplace fields are visual/filter columns, explicitly outside the
+ // existing safe export projection. Missing descriptors must still fail.
+ assert.ok(captured.columns.every(column=>column.export!==undefined));
+ const splitKeys=['workplace_division','workplace_department','workplace_ngdu','workplace_cdng'];
+ const splitColumns=captured.columns.filter(column=>splitKeys.includes(column.key));
+ assert.deepEqual(splitColumns.map(column=>column.key),splitKeys);
+ for(const column of splitColumns){assert.equal(column.export,false);assert.equal(column.sortKey,false);}
+ const exportColumns=captured.columns.filter(column=>column.export!==false);
+ assert.deepEqual(exportColumns.map(column=>column.export.key),['name','job_title','workplace','manager','active']);
  const sensitive={...colleague,first_name:'PRIVATE_FIRST',last_name:'PRIVATE_LAST',middle_name:'PRIVATE_MIDDLE',birth_date:'PRIVATE_BIRTH',profile:{birth_date:'PRIVATE_NESTED_BIRTH'}};
- const cells=captured.columns.map(c=>c.export.read(sensitive));assert.doesNotMatch(JSON.stringify(cells),/PRIVATE_/);
+ const cells=exportColumns.map(column=>column.export.read(sensitive));assert.doesNotMatch(JSON.stringify(cells),/PRIVATE_/);
  assert.equal(captured.rowActions(sensitive)[0].href,'/users/23');
 });

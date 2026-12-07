@@ -1,5 +1,13 @@
 # Дизайн и передача рабочего интерфейса Pulse
 
+## Обзор: раскрываемые сведения о расчёте · 30.10.2026
+
+Пользователь согласовал перенос нижней cohort-карточки в native details под целиком сохранённым notice у даты. Закрыто по умолчанию; summary «Сведения о расчёте» имеет цель44px, прозрачный фон, изменение цвета при hover и focus outline. Все прежние5 абзацев и ссылка «История расчётов» остаются внутри. Раскрытие в потоке до метрик/таблицы; закрытие не прячет notice с running/newer-error/no-scored/provenance. Research две карточки и fallback не меняются. Данные/query/API/export/start/права прежние. Drift остаётся отображением lastRun, его связь со snapshot не расширяется этой UI-правкой. Source и browser/runtime приёмка отражаются во внешней задаче REPORT-DETAILS-20261030. Последующее уточнение REPORT-INFO-20261030: открытый body получил синий информационный фон color-mix(blue6%,surface), границу1px color-mix(blue25%,border), radius4, padding16 и margin-top8; Light/Dark используют semantic tokens. Текст/summary/notice/данные прежние.
+
+## Унификация таблиц данных · 30.10.2026
+
+Пользователь поручил привести все таблицы данных к одному компоненту и отложить новые элементы. Принят [единый контракт PulseTable](tables-2026-10-24.md#единый-рендерер-таблиц-данных--уточнение-30102026): общий44px skin, singleton поля, сохранение local/server/export/private semantics и статическое представление подготовленных строк. Текущие Figma-источники сохраняются; новая live Figma-композиция не создавалась. Проверка реализации:572/572 теста, TypeScript/lint и Vite build PASS; независимое review без открытых замечаний. CUA: реальные компоненты с синтетическими данными, Light/Dark,390/640/1024/1280px, три родительских layout,44px controls; nullable int64/null, enum typed values/+N, remote search/load/retry, Summary details и Daily30 строк/CSV31 строка. Полная production/API-матрица и WCAG-аудит не заявляются. Runtime-публикация фиксируется отдельно во внешней задаче TABLE-UNIFY-20261030.
+
 ## Навигация и меню профиля · 28.10.2026
 
 Figma `km4tIbp3LnMTRrV6yi6Qho`, [source1246:6841](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1246-6841), trigger1246:6775/popup1246:6821, component sets1248:6950/1248:6951. Expanded Light1246:6918/Dark1246:7174, header1246:7011/1246:7267, mobile3901246:7064/1246:7320. Изменены только новые scoped source.

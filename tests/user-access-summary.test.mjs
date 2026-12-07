@@ -57,10 +57,13 @@ test('generated permission labels preserve every resource base and distinguish a
 test('saved modal renders one semantic row per permission key, flat source rows and native details preserving original metadata',()=>{
  const h=harness();let nodes=h.render({catalog:[...catalog,{key:'wells.read',name:'Скважины · read',description:'Исходное описание',action:'read',resource:'wells'}]});
  nodes.find(n=>n.type==='Button'&&n.props.children==='Все доступы пользователя').props.onClick();nodes=h.render({catalog:[...catalog,{key:'wells.read',name:'Скважины · read',description:'Исходное описание',action:'read',resource:'wells'}]});
- assert.equal(nodes.filter(n=>n.type==='table').length,1);assert.deepEqual(nodes.filter(n=>n.type==='th').map(n=>n.props.children),['Доступ','Источник']);
- const rows=nodes.find(n=>n.type==='tbody').props.children;assert.equal(rows.length,2);
- const details=nodes.filter(n=>n.type==='details');assert.equal(details.length,2);assert.ok(details.every(n=>n.props.open===undefined));
- assert.deepEqual(nodes.filter(n=>n.type==='summary').map(n=>n.props.children[1].props.children),['Скважины · Просмотр','unknown.feature']);
+ const table=nodes.find(n=>n.props.mode==='static');assert.ok(table);assert.equal(table.props.rowKey,'key');assert.equal(table.props.pagination,false);assert.equal(table.props.exportSpec,undefined);
+ assert.deepEqual(table.props.columns.map(c=>c.title),['Доступ','Источник']);
+ assert.equal(table.props.rows.length,2);assert.deepEqual(table.props.rows.map(r=>r.key),['wells.read','unknown.feature']);
+ const cells=table.props.rows.flatMap(row=>table.props.columns.map(column=>column.render(null,row)));
+ const details=cells.filter(n=>n.type==='details');assert.equal(details.length,2);assert.ok(details.every(n=>n.props.open===undefined));
+ assert.deepEqual(details.map(n=>n.props.children[0].props.children[1].props.children),['Скважины · Просмотр','unknown.feature']);
  assert.ok(JSON.stringify(details[0]).includes('wells.read'));assert.ok(JSON.stringify(details[0]).includes('Скважины · read'));assert.ok(JSON.stringify(details[0]).includes('Исходное описание'));
- assert.ok(rows.every(row=>row.props.children[1].props.children?.type!=='ul'));
+ assert.ok(cells.every(n=>n.type!=='ul'));assert.ok(JSON.stringify(cells).includes('Группа «Смена» → роль «Групповая роль»'));
+
 });

@@ -68,10 +68,14 @@ export function UsersPanel({ open }: {
 }) {
     const { can, principal } = useAuth();
     return <><div className="access-toolbar">{can('users.create')?<Button type="primary" onClick={()=>open(null)}>Добавить пользователя</Button>:null}</div><Card className="access-list-card"><ServerEntityTable<Account> tableKey="users" exportSpec={serverReport('access-users')} rowActionLabel={u=>`Действия: ${u.name}`} rowActions={u=>can('users.update')?[{key:'configure',label:'Настроить',onClick:()=>open(u.access_id!)}]:[]} fields={accountFields()} enabled={can('users.read')} rowKey={u=>u.access_id!} scroll={{x:900}} read={(q,signal)=>getTablePage('/api/v1/auth/users',q,signal,{access_version:1})} columns={serverColumns<Account>([
-                { title: 'Пользователь', width: '26%', render: (_, u) => <div><Link className="employee-name-link" to={`/users/${encodeURIComponent(u.access_id!)}`}><span>{u.name}{u.access_id === principal?.access_id ? ' · вы' : ''}<span className="pulse-cell-meta">{u.login}</span></span></Link></div> },
-                { title: 'Роли и группы', width: '23%', render: (_, u) => <>{u.roles?.map(r => r.name).join(', ') || 'Роли не назначены'}<span className="pulse-cell-meta">{u.groups?.map(g => `Группа «${g.name}»`).join(', ') || (u.direct_roles?.length ? 'Назначены напрямую' : '')}</span></> },
-                { title: 'Подразделение', width: '23%', render: (_, u) => organizationLabel(u.organization_scope, u.legacy_scope) },
-                { title: 'Статус', width: '12%', render: (_, u) => u.active ? 'Активен' : 'Отключён' }],['user', 'roles', 'organization', 'status'])}/></Card></>;
+                { title: 'Пользователь', filterKey:'name',sortKey:'name', width: '26%', render: (_, u) => <div><Link className="employee-name-link" to={`/users/${encodeURIComponent(u.access_id!)}`}><span>{u.name}{u.access_id === principal?.access_id ? ' · вы' : ''}<span className="pulse-cell-meta">{u.login}</span></span></Link></div> },
+                {title:'Логин',key:'login',filterKey:'login',sortKey:false,render:(_,u)=>u.login},
+                { title: 'Роли и группы',filterKey:'role_ids',sortKey:'role_ids', width: '23%', render: (_, u) => <>{u.roles?.map(r => r.name).join(', ') || 'Роли не назначены'}<span className="pulse-cell-meta">{u.groups?.map(g => `Группа «${g.name}»`).join(', ') || (u.direct_roles?.length ? 'Назначены напрямую' : '')}</span></> },
+                {title:'Группы',key:'group_ids',filterKey:'group_ids',sortKey:false,render:(_,u)=>u.groups?.map(g=>g.name).join(', ')||'Группы не назначены'},
+                { title: 'Подразделение',filterKey:'organization_kind',sortKey:'organization_kind', width: '23%', render: (_, u) => organizationLabel(u.organization_scope, u.legacy_scope) },
+                {title:'НГДУ',key:'ngdu_id',filterKey:'ngdu_id',sortKey:false,render:(_,u)=>u.organization_scope?.ngdu_id??'Не назначено'},
+                {title:'Цех',key:'department_id',filterKey:'department_id',sortKey:false,render:(_,u)=>u.organization_scope?.department_id??'Не назначено'},
+                { title: 'Статус', width: '12%', render: (_, u) => u.active ? 'Активен' : 'Отключён' }],['user', false, 'roles', false, 'organization', false, false, 'status'])}/></Card></>;
 }
 /** Paginated selectors preserve selected values absent from the currently searched page. */
 export function AssignmentSelector({ kind, value, onChange, disabled, labels = {} }: {
