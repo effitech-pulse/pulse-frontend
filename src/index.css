@@ -365,3 +365,6 @@ img.app-brand-mark { width: 28px; height: 28px; flex-shrink: 0; }
  .app-mobile-brand {display:block;color:var(--pulse-muted);font-size:12px;}
  .app-main {width:100%;}
 }
+.observation-item { display: grid; gap: 4px; justify-items: start; padding-bottom: 12px; border-bottom: 1px solid var(--pulse-border); }
+.observation-draft { display: grid; gap: 10px; justify-items: start; padding: 16px; border: 1px solid var(--pulse-border); border-radius: 8px; max-width: 560px; }
+.observation-draft > .ant-select, .observation-draft > textarea { width: 100%; }

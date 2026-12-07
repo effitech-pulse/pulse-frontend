@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Measurement } from '@/api/integrations';
 import {telemetryTimeKey} from '@/lib/telemetryTime';
+import type {ChartBand} from '@/lib/observationLabels';
 import { channels, normalizedValue } from '@/lib/telemetry';
 
 export type ZoomRange = [number, number];
@@ -9,6 +10,11 @@ interface Props {
   zoom: ZoomRange; onZoom: (v: ZoomRange) => void; cursor: number | null; onCursor: (v: number | null) => void;
   timeBounds?:[string,string];
   highlightedRange?: ZoomRange;
+  /** Сохранённые метки поверх кривых. */
+  bands?: ChartBand[];
+  onBand?: (id: string) => void;
+  /** Если задан, перетаскивание выделяет участок вместо изменения масштаба. */
+  onSelect?: (v: ZoomRange) => void;
   channelMetadata?: Record<string,{label:string;unit:string}>;
   sharedBounds?: Record<string, [number, number]>;
   fixedBounds?: Record<string, [number, number]>;
@@ -16,7 +22,7 @@ interface Props {
 export const seriesColors = ['var(--series-blue)', 'var(--series-amber)', 'var(--series-green)', '#ba4e98', '#8c82ed', '#36a9b0'];
 
 /** SVG-график: причинные исходные значения, разрывы, общий курсор и масштаб. */
-export function TelemetryChart({ points, selected, normalized, dual, elapsed, zoom, onZoom, cursor, onCursor, sharedBounds, fixedBounds, channelMetadata, timeBounds, highlightedRange }: Props) {
+export function TelemetryChart({ points, selected, normalized, dual, elapsed, zoom, onZoom, cursor, onCursor, sharedBounds, fixedBounds, channelMetadata, timeBounds, highlightedRange, bands, onBand, onSelect }: Props) {
   const host = useRef<HTMLDivElement>(null); const [width, setWidth] = useState(800); const [drag, setDrag] = useState<number | null>(null);
   const clip = useId().replace(/:/g, '');
   useEffect(() => { const node = host.current; if (!node) return; const o = new ResizeObserver(entries => setWidth(Math.max(280, entries[0].contentRect.width))); o.observe(node); return () => o.disconnect(); }, []);
@@ -60,11 +66,16 @@ export function TelemetryChart({ points, selected, normalized, dual, elapsed, zo
     {visible.length > 0 && <svg width="100%" height={h} viewBox={`0 0 ${width} ${h}`} role="img" aria-label={selected.map(k => channelMetadata?.[k]?.label ?? channels.find(c => c.key === k)?.label ?? k).join(', ')}
       onPointerMove={e => onCursor(locate(e.clientX))} onPointerLeave={() => { if (drag === null) onCursor(null); }}
       onPointerDown={e => { if (e.button !== 0) return; setDrag(locate(e.clientX)); e.currentTarget.setPointerCapture(e.pointerId); }}
-      onPointerUp={e => { if (drag !== null) { const at = locate(e.clientX); if (Math.abs(at - drag) > .004) onZoom([Math.min(at, drag), Math.max(at, drag)]); } setDrag(null); }} onPointerCancel={() => setDrag(null)} onDoubleClick={() => onZoom([0, 1])}>
+      onPointerUp={e => { if (drag !== null) { const at = locate(e.clientX); if (Math.abs(at - drag) > .004) (onSelect ?? onZoom)([Math.min(at, drag), Math.max(at, drag)]);
+        else { const hit = bands?.filter(b => at >= b.range[0] && at <= b.range[1]).sort((a, b) => a.range[1] - a.range[0] - (b.range[1] - b.range[0]))[0]; if (hit) onBand?.(hit.id); } } setDrag(null); }} onPointerCancel={() => setDrag(null)} onDoubleClick={() => onZoom([0, 1])}>
       <defs><clipPath id={clip}><rect x={left} y={top} width={Math.max(1, right - left)} height={bottom - top} /></clipPath></defs>
       {[0, .5, 1].map(t => <g key={t}><line x1={left} x2={right} y1={top + t * (bottom - top)} y2={top + t * (bottom - top)} className="chart-grid" />{units.slice(0, dual ? 2 : 1).map((u, i) => <text key={u} x={i ? right + 6 : left - 6} y={top + t * (bottom - top) + 4} textAnchor={i ? 'start' : 'end'} className="chart-label">{(ranges[u][1] - t * (ranges[u][1] - ranges[u][0])).toLocaleString('ru', { maximumFractionDigits: 1 })}</text>)}</g>)}
       {units.slice(0, dual ? 2 : 1).map((u, i) => <text key={u} x={i ? right : left} y={12} textAnchor={i ? 'end' : 'start'} className="chart-label">{u}</text>)}
       {(width<480?[0,.5,1]:[0, .33, .66, 1]).map(t => <text key={t} x={left + t * (right - left)} y={265} textAnchor={t === 0 ? 'start' : t === 1 ? 'end' : 'middle'} className="chart-label">{elapsed ? `${((zoom[0] + t * (zoom[1] - zoom[0])) * duration / 3600000).toFixed(1)} ч` : new Date(start + (zoom[0] + t * (zoom[1] - zoom[0])) * duration).toLocaleString('ru', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' })}</text>)}
+      {bands?.length ? <g clipPath={`url(#${clip})`}>{bands.map((band, index) => <g key={band.id}>
+        <rect x={x(band.range[0])} y={top} width={Math.max(2, x(band.range[1]) - x(band.range[0]))} height={bottom - top} fill={band.color} fillOpacity={.1} stroke={band.color} strokeOpacity={.5} strokeDasharray={band.tentative ? '4 3' : undefined}><title>{band.label}{band.tentative ? ' · предположительно' : ''}</title></rect>
+        <text x={Math.max(left, x(band.range[0])) + 4} y={top + 13 + (index % 3) * 13} className="chart-label" style={{ fill: band.color }}>{band.label}</text>
+      </g>)}</g> : null}
       {highlightedRange ? <g clipPath={`url(#${clip})`}><rect
         x={x(highlightedRange[0])} y={top}
         width={Math.max(0, x(highlightedRange[1])-x(highlightedRange[0]))}

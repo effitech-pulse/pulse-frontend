@@ -99,7 +99,15 @@ export interface Observation {
   comment: string;
   author_id: string;
   recorded_at: string;
+  label?: string;
+  confidence?: "sure" | "tentative";
+  supersedes_id?: string;
+  superseded_by?: string;
+  withdrawn_at?: string;
 }
+export type ObservationInput = Omit<Observation, "observation_id" | "author_id" | "recorded_at" | "superseded_by" | "withdrawn_at"> & {
+  request_id: string;
+};
 const root = "/api/v1/operating-reports/deviations";
 export const deviationApi = {
   savePair: async (input: DeviationPair) =>
@@ -165,9 +173,7 @@ export const deviationApi = {
       )
     ).data,
   observe: async (
-    input: Omit<Observation, "observation_id" | "author_id" | "recorded_at"> & {
-      request_id: string;
-    },
+    input: ObservationInput,
     signal?: AbortSignal,
   ) =>
     (
@@ -175,6 +181,12 @@ export const deviationApi = {
         "/api/v1/telemetry/observations",
         input,
         { signal },
+      )
+    ).data,
+  withdrawObservation: async (observation_id: string) =>
+    (
+      await apiClient.post<Observation>(
+        "/api/v1/telemetry/observations/" + encodeURIComponent(observation_id) + "/withdraw",
       )
     ).data,
   linkObservation: async (
