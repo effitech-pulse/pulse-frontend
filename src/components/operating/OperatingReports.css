@@ -66,3 +66,11 @@
 .source-field-filter-tag {max-width:100%;display:inline-flex;align-items:center;gap:4px;white-space:normal;overflow-wrap:anywhere;}
 .source-field-filter-tag>span:first-child {min-width:0;}
 .source-field-filter-tag>.ant-btn {flex:none;}
+
+.operating-report-nav {display:flex;flex-wrap:wrap;gap:4px 16px;margin-block-end:16px;border-bottom:1px solid var(--pulse-border);}
+.operating-report-nav a {display:inline-flex;align-items:center;min-height:44px;padding:0 6px;border-bottom:2px solid transparent;color:var(--pulse-ink);}
+.operating-report-nav a[aria-current="page"] {border-color:var(--pulse-blue);color:var(--pulse-blue);font-weight:500;}
+.source-fields-main {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%, 220px),1fr));gap:12px;}
+.source-fields-advanced {border-top:1px solid var(--pulse-border);}
+.source-fields-advanced summary {cursor:pointer;padding:12px 0;font-weight:500;}
+.source-fields-advanced .operating-controls + .operating-controls {margin-top:12px;}

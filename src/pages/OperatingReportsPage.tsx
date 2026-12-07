@@ -1,5 +1,5 @@
 import {ShortfallReport} from '@/components/operating/ShortfallReport';
-import {deviationFundLink, deviationFundLinkProblem} from "@/lib/deviationSelection";
+import {deviationFundLink} from "@/lib/deviationSelection";
 import {operatingSelectionJSON} from '@/lib/operatingSelectionLimits';
 import {useSourceFields} from '@/hooks/useSourceFields';
 import {SourceFieldsControls} from '@/components/operating/SourceFieldsControls';
@@ -46,7 +46,7 @@ export function OperatingReportsRoute() {
  const shortfall=view==='shortfall',deviations=view==='deviations';
  const canShortfall=auth.can('wells.read','telemetry.read'),canOperating=auth.can('operating_reports.read');
  if(auth.privateBlocked||!(shortfall?canShortfall:canOperating))return <Result status="403" title="Эксплуатация недоступна"/>;
- return <><nav className="operating-controls" aria-label="Вид отчёта">{canOperating?<><Link to="/operating-reports">Состояния эксплуатации</Link><Link to="/operating-reports?view=deviations">Отклонения от уставок</Link></>:null}{canShortfall?<Link to="/operating-reports?view=shortfall" aria-current={shortfall?'page':undefined}>Суточный недобор</Link>:null}</nav>{shortfall?<ShortfallReport/>:deviations?<main className="operating-page"><h1>Эксплуатация</h1><DeviationsReport/></main>:<OperatingReportsPage/>}</>;
+ return <><nav className="operating-report-nav" aria-label="Вид отчёта">{canOperating?<><Link to="/operating-reports" aria-current={!shortfall&&!deviations?"page":undefined}>Состояния эксплуатации</Link><Link to="/operating-reports?view=deviations" aria-current={deviations?"page":undefined}>Отклонения от уставок</Link></>:null}{canShortfall?<Link to="/operating-reports?view=shortfall" aria-current={shortfall?'page':undefined}>Суточный недобор</Link>:null}</nav>{shortfall?<ShortfallReport/>:deviations?<main className="operating-page"><h1>Эксплуатация</h1><DeviationsReport/></main>:<OperatingReportsPage/>}</>;
 
 }
 export function OperatingReportsPage() {
@@ -76,7 +76,7 @@ export function OperatingReportsPage() {
         setRange({ from: '', to: '' });
     } }, [state.error, state.denied]);
     const busy = !!state.pending, report = state.report, freshReport=state.reportFresh?report:null, cap = state.capabilities;
-    const fundAsOf=sourceAsOf||freshReport?.normalized_query.as_of, fundLink=deviationFundLink(table,fundAsOf), fundLinkProblem=deviationFundLinkProblem(table,fundAsOf);
+    const fundAsOf=sourceAsOf||freshReport?.normalized_query.as_of, fundLink=deviationFundLink(table,fundAsOf);
     const canUpdate = !!cap?.can_update && auth.can('operating_states.update'), canWork = auth.can('work_records.read'), canTelemetry = auth.can('telemetry.read');
     useEffect(()=>{if(!sourceAsOf&&hasSourceSelection(sourceSelection)&&state.reportFresh&&state.report?.normalized_query.as_of)setSourceAsOf(state.report.normalized_query.as_of);},[state.report,sourceSelection,sourceAsOf,state.reportFresh]);
     const filterIdentity=JSON.stringify(query);
@@ -164,7 +164,7 @@ export function OperatingReportsPage() {
     if (state.denied)
         return <Result status="403" title="Эксплуатация недоступна" extra={<Button onClick={() => void auth.refreshSession()}>Проверить сеанс</Button>}/>;
     return <main className="operating-page">
-  <nav className="operating-controls" aria-label="Вид отчёта"><Link to="/operating-reports">Состояния эксплуатации</Link>{fundLink ? <Link to={{pathname:"/operating-reports",search:fundLink}}>Отклонения от уставок</Link> : <span role="status">{fundLinkProblem}</span>}</nav>
+  {fundLink ? <div><Link to={{pathname:"/operating-reports",search:fundLink}}>Проверить выбранный фонд по уставкам</Link></div> : null}
   <div className="operating-heading"><h1 ref={heading} tabIndex={-1}>{well ? `Скважина ${well.well_number ?? ''} · ID Pulse ${well.well_id}` : 'Эксплуатация'}</h1>{well ? <Button disabled={busy || state.unknown} onClick={() => { setWell(null); owner.set({ timeline: null, selected: null, history: null, draft: null, command: null }); requestAnimationFrame(() => heading.current?.focus()); }}>К отчёту</Button> : null}</div>
   {state.pending ? <p role="status" aria-live="polite">{state.pending}</p> : null}
   {state.error ? <Alert type="error" showIcon message={operatingErrorText(state.error)} action={!state.draft ? <Button disabled={busy} onClick={() => void (well ? loadTimeline() : cap ? refresh() : api.initialize())}>Повторить</Button> : undefined}/> : null}

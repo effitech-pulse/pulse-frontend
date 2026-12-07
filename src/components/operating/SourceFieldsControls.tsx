@@ -140,7 +140,8 @@ export function SourceFieldsControls({
         </p>
       ) : null}
       {loading ? <p role="status">Чтение словаря источников…</p> : null}
-      <div className="operating-controls">
+      {!!fields.length && !disabled && !error ? <>
+      <div className="operating-controls source-fields-main">
         <label
           className="operating-field"
           onKeyDownCapture={(e) => leavePicker(e, setColumnsOpen)}
@@ -209,11 +210,8 @@ export function SourceFieldsControls({
           />
         </label>
       </div>
-      <p>
-        Нулевое значение считается данными. Фильтры и порядок применяются
-        сервером ко всему доступному фонду до пагинации. Пустой момент фиксирует
-        новый серверный срез.
-      </p>
+      <details className="source-fields-advanced" open={value.query.filters.length || sort ? true : undefined}>
+        <summary>Условия и сортировка</summary>
       <div className="operating-controls">
         <label className="operating-field">
           Поле для фильтра
@@ -416,6 +414,8 @@ export function SourceFieldsControls({
           </label>
         ) : null}
       </div>
+      </details>
+      </> : null}
       {!disabled && errors.length ? (
         <>
           <Alert type="warning" message={errors.join(" ")} />
