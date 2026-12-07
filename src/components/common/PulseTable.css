@@ -36,3 +36,12 @@
 
 /* Only filter-row actions stay visible; service titles and body cells scroll normally. */
 .pulse-table .ant-table-thead > tr:nth-child(2) > th.pulse-table-actions-sticky { position: sticky; right: 0; z-index: 3; background: var(--pulse-table-surface); border-left: 1px solid var(--pulse-table-border); }
+
+.pulse-registry-table-toolbar { display: flex; justify-content: flex-end; width: 100%; }
+.pulse-table-filter-field .ant-select-selection-overflow { flex-wrap: wrap; }
+.pulse-table-filter-field .ant-select-selection-item { max-width: 100%; height: auto; min-height: 24px; }
+.pulse-table-filter-field .ant-select-selection-item-content { white-space: normal; overflow-wrap: anywhere; }
+.pulse-table-compound-selects { gap: 8px; }
+.pulse-table-compound-selects .pulse-table-group-label { margin-bottom: 4px; font-size: 12px; }
+
+.pulse-table .ant-table-thead > tr:nth-child(2) > th.pulse-table-actions-sticky-start { left: 0; right: auto; border-left: 0; border-right: 1px solid var(--pulse-table-border); }

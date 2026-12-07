@@ -38,7 +38,7 @@ export function completeMembers(pages: {
 }[]): string[] { if (!pages.length || pages.at(-1)?.next_cursor !== null || pages.some(p => p.graph_revision !== pages[0].graph_revision))
     throw new Error('Не загружен полный состав на одной версии'); const ids = pages.flatMap(p => p.items.map(u => { if (u.access_id === undefined)
     throw new Error('Нет access_id'); return u.access_id; })); return [...new Set(ids)]; }
-export type AccessField = 'name'|'login'|'password'|'organization'|'ngdu'|'department'|'job_title'|'workplace_organization'|'workplace_division'|'workplace_department'|'workplace_ngdu'|'workplace_cdng'|'manager_id'|'profile';
+export type AccessField = 'name'|'first_name'|'last_name'|'middle_name'|'birth_date'|'login'|'password'|'organization'|'ngdu'|'department'|'job_title'|'workplace_organization'|'workplace_division'|'workplace_department'|'workplace_ngdu'|'workplace_cdng'|'manager_id'|'profile';
 export class AccessFieldError extends Error {
  readonly field:AccessField;
  constructor(field:AccessField,message:string){super(message);this.name='AccessFieldError';this.field=field;}
@@ -74,12 +74,36 @@ import type { ManagedProfile } from '../api/people';
 export function normalizeProfile(profile: ManagedProfile): ManagedProfile {
  if (!profile || !profile.workplace) throw new AccessFieldError('profile','Сервер не поддерживает этот профиль.');
  const text = (value: string | null) => { if (value === null) return null; if (typeof value !== 'string') throw new AccessFieldError('profile','Профиль неполон. Перечитайте карточку.'); return value.trim() || null; };
- return { revision: profile.revision, job_title: text(profile.job_title), workplace: { organization: text(profile.workplace.organization), division: text(profile.workplace.division), department: text(profile.workplace.department), ...(Object.hasOwn(profile.workplace,'reference') ? {reference: profile.workplace.reference === null ? null : {ngdu_id:profile.workplace.reference?.ngdu_id!,department_id:profile.workplace.reference?.department_id!}} : {}) }, manager_id: profile.manager_id };
+ const personal: Partial<ManagedProfile> = {};
+ for (const key of ['first_name','last_name','middle_name','birth_date'] as const) if (Object.hasOwn(profile,key)) personal[key] = text(profile[key]!);
+ return { ...personal, revision: profile.revision, job_title: text(profile.job_title), workplace: { organization: text(profile.workplace.organization), division: text(profile.workplace.division), department: text(profile.workplace.department), ...(Object.hasOwn(profile.workplace,'reference') ? {reference: profile.workplace.reference === null ? null : {ngdu_id:profile.workplace.reference?.ngdu_id!,department_id:profile.workplace.reference?.department_id!}} : {}) }, manager_id: profile.manager_id };
+}
+/** Compose only explicit structured data; legacy display names are never split. */
+export function personalDisplayName(profile: ManagedProfile): string {
+ return [profile.last_name,profile.first_name,profile.middle_name].map(value=>value?.trim() ?? '').filter(Boolean).join(' ');
+}
+export function changePersonalFields(user: UserChange, patch: Partial<Pick<ManagedProfile,'first_name'|'last_name'|'middle_name'|'birth_date'>>, savedName: string): Partial<UserChange> {
+ if(!user.profile)return {};
+ const profile={...user.profile,...patch};
+ const changesName=['first_name','last_name','middle_name'].some(key=>Object.hasOwn(patch,key));
+ return {profile,...(changesName?{name:personalDisplayName(profile)||savedName}:{})};
+}
+export function currentUtcDate(): string {return new Date().toISOString().slice(0,10);}
+export function validBirthDate(value: string): boolean {
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+ const [year,month,day]=value.split('-').map(Number);
+ if(year < 1 || month < 1 || month > 12 || day < 1)return false;
+ const leap=year%4===0 && (year%100!==0 || year%400===0);
+ return day <= [31,leap?29:28,31,30,31,30,31,31,30,31,30,31][month-1];
 }
 export function validateProfile(user: UserChange): void {
  if (user.profile === undefined) return;
  const p = normalizeProfile(user.profile);
  if (!/^(0|[1-9]\d*)$/.test(p.revision) || (user.id !== null && p.revision === '0')) throw new AccessFieldError('profile','Недоступна версия профиля. Перечитайте карточку.');
+ if(user.id === null && Object.hasOwn(p,'first_name') && !p.first_name) throw new AccessFieldError('first_name','Введите имя.');
+ for(const key of ['first_name','last_name','middle_name'] as const) if(p[key] != null && Array.from(p[key]!).length > 120) throw new AccessFieldError(key,'Максимум 120 символов.');
+ if(Array.from(personalDisplayName(p)).length > 120) throw new AccessFieldError('first_name','Имя, фамилия и отчество вместе — максимум 120 символов.');
+ if(p.birth_date != null && (!validBirthDate(p.birth_date) || p.birth_date > currentUtcDate())) throw new AccessFieldError('birth_date','Введите существующую дату рождения не позднее сегодняшнего дня.');
  const reference = p.workplace.reference;
  if(Object.hasOwn(p.workplace,'reference') && reference !== null){
   if(!reference || !isWorkplaceId(reference.ngdu_id))throw new AccessFieldError('workplace_ngdu','Выберите НГДУ места работы.');
@@ -104,6 +128,9 @@ export function userEditorLocation(id: string | null, params: URLSearchParams): 
 /** Exact existing validation envelopes; generic profile failures are not manager failures. */
 export function serverUserFieldError(status: number, body: {code?:unknown;message?:unknown} | undefined, user: UserChange | undefined): AccessFieldError | null {
  if(status !== 422 || body?.code !== 'validation_error')return null;
+ const personalErrors: Record<string, {field:AccessField;message:string}> = {profile_first_name_invalid:{field:'first_name',message:'Проверьте имя: максимум 120 символов.'},profile_last_name_invalid:{field:'last_name',message:'Проверьте фамилию: максимум 120 символов.'},profile_middle_name_invalid:{field:'middle_name',message:'Проверьте отчество: максимум 120 символов.'},profile_birth_date_invalid:{field:'birth_date',message:'Введите существующую дату рождения не позднее сегодняшнего дня.'}};
+ if(typeof body.message === 'string' && Object.hasOwn(personalErrors,body.message)){const error=personalErrors[body.message];return new AccessFieldError(error.field,error.message);}
+ if(body.message === 'profile_name_mismatch')return new AccessFieldError('first_name','Проверьте имя, фамилию и отчество.');
  if(body.message === 'workplace_pair_not_found')return new AccessFieldError('workplace_cdng','ЦДНГ не относится к выбранному НГДУ. Выберите другой ЦДНГ или оставьте без него.');
  if(body.message === 'workplace_reference_not_found')return new AccessFieldError('workplace_ngdu','Выбранное место работы недоступно. Обновите справочник и проверьте НГДУ и ЦДНГ.');
  if(body.message === 'Цикл руководителей недопустим' || body.message === 'Руководитель не найден')return new AccessFieldError('manager_id',body.message);

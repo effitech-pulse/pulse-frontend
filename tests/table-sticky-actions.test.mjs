@@ -52,3 +52,24 @@ test('focused filters scroll into the unobscured area measured from real sticky 
  const target={closest:selector=>selector==='.pulse-table-filter-cell'?{}:selector==='.ant-table-cell-fix-left'?null:port,getBoundingClientRect:()=>({left:150,right:270,width:120})};tree.props.onFocusCapture({target});assert.ok(scroll<300,'reverse focus accounts for the existing wide left pinned column');
  for(const kind of ['body','actions','fixed-left']){scroll=300;sticky.contains=()=>kind==='actions';target.closest=selector=>selector==='.pulse-table-filter-cell'?(kind==='body'?null:{}):selector==='.ant-table-cell-fix-left'?(kind==='fixed-left'?leftCell:null):port;tree.props.onFocusCapture({target});assert.equal(scroll,300,kind);}
 });
+
+test('start actions reuse the first row service column without adding an end utility or pinning body cells',()=>{
+ const rowAction=()=> 'OPEN';
+ const {columns}=harness().render({...base,actionsPosition:'start',columns:[{key:'row-actions',title:'',width:48,render:rowAction},{key:'name',title:'Имя'}]});
+ assert.equal(columns.length,2);assert.equal(columns[0].width,120);assert.equal(columns[0].children[0].render,rowAction);
+ assert.equal(columns[0].fixed,undefined);assert.equal(columns[0].children[0].fixed,undefined);
+ assert.match(columns[0].children[0].onHeaderCell({}).className,/pulse-table-actions-sticky-start/);
+ assert.equal(nodes(columns[0].children[0].title).filter(n=>n.props.className==='pulse-table-filter-actions').length,1);
+ assert.equal(nodes(columns[1].children[0].title).filter(n=>n.props.fields).length,1);
+ assert.equal(columns[1].children[0].onHeaderCell,undefined);
+});
+test('start sticky focus reveal accounts for the larger of the service and existing fixed-left geometry',()=>{
+ const {tree}=harness().render({...base,actionsPosition:'start',columns:[{key:'row-actions',title:'',width:48},{key:'name',title:'Имя'}]});
+ for(const fixedRight of [0,190]){
+  let scroll=300;const sticky={contains:()=>false,getBoundingClientRect:()=>({left:0,right:120})};
+  const port={getBoundingClientRect:()=>({left:0,right:480}),querySelector:()=>sticky,querySelectorAll:()=>fixedRight?[{getBoundingClientRect:()=>({right:fixedRight})}]:[],get scrollLeft(){return scroll;},set scrollLeft(value){scroll=value;}};
+  const target={closest:selector=>selector==='.pulse-table-filter-cell'?{}:selector==='.ant-table-cell-fix-left'?null:port,getBoundingClientRect:()=>({left:80+300-scroll,right:200+300-scroll,width:120})};
+  tree.props.onFocusCapture({target});assert.equal(scroll,300-(Math.max(120,fixedRight)+4-80));
+  tree.props.onFocusCapture({target});assert.equal(target.getBoundingClientRect().left,Math.max(120,fixedRight)+4);
+ }
+});

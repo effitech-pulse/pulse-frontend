@@ -43,7 +43,11 @@ for (const role of ['viewer', 'technologist', 'admin']) {
     assert.match(html, /Фильтр: Архив/);
     assert.match(html, /Архив/);
     assert.match(html, /Экспорт в Excel/);
-    assert.match(html, /Фильтры: Активность, Проверка связи в последнем окне/);
+    assert.match(html, /Фильтр: Активность/);
+    assert.match(html, /Фильтр: Проверка связи в последнем окне/);
+    assert.match(html, /Режим\. Без сортировки/);
+    assert.match(html, /Данные\. Без сортировки/);
+    assert.doesNotMatch(html, /Режим \/ данные|Фильтры: Активность/);
     assert.doesNotMatch(html, /Импорт из Excel|>Добавить</);
   });
 }

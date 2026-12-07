@@ -1,6 +1,6 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import type {CSSProperties, FocusEvent, ReactNode} from 'react';
-import {Alert, Button, Checkbox, Empty, Input, Pagination, Popover, Space, Table, Tooltip, theme} from 'antd';
+import {Alert, Button, Checkbox, Empty, Input, Pagination, Popover, Select, Space, Table, Tooltip, theme} from 'antd';
 import type {TableProps} from 'antd';
 import type {ColumnType, ColumnsType} from 'antd/es/table';
 import {applyTableQuery, parseTableNumberBound, cycleSort, resetFilters, resetSort, validateTableFilter} from '../../lib/tableQuery';
@@ -15,6 +15,7 @@ type CommonProps<T> = Pick<TableProps<T>, 'rowKey' | 'scroll' | 'size' | 'locale
   schema: TableSchema<T>; columns: PulseColumn<T>[]; query: TableQuery;
   /** Владелец обновляет query и сбрасывает страницу одним действием. */
   onQueryChange: (query: TableQuery) => void; loading?: boolean; error?: ReactNode;
+  actionsPosition?: 'start' | 'end';
   headerActions?: ReactNode; emptyText?: ReactNode;
   onRefresh?:()=>void; refreshing?:boolean; refreshDisabled?:boolean;
 };
@@ -72,6 +73,16 @@ function FilterField<T>({field, filter, rows, onChange, inline = false, onClose}
   const options = useMemo(() => field.loadOptions ? remote : field.options ?? (field.kind === 'boolean'
     ? [{label: 'Да', value: true}, {label: 'Нет', value: false}, {label: 'Неизвестно', value: null}]
     : Array.from(new Set(rows.map(row => field.read(row) ?? null))).map(value => ({label: value === null ? 'Неизвестно' : String(value), value}))), [field, rows, remote]);
+  const selectedLabels = useRef(new Map<Scalar, string>());
+  useEffect(() => {
+    // Retain labels only for selected remote values when a search replaces its page.
+    const labels = new Map<Scalar, string>();
+    for (const value of selected) {
+      const label = options.find(option => option.value === value)?.label ?? selectedLabels.current.get(value);
+      if (label !== undefined) labels.set(value, label);
+    }
+    selectedLabels.current = labels;
+  }, [options, selected]);
   const close = () => {if(inline){onClose?.();return;}setOpen(false); trigger.current?.focus();};
   const clear = () => {onChange(); setFrom(''); setTo(''); setText(''); setInvalid(false);};
   if (field.kind === 'text' || field.kind === 'pulseId') return <div className="pulse-table-filter-field">
@@ -81,25 +92,43 @@ function FilterField<T>({field, filter, rows, onChange, inline = false, onClose}
     {field.options?.some(option=>option.value===null)?<Checkbox checked={filter?.op==='in'&&filter.values.includes(null)} onChange={event=>onChange(event.target.checked?{field:field.key,op:'in',values:[null]}:undefined)}>{field.options.find(option=>option.value===null)?.label}</Checkbox>:null}
     {invalid ? <span role="alert" className="pulse-table-filter-error">Введите положительный ID int64</span> : null}
   </div>;
+  // Ant Select accepts string/number keys; typed keys keep null, false and 0 distinct.
+  const optionKey = (value: Scalar) => JSON.stringify([typeof value, value]);
+  if (multi) return <div className="pulse-table-filter-field" onKeyDown={event => {
+    if (inline && event.key === 'Escape') {event.stopPropagation(); close();}
+  }}>
+    <Select mode="multiple" aria-label={`Фильтр: ${field.label}`} placeholder="Все" allowClear showSearch
+      style={{width: '100%'}} value={selected.map(optionKey)}
+      options={[...options, ...selected.filter(value => !options.some(option => option.value === value)).map(value => ({
+        value, label: selectedLabels.current.get(value) ?? (value === null ? 'Неизвестно' : typeof value === 'boolean' ? value ? 'Да' : 'Нет' : String(value)),
+      }))].map(option => ({label: option.label, value: optionKey(option.value)}))}
+      loading={optionLoading} searchValue={search} onSearch={setSearch}
+      filterOption={field.loadOptions ? false : (input, option) => String(option?.label ?? '').toLocaleLowerCase('ru').includes(input.toLocaleLowerCase('ru'))}
+      onOpenChange={setOpen}
+      onChange={(keys: string[]) => {
+        const values = keys.map(key => (JSON.parse(key) as [string, Scalar])[1]);
+        onChange(values.length ? {field: field.key, op: 'in', values} : undefined);
+      }}
+      popupRender={menu => <>{menu}
+        {optionError ? <span role="alert">Не удалось загрузить варианты</span> : null}
+        {field.loadOptions && (nextOption || optionError) ? <Button loading={optionLoading} onMouseDown={event=>event.preventDefault()} onClick={async()=>{
+          nextController.current?.abort(); const controller=new AbortController(); nextController.current=controller;
+          setOptionLoading(true); setOptionError(false);
+          try {const result=await field.loadOptions!(search,nextOption??undefined,controller.signal);
+            if(!controller.signal.aborted){setRemote(previous=>nextOption?[...previous,...result.items]:result.items);setNextOption(result.next_cursor);}}
+          catch {if(!controller.signal.aborted)setOptionError(true);}
+          finally {if(!controller.signal.aborted)setOptionLoading(false);}
+        }}>{optionError ? 'Повторить' : 'Ещё варианты'}</Button> : null}
+      </>}
+    />
+  </div>;
   const localValue = (value: string | number | undefined) => {
     if (value === undefined) return '';
     if (field.kind !== 'datetime' || field.timezone === 'unspecified') return String(value);
     const time = Date.parse(String(value)); return Number.isFinite(time) ? new Date(time + 3 * 3600000).toISOString().slice(0, 23) : '';
   };
   const content = <div ref={popup} className="pulse-table-popover" style={{'--pulse-table-error': token.colorError} as CSSProperties} onKeyDown={event => {if (event.key === 'Escape') {event.stopPropagation(); close();}}}>
-    {multi ? <>
-      <Input aria-label={`Поиск значений: ${field.label}`} placeholder="Поиск значений" allowClear value={search} onChange={event => setSearch(event.target.value)} />
-      <div className="pulse-table-options" role="group" aria-label={field.label}>
-        {options.filter(option => option.label.toLocaleLowerCase('ru').includes(search.toLocaleLowerCase('ru'))).map(option =>
-          <Checkbox key={`${typeof option.value}:${String(option.value)}`} checked={selected.includes(option.value)} onChange={event => {
-            const values: Scalar[] = event.target.checked ? [...selected, option.value] : selected.filter(value => value !== option.value);
-            onChange(values.length ? {field: field.key, op: 'in', values} : undefined);
-          }}>{option.label}</Checkbox>)}
-      </div>
-      {optionError?<span role="alert">Не удалось загрузить варианты</span>:null}
-      {nextOption&&field.loadOptions?<Button loading={optionLoading} onClick={async()=>{nextController.current?.abort();const controller=new AbortController();nextController.current=controller;setOptionLoading(true);try{const result=await field.loadOptions!(search,nextOption,controller.signal);if(!controller.signal.aborted){setRemote(previous=>[...previous,...result.items]);setNextOption(result.next_cursor);}}catch{if(!controller.signal.aborted)setOptionError(true);}finally{if(!controller.signal.aborted)setOptionLoading(false);}}}>Ещё варианты</Button>:null}
-      <Button onClick={clear}>Очистить</Button>
-    </> : <>
+    <>
       <div className="pulse-table-range-label">{field.label}{field.unit ? `, ${field.unit}` : ''}</div>
       {field.kind === 'datetime' ? <div>{field.timezone === 'unspecified' ? 'Пояс не задан · время записи' : 'Часовой пояс: Москва (UTC+03:00)'}</div> : null}
       <Input aria-label={`${field.label}: от`} step={field.kind === 'datetime' ? '0.001' : undefined} type={field.kind === 'number' ? 'number' : field.kind === 'datetime' ? field.timezone === 'unspecified' ? 'text' : 'datetime-local' : 'date'} placeholder={field.timezone === 'unspecified' ? 'YYYY-MM-DDTHH:mm:ss.ffffff' : undefined} value={from} onChange={event => {setFrom(event.target.value); setInvalid(false);}} />
@@ -115,14 +144,14 @@ function FilterField<T>({field, filter, rows, onChange, inline = false, onClose}
         if (!validateTableFilter(field, next)) {setInvalid(true); return;}
         onChange(from || to ? next : undefined); close();
       }}>Применить</Button></Space>
-    </>}
+    </>
   </div>;
   if (inline) return content;
   return <div className="pulse-table-filter-field"><Popover trigger="click" open={open} content={content} placement="bottomLeft"
     onOpenChange={next => {setOpen(next); if (next) {setFrom(localValue(range?.from)); setTo(localValue(range?.to)); setInvalid(false);}}}>
     <button ref={trigger} type="button" className="pulse-table-filter-trigger" aria-label={`Фильтр: ${field.label}`} aria-expanded={open}
       onKeyDown={event => {if (open && event.key === 'Escape') {event.stopPropagation(); close();}}}>
-      <span>{multi ? selected.length ? `Выбрано: ${selected.length}` : 'Все' : range ? 'Интервал задан' : 'Интервал'}</span><span aria-hidden="true">⌄</span>
+      <span>{range ? 'Интервал задан' : 'Интервал'}</span><span aria-hidden="true">⌄</span>
     </button>
   </Popover>{filter ? <button type="button" className="pulse-table-filter-clear" aria-label={`Очистить: ${field.label}`} onClick={clear}>×</button> : null}</div>;
 }
@@ -142,6 +171,10 @@ function ColumnFilters<T>({fields, rows, query, onChange}: {fields: FieldSchema<
     filters: [...query.filters.filter(filter => filter.field !== field.key), ...(next ? [next] : [])]});
   if (fields.length < 2) return fields.map(field => <FilterField key={field.key} field={field} rows={rows}
     filter={query.filters.find(filter => filter.field === field.key)} onChange={next => setFilter(field, next)} />);
+  if (fields.every(field => field.kind === 'enum' || field.kind === 'boolean')) return <div className="pulse-table-compound pulse-table-compound-selects">{fields.map(field => <section key={field.key} aria-label={field.label}>
+    <div className="pulse-table-group-label">{field.label}</div>
+    <FilterField field={field} rows={rows} filter={query.filters.find(filter => filter.field === field.key)} onChange={next=>setFilter(field,next)} />
+  </section>)}</div>;
   const count = query.filters.filter(filter => fields.some(field => field.key === filter.field)).length;
   return <div className="pulse-table-filter-field" onKeyDown={event => {if (open && event.key === 'Escape') {event.stopPropagation(); setOpen(false); trigger.current?.focus();}}}><Popover fresh open={open} onOpenChange={setOpen} trigger="click" placement="bottomLeft"
     content={<div ref={popup} className="pulse-table-compound">{fields.map(field => <section key={field.key} aria-label={field.label}>
@@ -172,6 +205,7 @@ export function PulseTable<T extends object>(props: PulseTableProps<T>) {
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+  const actionsAtStart = props.actionsPosition === 'start';
   const revealFocusedFilter = (event: FocusEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
     if (!target.closest('.pulse-table-filter-cell') || target.closest('.ant-table-cell-fix-left')) return;
@@ -181,8 +215,8 @@ export function PulseTable<T extends object>(props: PulseTableProps<T>) {
     const viewport = port.getBoundingClientRect();
     const fixedLeft = Array.from(port.querySelectorAll<HTMLElement>('thead > tr:nth-child(2) > th.ant-table-cell-fix-left'));
     // Leave room for the 2px focus outline plus its 2px offset on both sides.
-    const left = Math.max(viewport.left, ...fixedLeft.map(cell => cell.getBoundingClientRect().right)) + 4;
-    const right = Math.min(viewport.right, sticky.getBoundingClientRect().left) - 4;
+    const left = Math.max(viewport.left, ...(actionsAtStart ? [sticky.getBoundingClientRect().right] : []), ...fixedLeft.map(cell => cell.getBoundingClientRect().right)) + 4;
+    const right = (actionsAtStart ? viewport.right : Math.min(viewport.right, sticky.getBoundingClientRect().left)) - 4;
     if (right <= left) return;
     const rect = target.getBoundingClientRect();
     const delta = rect.width > right - left ? rect.left - left : rect.right > right ? rect.right - right : rect.left < left ? rect.left - left : 0;
@@ -196,15 +230,17 @@ export function PulseTable<T extends object>(props: PulseTableProps<T>) {
     <Tooltip title="Сбросить сортировку"><Button type="text" className="pulse-table-action" aria-label="Сбросить сортировку" disabled={!query.sort.length} onClick={() => change(resetSort(query))} icon={<span className="pulse-table-reset-icon" aria-hidden="true"><SortAscendingOutlined /><CloseOutlined className="pulse-table-reset-x" /></span>} /></Tooltip>
     <Tooltip title="Сбросить фильтры"><Button type="text" className="pulse-table-action" aria-label="Сбросить фильтры" disabled={!query.filters.length} onClick={() => change(resetFilters(query))} icon={<span className="pulse-table-reset-icon" aria-hidden="true"><FilterOutlined /><CloseOutlined className="pulse-table-reset-x" /></span>} /></Tooltip>
   </div>;
-  const last = columns.at(-1);
-  const reuseActions = last && ['actions', 'action', 'op', 'membership'].includes(last.key)
-    && !(last.filterKeys?.length) && !last.sortKey && !schema.fields.some(field => field.key === last.key);
-  const displayColumns: PulseColumn<T>[] = reuseActions ? columns.map((column,index) => index === columns.length-1 ? {...column,width:typeof column.width==='number'?Math.max(120,column.width):120} : column)
-    : [...columns,{key:'pulse-table-utility',title:'',width:120,render:()=>null}];
+  const serviceIndex = actionsAtStart ? 0 : columns.length - 1;
+  const service = columns[serviceIndex];
+  const reuseActions = service && ['actions', 'action', 'op', 'membership', ...(actionsAtStart ? ['row-actions'] : [])].includes(service.key)
+    && !(service.filterKeys?.length) && !service.sortKey && !schema.fields.some(field => field.key === service.key);
+  const utility: PulseColumn<T> = {key:'pulse-table-utility',title:'',width:120,render:()=>null};
+  const displayColumns: PulseColumn<T>[] = reuseActions ? columns.map((column,index) => index === serviceIndex ? {...column,width:typeof column.width==='number'?Math.max(120,column.width):120} : column)
+    : actionsAtStart ? [utility,...columns] : [...columns,utility];
   const tableColumns: ColumnsType<T> = displayColumns.map((column,columnIndex) => {
     const {filterKeys, sortKey, ...base} = column;
     const fixed = narrow && (column.fixed === 'left' || column.fixed === true) ? undefined : column.fixed;
-    const isActions = columnIndex === displayColumns.length - 1;
+    const isActions = columnIndex === (actionsAtStart ? 0 : displayColumns.length - 1);
     const fieldKey = sortKey ?? (schema.fields.some(field => field.key === column.key) ? column.key : undefined);
     const index = query.sort.findIndex(sort => sort.field === fieldKey);
     const active = query.sort[index];
@@ -219,9 +255,9 @@ export function PulseTable<T extends object>(props: PulseTableProps<T>) {
       onHeaderCell: () => ({'aria-sort': index === 0 ? active?.direction === 'asc' ? 'ascending' : 'descending' : undefined}),
       children: [{...base, fixed, onHeaderCell: isActions ? leaf => {
         const cell = column.onHeaderCell?.(leaf) ?? {};
-        return {...cell, className: [cell.className, 'pulse-table-actions-sticky'].filter(Boolean).join(' ')};
+        return {...cell, className: [cell.className, 'pulse-table-actions-sticky', actionsAtStart ? 'pulse-table-actions-sticky-start' : undefined].filter(Boolean).join(' ')};
       } : column.onHeaderCell, title: <div className="pulse-table-filter-cell" onClick={event => event.stopPropagation()}>
-        {columnIndex === displayColumns.length-1 ? actionButtons : <ColumnFilters fields={fields} rows={rows} query={query} onChange={change} />}
+        {isActions ? actionButtons : <ColumnFilters fields={fields} rows={rows} query={query} onChange={change} />}
       </div>}],
     };
   });

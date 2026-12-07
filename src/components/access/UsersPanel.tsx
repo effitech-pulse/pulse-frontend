@@ -1,15 +1,14 @@
 import {ServerEntityTable} from '@/components/common/ServerEntityTable';
 import {getTablePage} from '@/api/table';
 import {accountFields} from './tableFields';
-import { Alert, Button, Card, Input, Skeleton, Space } from 'antd';
+import { Alert, Button, Card, Input, Select, Skeleton, Space, type RefSelectProps } from 'antd';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { managementApi, type Account, type AccessPage, type PageQuery, type OrganizationScope } from '@/api/access';
 import { toApiError } from '@/api/client';
 import { useAuth } from '@/auth/AuthProvider';
-import { mergeSelection } from '@/lib/accessDraft';
 export function organizationLabel(scope: OrganizationScope | null | undefined, legacy = false) { if (legacy)
     return 'Прежняя область доступа'; if (!scope || scope.kind === 'none')
     return 'Подразделение не назначено'; if (scope.kind === 'organization')
@@ -89,7 +88,29 @@ export function AssignmentSelector({ kind, value, onChange, disabled, labels = {
         name: string;
     }>(`options-${kind}`, kind === 'roles' ? managementApi.roles : managementApi.groups, !disabled && can(kind === 'roles' ? 'roles.read' : 'groups.read'));
     const [options, setOptions] = useState<Record<string, string>>(labels);
+    const [open, setOpen] = useState(false);
+    const selectRef = useRef<RefSelectProps>(null);
+    const footerRef = useRef<HTMLDivElement>(null);
     useEffect(() => { if (page.data)
         setOptions(o => ({ ...o, ...Object.fromEntries(page.data.items.map(x => [x.id, x.name])) })); }, [page.data]);
-    return <div className="access-assignment"><Space wrap>{value.length ? value.map(id => <span className="access-chip" key={id}>{options[id] ?? labels[id] ?? `ID ${id}`}{!disabled && <Button type="text" aria-label={`Убрать ${options[id] ?? labels[id] ?? id}`} onClick={() => onChange(value.filter(v => v !== id))}>×</Button>}</span>) : <span>Нет назначений</span>}</Space>{!disabled && <><Input aria-label={kind === 'roles' ? 'Поиск доступной роли' : 'Поиск доступной группы'} placeholder="Поиск" value={page.search} onChange={e => page.setSearch(e.target.value)}/>{page.isError ? <AccessError error={page.error} retry={page.reset}/> : page.isPending ? <Skeleton active paragraph={{ rows: 1 }}/> : <div className="access-checkboxes">{page.data?.items.map(x => <label key={x.id}><input type="checkbox" checked={value.includes(x.id)} onChange={e => onChange(mergeSelection(value, [x.id], e.target.checked ? [x.id] : []))}/>{x.name}</label>)}</div>}<PageControls page={page}/></>}</div>;
+    const choices = new Map<string, string>();
+    if (!disabled && !page.isPending && !page.isFetching && !page.isError)
+        for (const item of page.data?.items ?? []) choices.set(item.id, item.name);
+    for (const id of value)
+        if (!choices.has(id)) choices.set(id, options[id] ?? labels[id] ?? `ID ${id}`);
+    return <div className="access-assignment" onKeyDownCapture={event => {
+        if (!open) return;
+        // rc-select treats Tab like Enter; allow native focus traversal without selecting.
+        if (event.key === 'Tab') event.stopPropagation();
+        else if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); selectRef.current?.focus(); }
+    }} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false); }}><Select<string[]> ref={selectRef} open={open && !disabled}
+        onDropdownVisibleChange={next => { if (!next && footerRef.current?.contains(document.activeElement)) return; setOpen(next); }}
+        getPopupContainer={trigger => trigger.parentElement!} mode="multiple" aria-label={kind === 'roles' ? 'Назначенные роли' : 'Назначенные группы'}
+        value={value} onChange={onChange} disabled={disabled} options={[...choices].map(([id, name]) => ({ value: id, label: name }))}
+        showSearch filterOption={false} searchValue={page.search} onSearch={page.setSearch} autoClearSearchValue={false}
+        placeholder="Нет назначений" loading={!disabled && !!(page.isPending || page.isFetching)} notFoundContent={page.isPending || page.isFetching ? 'Загрузка…' : page.isError ? 'Не удалось загрузить варианты' : 'Нет доступных вариантов'}
+        dropdownRender={menu => <>{menu}<div ref={footerRef} className="access-assignment-menu" onClickCapture={event => { if ((event.target as HTMLElement).closest('button')) { selectRef.current?.focus(); setOpen(true); } }} onMouseDown={event => { if ((event.target as HTMLElement).closest('button')) return; event.preventDefault(); event.stopPropagation(); }} onKeyDown={event => { if (event.key !== 'Escape' && event.key !== 'Tab') event.stopPropagation(); }}>
+            {page.isError ? <AccessError error={page.error} retry={page.reset}/> : page.isPending || page.isFetching ? <Skeleton active paragraph={{ rows: 1 }}/> : null}<PageControls page={page}/>
+        </div></>}/>
+    </div>;
 }
