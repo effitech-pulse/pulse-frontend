@@ -1,0 +1,18 @@
+.dashboard-heading-content {flex:1 1 320px;min-width:0;max-width:100%;}
+.dashboard-report-details {margin-top:8px;min-width:0;overflow-wrap:anywhere;}
+.dashboard-report-details > summary {box-sizing:border-box;width:fit-content;max-width:100%;min-height:44px;padding:12px 0;color:color-mix(in srgb,var(--pulse-blue) 90%,var(--pulse-ink));background:transparent;border:0;font-size:13px;font-weight:400;line-height:20px;cursor:pointer;}
+.dashboard-report-details > summary:hover {color:color-mix(in srgb,var(--pulse-blue) 80%,var(--pulse-ink));}
+.dashboard-report-details > summary:focus-visible {outline:2px solid var(--pulse-blue);outline-offset:3px;}
+.dashboard-report-details-body {background:color-mix(in srgb,var(--pulse-blue) 6%,var(--pulse-surface));border:1px solid color-mix(in srgb,var(--pulse-blue) 25%,var(--pulse-border));border-radius:4px;padding:16px;margin-top:8px;color:var(--pulse-ink);box-sizing:border-box;min-width:0;font-size:14px;line-height:20px;}
+.pulse-overview .dashboard-report-details-body > p {margin:0 0 8px;color:var(--pulse-ink);font-size:14px;line-height:20px;}
+.pulse-overview .dashboard-report-details-body > p:last-child {margin-bottom:0;}
+.pulse-overview > .pulse-page-heading:has(.dashboard-report-details) {display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;row-gap:0;align-items:start;}
+.pulse-overview > .pulse-page-heading:has(.dashboard-report-details) > .dashboard-heading-content {display:contents;}
+.pulse-overview > .pulse-page-heading:has(.dashboard-report-details) > .dashboard-heading-content > h1 {grid-column:1;grid-row:1;min-width:0;}
+.pulse-overview > .pulse-page-heading:has(.dashboard-report-details) > .dashboard-heading-content > p {grid-column:1;grid-row:2;min-width:0;overflow-wrap:anywhere;}
+.pulse-overview > .pulse-page-heading:has(.dashboard-report-details) > .dashboard-heading-content > .dashboard-report-details {grid-column:1 / -1;grid-row:3;justify-self:stretch;min-width:0;}
+.pulse-overview > .pulse-page-heading:has(.dashboard-report-details) > .ant-btn {grid-column:2;grid-row:1 / span 2;justify-self:end;align-self:start;}
+@media(max-width:640px){
+ .pulse-overview > .pulse-page-heading:has(.dashboard-report-details) {grid-template-columns:minmax(0,1fr);}
+ .pulse-overview > .pulse-page-heading:has(.dashboard-report-details) > .ant-btn {grid-column:1;grid-row:4;justify-self:start;margin-top:16px;}
+}

@@ -1,18 +1,22 @@
+import {equipmentView} from './equipmentDiagnostics.ts';
 import type { CohortOutcome, MlDisplayWell, MlHistoryResponse, MlHistoryView, MlRiskResponse, MlWellsResponse } from '../api/ml';
 import type { Well } from '../api/types';
 import type { FundFilters } from './fundFilters';
 
 export function mlOutcomeRow(outcome: CohortOutcome): MlDisplayWell {
   // A diagnostic result never becomes a prediction merely because its risk defaults to zero.
+  const sourceResult = outcome.result;
   const result = outcome.status === 'scored' && outcome.result?.verdict !== 'insufficient' ? outcome.result : null;
   return {
+    diagnostics: equipmentView(sourceResult,outcome.input_sha256),
     well_id: null, app_well_id: outcome.app_well_id, unitek_id: outcome.metadata?.unitek_id ?? null,
     alert_id: outcome.alert_id ?? null, alert_status: outcome.alert_status ?? null, oilfield: outcome.metadata ? String(outcome.metadata.ngdu) : null,
     risk: result?.latest_risk ?? null, alert: result ? result.verdict === 'alert' : null,
     tier: result?.verdict === 'alert' ? 'alert' : result?.verdict === 'watch' ? 'watch' : null,
     windows_fired: result?.windows_above_watch ?? null, windows_total: result?.n_windows ?? null,
-    // Upload does not report last-window data_ok. Unknown quality stays unknown.
-    data_ok: null, rule_findings: [], window_end: result?.timeline?.at(-1)?.window_end ?? null,
+    // Missing legacy checks stay unknown; findings alone never imply a check.
+    data_ok: result?.last_window_data_ok ?? null,
+    rule_findings: typeof result?.last_window_data_ok === 'boolean' ? result.last_window_rule_findings ?? [] : [], window_end: result?.timeline?.at(-1)?.window_end ?? null,
     true_failure_type: null, true_failure_type_name: null, true_failure_at: null,
     status: outcome.status, reason_code: outcome.reason_code, contributions: result?.contributions ?? [],
     metadata: outcome.metadata, run_id: outcome.run_id, snapshot_id: outcome.snapshot_id,

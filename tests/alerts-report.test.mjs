@@ -62,25 +62,17 @@ function tableHarness(variant,settings={}) {
  const values=settings.values ?? [null,false,0,'0'];const fields=[{key:'state',label:'Состояние',kind:'enum',read:r=>r.state,options:values.map((value,i)=>({value,label:`Длинный ответственный ${i}`}))}];
  let query={version:1,sort:[{field:'state',direction:'asc'}],filters:[{field:'state',op:'in',values:settings.selected ?? [null,false,0]},{field:'other',op:'contains',value:'keep'}]};
  let refreshed=0;
- const tree=PulseTable({variant,mode:'local',rows:[],schema:{fields,defaultSort:[],rowId:r=>r.id},columns:[{key:'state',title:'Состояние'},{key:'action',title:'Действия',render:()=>null}],query,onQueryChange:next=>{query=next;},onRefresh:()=>refreshed++,refreshing:settings.refreshing,refreshDisabled:settings.refreshDisabled,pagination:{page:1,pageSize:20,onPageChange:()=>{}}});
+ const tree=PulseTable({variant,mode:'local',rows:[],schema:{fields,defaultSort:[],rowId:r=>r.id},columns:[{key:'state',title:'Состояние'},{key:'action',title:'Действия',render:()=>null}],query,onQueryChange:next=>{query=next;},onRefresh:()=>refreshed++,pagination:{page:1,pageSize:20,onPageChange:()=>{}}});
  const columns=nodes(tree).find(node=>node.type===antd.Table).props.columns;
  return {antd,columns,get query(){return query;},get refreshed(){return refreshed;}};
 }
-test('alerts header exposes three left actions and keeps independent refresh and resets',()=>{
- const h=tableHarness('alerts');assert.equal(h.columns.length,2);assert.equal(h.columns[0].title,'Действия');
- assert.equal(h.columns[0].width,120);
+test('alerts controls stay left with independent resets and default controls share left',()=>{
+ const h=tableHarness('alerts');assert.equal(h.columns.length,3);assert.equal(h.columns[0].key,'heading-pulse-table-first');
  const buttons=nodes(h.columns[0].children[0].title).filter(node=>node.type===h.antd.Button);
- assert.deepEqual(buttons.map(button=>button.props['aria-label']),['Обновить','Сбросить сортировку','Сбросить фильтры']);
- assert.equal(nodes(h.columns[0].children[0].title).some(node=>node.type===h.antd.Dropdown),false);
- buttons[0].props.onClick();assert.equal(h.refreshed,1);assert.equal(h.query.filters.length,2);
- buttons[1].props.onClick();assert.deepEqual(h.query.sort,[]);assert.equal(h.query.filters.length,2);
- buttons[2].props.onClick();assert.deepEqual(h.query.filters,[]);assert.equal(h.query.sort.length,1);
- for(const state of [{refreshDisabled:true},{refreshing:true}]){
-  const blocked=tableHarness('alerts',state);
-  const refresh=nodes(blocked.columns[0].children[0].title).find(node=>node.type===blocked.antd.Button&&node.props['aria-label']==='Обновить');
-  assert.equal(refresh.props.disabled,true);
- }
- const normal=tableHarness();assert.equal(normal.columns[0].key,'heading-state');assert.equal(normal.columns[1].title,'Действия');
+ buttons.find(item=>item.props['aria-label']==='Обновить').props.onClick();assert.equal(h.refreshed,1);assert.equal(h.query.filters.length,2);
+ buttons.find(item=>item.props['aria-label']==='Сбросить сортировку').props.onClick();assert.deepEqual(h.query.sort,[]);assert.equal(h.query.filters.length,2);
+ buttons.find(item=>item.props['aria-label']==='Сбросить фильтры').props.onClick();assert.deepEqual(h.query.filters,[]);assert.equal(h.query.sort.length,1);
+ const normal=tableHarness();assert.equal(normal.columns[0].key,'heading-pulse-table-first');assert.equal(normal.columns[0].width,120);assert.equal(normal.columns.length,3);
 });
 test('alerts select hides selected typed options; removal, clear and overflow preserve unrelated filters',()=>{
  const h=tableHarness('alerts');

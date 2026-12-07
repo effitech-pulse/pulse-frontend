@@ -2,6 +2,22 @@ import type {Principal, AccessFields} from '../api/access';
 
 /** Fixed catalogue shipped with this client. Prerequisites are checked after server union. */
 const prerequisites = {
+ "operating_reports.read": ["wells.read"],
+ "operating_states.update": ["operating_reports.read"],
+ "operating_reports.export": ["operating_reports.read"],
+ "ua.tasks.self": [],
+ "ua.results.self.read": [],
+ "ua.work.employee.read": [],
+ "ua.tasks.employee.manage": ["ua.work.employee.read"],
+ "ua.usage.self.read": [],
+ "ua.usage.employee.read": [],
+ "ua.product.read": [],
+ "ua.feedback.submit": [],
+ "work_records.read": ["wells.read"],
+ "work_records.update": ["work_records.read"],
+ "work_records.history.read": ["work_records.read"],
+ "work_records.import": ["work_records.update"],
+ "work_records.export": ["work_records.read"],
  "equipment_passports.read": ["wells.read"],
  "equipment_passports.update": ["equipment_passports.read"],
  "equipment_passports.history.read": ["equipment_passports.read"],
@@ -32,6 +48,9 @@ const prerequisites = {
  "wells.history.read": [
   "wells.read"
  ],
+ "telemetry.observations.read": ["telemetry.read"],
+ "telemetry.observations.create": ["telemetry.observations.read"],
+ "telemetry.observations.export": ["telemetry.observations.read"],
  "telemetry.read": [
   "wells.read"
  ],
@@ -328,15 +347,28 @@ export function canAny(principal: Principal | null, ...alternatives: PermissionK
 export function queryAccess(principal: Principal | null, resource: PermissionKey): {enabled: boolean} {
  return {enabled: can(principal, resource)};
 }
+function decodeURIPath(path:string):string {try{return decodeURI(path);}catch{return path;}}
 export function routeAccess(principal: Principal | null, path: string): boolean {
  if (/^\/help(?:\/|$)/.test(path)) return principal?.authenticated === true;
- if (path === '/people' || path.startsWith('/people/')) return principal?.authenticated === true && principal.mechanism === 'session' && principal.account_id != null;
+ if (/^\/work(?:\/|$)/.test(path) || path === '/product/usage') return principal?.authenticated === true && principal.mechanism === 'session' && principal.account_id != null && principal.access_model === 'rbac_v1';
+ if (path === '/notifications') return principal?.authenticated === true && principal.mechanism === 'session' && principal.account_id != null;
+ if (path === '/calculation-runs') return can(principal,'cohort.runs.read') || canFull(principal,'runs.read');
+ // Match decoded static editor segments just as the browser router does.
+ let userPath=decodeURIPath(path);
+ // Legacy people routes mount only a redirect; retain their original private-session barrier.
+ if(/^\/people(?:\/|$)/i.test(userPath))return principal?.authenticated === true && principal.mechanism === 'session' && principal.account_id != null;
+ userPath=userPath.replace(/^\/users(?=\/|$)/i,'/users').replace(/\/+$/,'');
+ if (/^\/users\/(?:new|[^/]+\/edit)$/i.test(userPath)) return can(principal,'users.read');
+ if (userPath === '/users' || userPath.startsWith('/users/')) return principal?.authenticated === true && principal.mechanism === 'session' && principal.account_id != null;
  if (path.startsWith('/events')) return canAny(principal, ['checks.read'], ['alerts.read'], ['wells.history.read']);
  if (path === '/') return canAny(principal, ['wells.read'], ['risks.read'], ['metrics.read']);
- if (path.startsWith('/accounts') || path.startsWith('/system/access')) return canAny(principal, ['users.read'], ['groups.read'], ['roles.read']);
+ if (/^\/system\/access\/users(?:\/|$)/i.test(decodeURIPath(path))) return can(principal,'users.read');
+ if (path.startsWith('/accounts')) return can(principal,'users.read');
+ if (path.startsWith('/system/access')) return canAny(principal, ['groups.read'], ['roles.read']);
  if (path.startsWith('/upload-check')) return canAny(principal, ['filechecks.read'], ['filechecks.run']) || canFull(principal,'filechecks.legacy.run');
  if (path.startsWith('/ml-risk')) return can(principal, 'risks.read');
- if (path.startsWith('/audit')) return canFull(principal, 'audit.read');
+ if (path.startsWith('/audit')) return false;
+ if (path.startsWith('/operating-reports')) return new URLSearchParams(path.split('?')[1]??'').get('view')==='shortfall' ? can(principal,'wells.read','telemetry.read') : can(principal,'operating_reports.read');
  if (path.startsWith('/analytics')) return can(principal, 'analytics.read');
  if (path.startsWith('/integrations')) return can(principal, 'integrations.read');
  if(path==='/structure')return canAny(principal,['wells.read'],['references.read']);

@@ -34,10 +34,25 @@
 .f4-panel :is(button,a,[tabindex]):focus-visible,.f4-target :is(button,a,[tabindex]):focus-visible {outline:2px solid var(--pulse-blue);outline-offset:3px}
 .f4-bell.ant-btn {min-width:44px;min-height:44px}
 @media(max-width:768px){.f4-panel{padding:16px}.f4-target h1{font-size:16px;line-height:22px}.f4-target-card{padding:20px}}
-@media(prefers-reduced-motion:reduce){.f4-drawer *,.f4-target * {transition:none!important;animation:none!important}}
+@media(prefers-reduced-motion:reduce){.f4-page *,.f4-target * {transition:none!important;animation:none!important}}
 
 .f4-panel .ant-btn,.f4-panel .ant-tabs-tab-btn,.f4-target .ant-btn {font-weight:400!important}
 
-.f4-drawer .ant-drawer-mask {background:rgba(29,43,58,.32)}
 
 .f4-panel .ant-btn[aria-disabled="true"] {cursor:not-allowed;color:var(--pulse-muted)}
+/* Full-page personal feed, using the same controller and row actions. */
+.f4-page {padding:0;background:transparent;gap:24px;min-height:0;}
+.f4-page .pulse-page-heading h1 {font:500 28px/40px Roboto,sans-serif;margin:0;}
+.f4-page .pulse-page-heading p {margin-top:4px;color:var(--pulse-muted);}
+.f4-page .ant-tabs-nav {border:0;padding:0;}
+.f4-page .ant-tabs-tab {width:auto;min-width:128px;min-height:44px;padding:0 24px!important;border:1px solid var(--pulse-border);border-radius:4px;background:var(--pulse-surface);}
+.f4-page .ant-tabs-tab+.ant-tabs-tab {margin-left:8px;width:auto;min-width:88px;}
+.f4-page .ant-tabs-tab-active {background:var(--pulse-blue);border-color:var(--pulse-blue);}
+.f4-page .ant-tabs-tab-active .ant-tabs-tab-btn {color:white!important;}
+.f4-page .ant-tabs-ink-bar {display:none;}
+.f4-page .f4-row {gap:12px;display:grid;grid-template-columns:minmax(0,190px) minmax(0,220px) 1fr;}
+.f4-page .f4-row > :not(.f4-open):not(button) {grid-column:1/-1;}
+.f4-page .f4-row > .f4-open {grid-column:1;}
+.f4-page .f4-row > button {grid-column:2;}
+.f4-page .f4-list > .ant-btn {align-self:flex-start;width:auto;min-width:180px;}
+@media(max-width:600px){.f4-page .f4-row{display:flex}.f4-page .f4-row>.ant-btn,.f4-page .f4-row>.f4-open{width:100%}.f4-page .ant-tabs-tab{padding-inline:16px!important;min-width:0}.f4-page .pulse-page-heading h1{font-size:28px}.f4-page .f4-list>.ant-btn{max-width:100%;min-width:0}}

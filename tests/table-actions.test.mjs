@@ -11,16 +11,16 @@ function nodes(value,result=[]){if(!value||typeof value!=='object')return result
 const query={version:1,filters:[{field:'name',op:'contains',value:'A'}],sort:[{field:'name',direction:'desc'}]};
 const base={mode:'local',schema:{fields:[{key:'name',label:'Имя',kind:'text',read:r=>r.name}],rowId:r=>r.id,defaultSort:[]},rows:[],query,pagination:{page:3,pageSize:25,onPageChange:()=>{}},onQueryChange:()=>{}};
 function rendered(props={}){const tree=PulseTable({...base,columns:[{key:'name',title:'Имя'}],...props});return {tree,columns:nodes(tree).find(n=>n.type===antd.Table).props.columns};}
-function actions(columns){return nodes(columns.at(-1).children[0].title).filter(n=>n.type===antd.Button);}
-test('three stable actions occupy only the second header row, reuse explicit last service column and preserve body controls',()=>{
+function actions(columns){return nodes(columns[0].children[0].title).filter(n=>n.type===antd.Button);}
+test('three stable actions occupy only the second header row, use their own utility column and preserve membership/editor controls',()=>{
  const body=()=> 'OPEN';const {tree,columns}=rendered({columns:[{key:'name',title:'Имя'},{key:'actions',title:'Действия',width:96,render:body}]});
- assert.equal(rendered({columns:[{key:'name',title:'Имя'},{key:'actions',title:'Действия',width:'8%'}]}).columns.at(-1).width,120);
- assert.equal(columns.length,2);assert.equal(columns.at(-1).children[0].render,body);assert.ok(columns.at(-1).width>=120);
+ assert.equal(rendered({columns:[{key:'name',title:'Имя'},{key:'actions',title:'Действия',width:'8%'}]}).columns[0].width,120);
+ assert.equal(columns.length,3);assert.equal(columns[2].children[0].render,body);assert.ok(columns[0].width>=120);
  assert.deepEqual(actions(columns).map(n=>n.props['aria-label']),['Обновить','Сбросить сортировку','Сбросить фильтры']);
- assert.equal(nodes(columns.at(-1).title).filter(n=>n.type===antd.Button).length,0);
+ assert.equal(nodes(columns[0].title).filter(n=>n.type===antd.Button).length,0);
  assert.equal(nodes(tree).filter(n=>n.type===antd.Button&&n.props.children==='Сбросить фильтры').length,0);
- for(const cols of [[{key:'name',title:'Имя'}],[{key:'name',title:'Имя'},{key:'plain',title:''}],[{key:'actions',title:'Действия'},{key:'name',title:'Имя'}],[{key:'name',title:'Имя'},{key:'actions',title:'Действия',sortKey:'name'}],[{key:'name',title:'Имя'},{key:'actions',title:'Действия',filterKeys:['name']}]]){
-  const result=rendered({columns:cols}).columns;assert.equal(result.length,cols.length+1);assert.equal(result.at(-1).fixed,undefined);assert.equal(result.at(-1).children[0].render({}),null);assert.equal(actions(result).length,3);
+ for(const cols of [[{key:'name',title:'Имя'}],[{key:'name',title:'Имя'},{key:'plain',title:''}],[{key:'actions',title:'Действия'},{key:'name',title:'Имя'}],[{key:'name',title:'Имя'},{key:'actions',title:'Действия',sortKey:'name'}],[{key:'name',title:'Имя'},{key:'actions',title:'Действия',filterKey:'name'}]]){
+  const result=rendered({columns:cols}).columns;assert.equal(result.length,cols.length+1);assert.equal(result[0].fixed,undefined);assert.equal(result[0].children[0].render({}),null);assert.equal(actions(result).length,3);
  }
 });
 test('query reset actions notify the controlled owner once without a separate page callback; refresh guards stay independent',()=>{
@@ -64,13 +64,56 @@ test('cursor refresh rereads a fresh first-page cache with real QueryClient/Quer
   const settled=async()=>{if(!observer.getCurrentResult().isFetching)return;await new Promise(resolve=>{const off=observer.subscribe(result=>{if(!result.isFetching){off();resolve();}});});};
   try{
    render();await settled();assert.equal(render().data.items[0].id,'FIRST-1');
-   state.next('page2','7');render();await settled();assert.equal(render().data.items[0].id,'PAGE2');
+   assert.equal(render().pagination.currentPage,1);
+   render().pagination.onNext();render();await settled();assert.equal(render().data.items[0].id,'PAGE2');
+   assert.equal(render().pagination.currentPage,2);
    const untouchedKeys=[['table','other-parent','epoch-A',query,undefined,undefined],['table',key,'epoch-B',query,undefined,undefined],['table',key,'epoch-A',{...query,sort:[]},undefined,undefined]];
    for(const cacheKey of untouchedKeys)client.setQueryData(cacheKey,{items:[],next_cursor:null});
    render().refresh();render();await settled();
    assert.deepEqual(requests.map(r=>r.cursor??'FIRST'),['FIRST','page2','FIRST']);assert.equal(render().data.items[0].id,'FIRST-2');
-   assert.deepEqual(requests.map(r=>r.query),[query,query,query]);assert.deepEqual(requests.map(r=>r.graph_revision),[undefined,'7',undefined]);assert.deepEqual(state.cursors,[]);
+   assert.deepEqual(requests.map(r=>r.query),[query,query,query]);assert.deepEqual(requests.map(r=>r.graph_revision),[undefined,'7',undefined]);assert.deepEqual(state.cursors,[]);assert.equal(render().pagination.currentPage,1);
    for(const cacheKey of untouchedKeys)assert.equal(client.getQueryState(cacheKey).isInvalidated,false);
   }finally{subscription?.();observer?.destroy();client.clear();}
  }
+});
+test('opt-in numbered server pagination renders standard page controls over already paged rows',()=>{const changes=[],row={id:'9223372036854775807',name:'Only loaded row'},props={mode:'server',page:{items:[row],next_cursor:'opaque'},pagination:{kind:'numbered',page:2,pageSize:20,total:97,onPageChange:(...args)=>changes.push(args)}};const {tree}=rendered(props);const pager=nodes(tree).find(node=>node.type===antd.Pagination);assert.ok(pager,'numbered server surface uses the existing Ant Pagination');assert.equal(pager.props.current,2);assert.equal(pager.props.pageSize,20);assert.equal(pager.props.total,97);assert.equal(pager.props.showSizeChanger,true);assert.deepEqual(nodes(tree).find(node=>node.type===antd.Table).props.dataSource,[row],'server rows must not be sliced again as a local full array');pager.props.onChange(1,20);assert.deepEqual(changes,[[1,20]]);const waiting=nodes(rendered({...props,loading:true}).tree).find(node=>node.type===antd.Pagination);assert.equal(waiting.props.disabled,true);const cursor=nodes(rendered({...props,pagination:{canPrevious:true,onPrevious(){},onNext(){}}}).tree);assert.equal(cursor.some(node=>node.type===antd.Pagination),false);assert.deepEqual(cursor.filter(node=>node.type===antd.Button&&typeof node.props.children==='string').map(node=>node.props.children),['Назад','Далее']);});
+
+test('opt-in cursor pager shows only the current page and the available directions',()=>{
+ const calls=[];
+ const props={mode:'server',showCursorPage:true,page:{items:[{id:'first'}],next_cursor:'opaque'},pagination:{currentPage:1,canPrevious:false,onPrevious:()=>calls.push('back'),onNext:()=>calls.push('next')}};
+ const pager=extra=>nodes(rendered({...props,...extra}).tree).find(n=>n.type==='nav');
+ const buttons=nav=>nodes(nav).filter(n=>n.type===antd.Button);
+ assert.equal(pager({page:{items:[],next_cursor:null}}),undefined);
+ assert.deepEqual(buttons(pager({page:{items:props.page.items,next_cursor:null}})).map(n=>n.props['aria-disabled']),[true,true]);
+ const first=pager();
+ assert.ok(first);
+ assert.equal(nodes(first).some(n=>n.type===antd.Pagination),false);
+ assert.equal(nodes(first).find(n=>n.props['aria-current']==='page').props.children.at(-1),1);
+ assert.deepEqual(buttons(first).map(n=>Boolean(n.props['aria-disabled'])),[true,false]);
+ assert.deepEqual(buttons(first).map(n=>n.props['aria-label']),['Предыдущая страница','Следующая страница']);
+ buttons(first)[1].props.onClick();
+ const last={page:{items:[{id:'last'}],next_cursor:null},pagination:{...props.pagination,currentPage:3,canPrevious:true}};
+ assert.equal(nodes(pager(last)).find(n=>n.props['aria-current']==='page').props.children.at(-1),3);
+ assert.deepEqual(buttons(pager(last)).map(n=>Boolean(n.props['aria-disabled'])),[false,true]);
+ buttons(pager(last))[0].props.onClick();
+ assert.deepEqual(calls,['next','back']);
+ const waiting=buttons(pager({loading:true,page:{items:[],next_cursor:null}}));
+ assert.deepEqual(waiting.map(n=>n.props['aria-disabled']),[true,true]);
+ assert.deepEqual(waiting.map(n=>n.props.onClick),[undefined,undefined]);
+ assert.deepEqual(waiting.map(n=>n.props.tabIndex),[-1,-1]);
+ assert.deepEqual(buttons(pager({...last,pagination:{...last.pagination,disabled:true}})).map(n=>n.props['aria-disabled']),[true,true]);
+});
+
+test('opt-in local pager uses the filtered total and hides when all matching rows fit',()=>{
+ const rows=[{id:'1',name:'A1'},{id:'2',name:'A2'},{id:'3',name:'B1'}];
+ const props={rows,pagination:{page:2,pageSize:1,hideOnSinglePage:true,onPageChange(){}}};
+ const tree=nodes(rendered(props).tree);
+ const pager=tree.find(n=>n.type===antd.Pagination);
+ assert.equal(pager.props.total,2);
+ assert.equal(pager.props.hideOnSinglePage,true);
+ assert.equal(pager.props.current,2);
+ assert.deepEqual(tree.find(n=>n.type===antd.Table).props.dataSource,[rows[0]]);
+ const narrowed=nodes(rendered({...props,query:{...query,filters:[{field:'name',op:'contains',value:'B'}]}}).tree);
+ assert.equal(narrowed.find(n=>n.type===antd.Pagination).props.total,1);
+ assert.equal(narrowed.find(n=>n.type===antd.Pagination).props.current,1);
 });

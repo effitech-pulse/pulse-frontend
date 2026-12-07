@@ -1,3 +1,4 @@
+import {loadDependency} from './load-dependency.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -10,11 +11,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import * as logic from '../src/lib/tableQuery.ts';
 import * as options from '../src/lib/tableOptions.ts';
 const require=createRequire(import.meta.url);
-const filename=fileURLToPath(new URL('../src/components/common/PulseTable.tsx',import.meta.url));
-const code=ts.transpileModule(readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
-const mod=new Module(filename);mod.filename=filename;mod.paths=Module._nodeModulePaths(path.dirname(filename));
-mod.require=id=>id.endsWith('.css')?{}:id==='../../lib/tableQuery'?logic:id==='../../lib/tableOptions'?options:require(id);mod._compile(code,filename);
-const {PulseTable}=mod.exports;
+const {PulseTable}=loadDependency('@/components/common/PulseTable',new URL('../src/components/common/PulseTable.tsx',import.meta.url).pathname,{});
 const schema={fields:[{key:'name',label:'Имя',kind:'text',read:r=>r.name},{key:'n',label:'Число',kind:'number',read:r=>r.n}],defaultSort:[],rowId:r=>r.id};
 const columns=[{key:'name',title:'Имя',dataIndex:'name',width:180},{key:'n',title:'Число',dataIndex:'n',width:120},{key:'actions',title:'Действия',render:()=>React.createElement('span',null,'Открыть')}];
 const base={schema,columns,onQueryChange:()=>{},query:logic.createEmptyTableQuery()};
@@ -40,3 +37,5 @@ test('server envelope remains server ordered even when local filter would reject
  const html=render({mode:'server',page:{items:[{id:'2',name:'SECOND',n:2},{id:'1',name:'FIRST',n:1}],next_cursor:'next'},pagination:{canPrevious:false,onPrevious:()=>{},onNext:()=>{}},query:{version:1,sort:[{field:'n',direction:'asc'}],filters:[{field:'n',op:'range',from:99}]}});
  assert.ok(html.indexOf('SECOND')<html.indexOf('FIRST'));assert.match(html,/SECOND/);assert.match(html,/Далее/);
 });
+
+test('static external controls opt into shared grid/actions without query/sort or rearranging server rows',()=>{const props={mode:'static',rows:[{id:'2',name:'SECOND'},{id:'1',name:'FIRST'}],rowKey:'id',columns:[{key:'name',title:'Имя',dataIndex:'name',width:180,sortKey:false}],pagination:false};const defaultHTML=renderToStaticMarkup(React.createElement(PulseTable,props));assert.equal((defaultHTML.slice(defaultHTML.indexOf('<thead'),defaultHTML.indexOf('</thead>')).match(/<tr/g)??[]).length,1);assert.doesNotMatch(defaultHTML,/pulse-table-actions-sticky/);const html=renderToStaticMarkup(React.createElement(PulseTable,{...props,controls:{filters:{name:React.createElement('input',{'aria-label':'External scalar'})},actions:React.createElement('button',null,'Refresh external')},rowActions:r=>[{key:'open',label:'Открыть отдельно',href:'/work/tasks/'+r.id}]}));const head=html.slice(html.indexOf('<thead'),html.indexOf('</thead>'));assert.equal((head.match(/<tr/g)??[]).length,2);assert.match(head,/External scalar/);assert.match(head,/Refresh external/);assert.match(head,/pulse-table-actions-sticky/);assert.doesNotMatch(head,/pulse-table-sort|Сбросить сортировку|Фильтр:/);assert.ok(html.indexOf('SECOND')<html.indexOf('FIRST'));assert.match(html,/pulse-table-row-trigger/);});

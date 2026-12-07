@@ -1,3 +1,7 @@
+import {recordUAUse} from '@/lib/uaIntents';
+import {useUAView} from '@/hooks/useUA';
+import type {Complication} from '@/api/types';
+import {reportColumns,localReport} from '@/lib/tableReport';
 import {EquipmentPassportPanel} from '@/components/equipment/EquipmentPassportPanel';
 import {LocalEntityTable} from '@/components/common/LocalEntityTable';
 import { Alert, Card, Col, Descriptions, Empty, Row, Tabs } from 'antd';
@@ -5,7 +9,7 @@ import dayjs from 'dayjs';
 import { RiskHistoryChart } from '@/components/ml/RiskHistoryChart';
 import { useMemo } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useDepartments, useWell, useWellComplications } from '@/hooks/useWells';
+import { useDepartments, useNgdus, useWell, useWellComplications } from '@/hooks/useWells';
 import { wellsApi } from '@/api/wells';
 import { useQuery } from '@tanstack/react-query';
 import { PageSpin } from '@/components/common/PageSpin';
@@ -15,7 +19,7 @@ import { mlRiskRow, mlHistory, cohortStatusLabel } from '@/lib/mlSnapshot';
 import { mlApi } from '@/api/ml';
 import { ExplainBars } from '@/components/ml/ExplainBars';
 import { ManualChecks } from '@/components/telemetry/ManualChecks';
-import {WellHistoryPanel} from '@/components/wells/WellHistoryPanel';
+import {WellHistoryWorkspace} from '@/components/wells/WellHistoryWorkspace';
 import {useAuth} from '@/auth/AuthProvider';
 import {validPulseId} from '@/lib/fileJobs';
 import { TelemetryWorkspace } from '@/components/telemetry/TelemetryWorkspace';
@@ -33,6 +37,7 @@ export function WellDetailPage() {
   const selectedRun=Number(search.get('run_id')) || undefined;
   const well = useWell(wellId);
   const {can}=useAuth();
+  useUAView('well_card',!!well.data&&!well.isLoading&&!well.error);
   const complications = useWellComplications(wellId);
   const classification = useQuery({
     queryKey: ['well', wellId, 'classification'],
@@ -47,6 +52,10 @@ export function WellDetailPage() {
     retry: false,
   });
   const departments = useDepartments();
+  const ngdus = useNgdus();
+  const ngduCode = well.data?.ngdu;
+  const ngduName = ngdus.data?.find(({ id }) => id === ngduCode)?.name;
+  const ngduLabel = ngduName || (ngduCode == null ? '—' : `код ${ngduCode}`);
 
   const deptLabel = (code: number | undefined): string => {
     if (code === undefined) return '—';
@@ -81,7 +90,7 @@ export function WellDetailPage() {
         <div className="pulse-toolbar">
           <div><h1>Скважина · ID Pulse {exactWellId}</h1>
             <PageSpin loading={well.isLoading} error={well.error}>
-              <p>№ скважины <span className="sensitive">{well.data?.well_number ?? '—'}</span><span aria-hidden="true"> · </span>НГДУ <span className="sensitive">{well.data?.ngdu ?? '—'}</span><span aria-hidden="true"> · </span>{well.data ? (well.data.active ? 'Активна' : 'Неактивна') : 'Статус не передан'}</p>
+              <p>№ скважины <span className="sensitive">{well.data?.well_number ?? '—'}</span><span aria-hidden="true"> · </span>НГДУ <span className="sensitive">{ngduLabel}</span><span aria-hidden="true"> · </span>{well.data ? (well.data.active ? 'Активна' : 'Неактивна') : 'Статус не передан'}</p>
             </PageSpin>
           </div>
           {can('integrations.read') && !!well.data && !well.data.archived_at && <Link to={`/integrations?tab=wells&well=${wellId}`}>Связи с источниками</Link>}
@@ -92,6 +101,7 @@ export function WellDetailPage() {
         activeKey={activeTab}
         destroyInactiveTabPane={false}
         onChange={tab => {
+          recordUAUse('well_card.open_tab');
           const next = new URLSearchParams(search);
           next.set('tab', tab);
           navigate({ pathname: location.pathname, search: next.toString(), hash: location.hash }, {state:location.state});
@@ -156,11 +166,11 @@ export function WellDetailPage() {
               </div>
             ),
           },
-          { key: 'telemetry', disabled:!can('telemetry.read'), label: 'Телеметрия', children: can('telemetry.read') && well.data ? <TelemetryWorkspace key={wellId} wellId={String(wellId)} /> : <PageSpin loading={well.isLoading} error={well.error}><span /></PageSpin> },
+          { key: 'telemetry', disabled:!can('telemetry.read'), label: 'Телеметрия', children: can('telemetry.read') && well.data ? <TelemetryWorkspace key={wellId} wellId={String(wellId)} visible={activeTab==='telemetry'} /> : <PageSpin loading={well.isLoading} error={well.error}><span /></PageSpin> },
           { key: 'checks', disabled:!can('checks.read')&&!can('filechecks.read'), label: 'Проверки', children: <ManualChecks key={exactWellId} wellId={exactWellId} periodEnabled={Number(wellId)>0} /> },
           { key: 'failures', disabled:!can('incidents.read'), label: 'Отказы', children: <IncidentsTab wellId={wellId} /> },
-          { key: 'history', disabled:!can('wells.history.read'), label: 'История', children: <WellHistoryPanel wellId={wellId} /> },
-          { key: 'equipment', disabled:!can('equipment_passports.read'), label: 'Оборудование', children: <EquipmentPassportPanel key={exactWellId} wellId={exactWellId} /> },
+          { key: 'history', disabled:!(can('wells.history.read')||can('work_records.read')), label: 'История', children: <WellHistoryWorkspace key={exactWellId} wellId={exactWellId} /> },
+          { key: 'equipment', disabled:!can('equipment_passports.read'), label: 'Оборудование', children: <EquipmentPassportPanel key={exactWellId} wellId={exactWellId} visible={activeTab==='equipment'} /> },
           { key: 'details', label: 'Сведения', children: (
             <div className="pulse-stack">
               <Card title="Паспорт скважины">
@@ -168,7 +178,7 @@ export function WellDetailPage() {
                   <Descriptions className="pulse-passport" size="small" column={1} colon={false}>
                     <Descriptions.Item label="ID Pulse">{exactWellId}</Descriptions.Item>
                     <Descriptions.Item label="№ скважины"><span className="sensitive">{well.data?.well_number ?? '—'}</span></Descriptions.Item>
-                    <Descriptions.Item label="НГДУ"><span className="sensitive">{well.data?.ngdu}</span></Descriptions.Item>
+                    <Descriptions.Item label="НГДУ"><span className="sensitive">{ngduLabel}</span></Descriptions.Item>
                     <Descriptions.Item label="Цех">{deptLabel(well.data?.department)}</Descriptions.Item>
                     <Descriptions.Item label="Активна">
                       {well.data ? (well.data.active ? 'Да' : 'Нет') : '—'}
@@ -184,18 +194,17 @@ export function WellDetailPage() {
               <Row gutter={16}>
                 <Col xs={24}>
                   <Card title="Осложнения">
-                    <PageSpin loading={complications.isLoading} error={complications.error}>
-                      <LocalEntityTable onRefresh={()=>void complications.refetch()} refreshing={complications.isFetching} refreshDisabled={!can('risks.read')||Number(wellId)<=0} tableKey={`complications-${wellId}`} fields={[
+                    <PageSpin keepReport={can('risks.read')} loading={complications.isLoading} error={complications.error}>
+                      <LocalEntityTable loading={complications.isLoading} reportError={(complications.error)?'Не удалось загрузить данные':undefined} shareSelection={can('risks.read')} onRefresh={()=>void complications.refetch()} refreshing={complications.isFetching} refreshDisabled={!can('risks.read')||Number(wellId)<=0} tableKey={`complications-${wellId}`} exportSpec={localReport('complications',complications.data??[],can('risks.read'),'default',{well_id:String(wellId)})} fields={[
  {key:'code',label:'Код',kind:'text',read:r=>r.code},{key:'name',label:'Название',kind:'text',read:r=>r.name},{key:'category',label:'Категория',kind:'enum',read:r=>r.category}]} defaultSort={[{field:'code',direction:'asc'}]}
                         rowKey="id"
-                        columns={[
+                        columns={reportColumns<Complication>([
                           { title: 'Код', dataIndex: 'code', key: 'code' },
                           { title: 'Название', dataIndex: 'name', key: 'name' },
                           { title: 'Категория', dataIndex: 'category', key: 'category' },
-                        ]}
+                        ],[{key:'code',read:r=>r.code},{key:'name',read:r=>r.name},{key:'category',read:r=>r.category}])}
                         dataSource={complications.data ?? []}
                         size="small"
-                        pagination={false}
                         locale={{ emptyText: <span className="pulse-muted">Нет данных</span> }}
                         scroll={{ x: 560 }}
                       />

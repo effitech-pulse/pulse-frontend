@@ -100,3 +100,22 @@ test('cohort explanation binds to raw-score peak separately from latest risk win
  const old=mlOutcomeRow(outcome('scored',{result:{...result,peak_window_end:''}}));
  assert.equal(old.explanation_window_kind,'unknown'); assert.equal(old.explanation_window_end,null);
 });
+
+test('last-window connection projection preserves false and independent true findings without changing risk, tier or history',()=>{
+ for(const [ok,findings] of [[false,['Потеря связи']],[true,[]],[true,['Деградация изоляции']]]){
+  const scored=outcome('scored',{result:{...result,verdict:'alert',last_window_data_ok:ok,last_window_rule_findings:findings},run_id:17,snapshot_id:'stored'});
+  const row=mlOutcomeRow(scored);
+  assert.equal(row.data_ok,ok);assert.deepEqual(row.rule_findings,findings);
+  assert.equal(row.risk,0);assert.equal(row.tier,'alert');assert.equal(row.alert,true);
+  assert.equal(row.snapshot_id,'stored');assert.equal(row.run_id,17);
+  assert.deepEqual(mlHistory(scored).points,[{window_end:'2026-01-01',risk:0,fired:false}]);
+ }
+});
+test('old missing connection check remains unknown even with orphan findings and never evaluates archived members',()=>{
+ const legacy=mlOutcomeRow(outcome('scored',{result:{...result,last_window_rule_findings:['historical finding']}}));
+ assert.equal(legacy.data_ok,null);assert.deepEqual(legacy.rule_findings,[]);
+ const archived=mlOutcomeRow(outcome('archived'));
+ assert.equal(archived.risk,null);assert.equal(archived.data_ok,null);assert.deepEqual(archived.rule_findings,[]);
+ const zero=mlOutcomeRow(outcome('scored',{result:{...result,last_window_data_ok:true}}));
+ assert.equal(zero.risk,0);assert.equal(zero.alert,false);assert.equal(zero.tier,null);assert.deepEqual(zero.rule_findings,[]);
+});

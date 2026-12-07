@@ -34,7 +34,7 @@ function usersHtml(){
   '@/api/client':{toApiError:e=>e},
   '@/auth/AuthProvider':{useAuth:()=>({...legacyAuth('admin'),privateEpoch:0,privateBlocked:false})},
  });
- const cache=client();cache.setQueryData(['table','users',0,{version:1,filters:[],sort:[]},undefined,undefined],{items:[account(11,'Артём Ветров',true),account(1,'Прежний пользователь',false)],next_cursor:null,total_visible:2,graph_revision:'1'});
+ const cache=client();cache.setQueryData(['table','users',0,{version:1,filters:[],sort:[]},undefined,undefined,25],{items:[account(11,'Артём Ветров',true),account(1,'Прежний пользователь',false)],next_cursor:null,total_visible:2,graph_revision:'1'});
  return render(UsersPanel,cache,{open:()=>{throw Error('No writes while rendering');}});
 }
 test('System shows server-authorized users including disabled historical authors without local status filtering',()=>{
@@ -73,15 +73,15 @@ test('profile uses actual modern role/group summaries including empty groups and
 });
 test('users management list sends name links to safe profiles and keeps configure action separate',()=>{
  const html=usersHtml();
- assert.match(html,/href="\/people\/11"/);
- assert.match(html,/Настроить/);
+ assert.match(html,/href="\/users\/11"/);
+ assert.match(html,/aria-label="Действия: Артём Ветров"/);
 });
 test('profile-only preview uses server none effect and renders metadata even without authority impacts',()=>{
  const {AccessPreview}=load('../src/components/access/AccessPreview.tsx',{'@/lib/accessDraft':accessDraft,'./UsersPanel':{organizationLabel:()=>''}});
- const p={revision:'2',job_title:'Ведущий технолог',workplace:{organization:null,division:'Производство',department:'Цех 2'},manager_id:null};
+ const p={first_name:'Иван',last_name:'Иванов',middle_name:null,birth_date:'1984-02-29',revision:'2',job_title:'Ведущий технолог',workplace:{organization:null,division:'Производство',department:'Цех 2'},manager_id:null};
  const preview={graph_revision:'7',actor_epoch:'1',fingerprint:'p',assigned_users:0,changed_users:0,disabled_users:0,self_affected:false,next_cursor:null,items:[],session_effect:'none',profile_change:{before:null,after:{name:'Коллега',profile:p}}};
  const html=render(AccessPreview,client(),{preview,search:'',onSearch:()=>{},loading:false,onNext:()=>{},onBack:()=>{},hasBack:false,catalog:[],userChange:true});
- assert.match(html,/Ведущий технолог/);assert.match(html,/Производство/);assert.match(html,/Цех 2/);
+ assert.match(html,/29.02.1984/);assert.match(html,/Иванов/);assert.match(html,/Ведущий технолог/);assert.match(html,/Производство/);assert.match(html,/Цех 2/);
  assert.doesNotMatch(html,/потребуется войти снова|завершат затронутые/iu);
 });
 const directoryAuth=(patch={})=>({capturePrivate:()=>({current:()=>true}),mode:'local',principal:{authenticated:true,mechanism:'session',account_id:23,access_id:'23',access_model:'rbac_v1',permission_keys:[],role:'viewer',...patch},privateEpoch:0,privateBlocked:false});
@@ -95,7 +95,7 @@ function profileHtml(auth=directoryAuth()){
  const cache=client();cache.setQueryData(['people','profile',0,'23'],colleague);return render(EmployeeProfilePage,cache);
 }
 test('zero permission colleague profile renders only safe fields and honest inactive manager status',()=>{
- const html=profileHtml();assert.match(html,/Безопасный коллега/);assert.match(html,/Производство/);assert.match(html,/Диагностика/);assert.match(html,/href="\/people\/24"/);assert.match(html,/Учётная запись руководителя отключена/);
+ const html=profileHtml();assert.match(html,/Безопасный коллега/);assert.match(html,/Производство/);assert.match(html,/Диагностика/);assert.match(html,/href="\/users\/24"/);assert.match(html,/Учётная запись руководителя отключена/);
  assert.doesNotMatch(html,/PRIVATE_LOGIN|PRIVATE_LAST_LOGIN|users.update|777|Настроить|Редактировать/);
 });
 test('anonymous and shared-key directory never reveal cached private colleague profile',()=>{
@@ -103,16 +103,16 @@ test('anonymous and shared-key directory never reveal cached private colleague p
 });
 test('safe directory zero-permission list uses safe profile links without administrative fields',()=>{
  const {PeoplePage}=load('../src/pages/PeoplePage.tsx',{'@/api/people':{peopleApi:{list:()=>{throw Error('Unexpected network');}}},'@/auth/AuthProvider':{useAuth:()=>directoryAuth()},'@/components/access/UsersPanel':{AccessError:()=>null}});
- const cache=client();cache.setQueryData(['table','people',0,{version:1,sort:[],filters:[{field:'active',op:'in',values:[true]}]},undefined,undefined],{items:[colleague],next_cursor:null});const html=render(PeoplePage,cache);
- assert.match(html,/href="\/people\/23"/);assert.match(html,/Безопасный коллега/);assert.doesNotMatch(html,/PRIVATE_LOGIN|PRIVATE_LAST_LOGIN|users.update|777|Настроить/);
+ const cache=client();cache.setQueryData(['table','people',0,{version:1,sort:[],filters:[{field:'active',op:'in',values:[true]}]},undefined,undefined,25],{items:[colleague],next_cursor:null});const html=render(PeoplePage,cache);
+ assert.match(html,/href="\/users\/23"/);assert.match(html,/Безопасный коллега/);assert.doesNotMatch(html,/PRIVATE_LOGIN|PRIVATE_LAST_LOGIN|users.update|777|Настроить/);
 });
 
 test('employee profile back navigation is a single semantic link across its whole button-sized target',()=>{
  const html=profileHtml();
- const backLinks=[...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].filter(([,attributes])=>/\bhref="\/people"/.test(attributes));
+ const backLinks=[...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].filter(([,attributes])=>/\bhref="\/users"/.test(attributes));
  assert.equal(backLinks.length,1,'Back navigation must be a single link to the directory');
  const content=backLinks[0][2];
- assert.equal(content.replace(/<[^>]*>/g,'').trim(),'К сотрудникам');
+ assert.equal(content.replace(/<[^>]*>/g,'').trim(),'Все сотрудники');
  assert.doesNotMatch(content,/<(?:button|a)\b/,'The link must not contain another interactive control');
  const icons=[...content.matchAll(/<[^>]+\brole="img"[^>]*>/g)];
  assert.ok(icons.length>0,'Back navigation includes a directional icon');
@@ -121,9 +121,27 @@ test('employee profile back navigation is a single semantic link across its whol
 test('mobile directory preserves safe manager name, link and inactive status',()=>{
  const {PeoplePage}=load('../src/pages/PeoplePage.tsx',{'@/api/people':{peopleApi:{list:()=>{throw Error('Unexpected network');}}},'@/auth/AuthProvider':{useAuth:()=>directoryAuth()},'@/components/access/UsersPanel':{AccessError:()=>null}});
  for(const manager of [colleague.manager,null]){
- const cache=client();cache.setQueryData(['table','people',0,{version:1,sort:[],filters:[{field:'active',op:'in',values:[true]}]},undefined,undefined],{items:[{...colleague,manager}],next_cursor:null});const html=render(PeoplePage,cache);const mobile=html;
+ const cache=client();cache.setQueryData(['table','people',0,{version:1,sort:[],filters:[{field:'active',op:'in',values:[true]}]},undefined,undefined,25],{items:[{...colleague,manager}],next_cursor:null});const html=render(PeoplePage,cache);const mobile=html;
  assert.match(mobile,/Руководитель/);
- if(manager){assert.match(mobile,/href="\/people\/24"/);assert.match(mobile,/Учётная запись отключена/);}else assert.match(mobile,/Не указан/);
+ if(manager){assert.match(mobile,/href="\/users\/24"/);assert.match(mobile,/Учётная запись отключена/);}else assert.match(mobile,/Не указан/);
  assert.doesNotMatch(mobile,/PRIVATE_LOGIN|PRIVATE_LAST_LOGIN|users.update|777/);
  }
+});
+
+test('published managed personal fields do not expand safe colleague table export or navigation',()=>{
+ let captured;
+ const {PeoplePage}=load('../src/pages/PeoplePage.tsx',{'@/auth/AuthProvider':{useAuth:()=>({...directoryAuth(),can:()=>false})},'@/components/common/ServerEntityTable':{ServerEntityTable:props=>{captured=props;return null;}}});
+ render(PeoplePage,client());assert.equal(captured.exportSpec.reportKey,'people');
+ // Split workplace fields are visual/filter columns, explicitly outside the
+ // existing safe export projection. Missing descriptors must still fail.
+ assert.ok(captured.columns.every(column=>column.export!==undefined));
+ const splitKeys=['workplace_division','workplace_department','workplace_ngdu','workplace_cdng'];
+ const splitColumns=captured.columns.filter(column=>splitKeys.includes(column.key));
+ assert.deepEqual(splitColumns.map(column=>column.key),splitKeys);
+ for(const column of splitColumns){assert.equal(column.export,false);assert.equal(column.sortKey,false);}
+ const exportColumns=captured.columns.filter(column=>column.export!==false);
+ assert.deepEqual(exportColumns.map(column=>column.export.key),['name','job_title','workplace','manager','active']);
+ const sensitive={...colleague,first_name:'PRIVATE_FIRST',last_name:'PRIVATE_LAST',middle_name:'PRIVATE_MIDDLE',birth_date:'PRIVATE_BIRTH',profile:{birth_date:'PRIVATE_NESTED_BIRTH'}};
+ const cells=exportColumns.map(column=>column.export.read(sensitive));assert.doesNotMatch(JSON.stringify(cells),/PRIVATE_/);
+ assert.equal(captured.rowActions(sensitive)[0].href,'/users/23');
 });

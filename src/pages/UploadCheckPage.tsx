@@ -1,15 +1,20 @@
+import {EquipmentDiagnostics} from '@/components/telemetry/EquipmentDiagnostics';
+import {equipmentView} from '@/lib/equipmentDiagnostics';
+import type {DiagnosticResult} from '@/api/equipmentDiagnostics';
+import {useUAView} from '@/hooks/useUA';
 import { Alert, Button, Card, Spin, Typography, Upload } from 'antd';
 import { useRef, useState } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
 import { apiClient, toApiError } from '@/api/client';
 import type { MlContribution } from '@/api/ml';
+import type {TelemetryScore} from '@/api/integrations';
 import { RiskHistoryChart } from '@/components/ml/RiskHistoryChart';
 import { ExplainBars } from '@/components/ml/ExplainBars';
 import { formatSnapshotTime } from '@/lib/displayTime';
 import {useFileCapabilities} from '@/hooks/useFileJobs';
 import {FileJobUpload} from '@/components/telemetry/FileJobUpload';
 
-export interface UploadResult {
+export interface UploadResult extends DiagnosticResult, Pick<TelemetryScore, 'last_window_data_ok' | 'last_window_rule_findings'> {
   filename: string;
   verdict: 'alert' | 'watch' | 'norm' | 'insufficient';
   windows_running?: number;
@@ -40,7 +45,7 @@ export function FileCheckResult({ result }: { result: UploadResult }) {
   const available = result.features_total !== undefined && result.features_unavailable !== undefined ? result.features_total - result.features_unavailable : null;
   return <div className="pulse-stack pulse-monitoring-file-result">
     <Card className="pulse-monitoring-result-card">
-      <div className="pulse-monitoring-verdict"><span className={`pulse-status ${verdict.className}`}>{verdict.label}</span><strong>{verdict.hint}</strong></div>
+      <h2>Результат ML</h2><div className="pulse-monitoring-verdict"><span className={`pulse-status ${verdict.className}`}>{verdict.label}</span><strong>{verdict.hint}</strong></div>
       <p className="pulse-monitoring-caption">{result.filename} · Данные за {result.span_days} суток · {result.channels_used} исходных каналов распознано</p>
       <div className="pulse-monitoring-result-metrics">
         <div><span>История</span><strong>{result.span_days} дней</strong></div>
@@ -49,6 +54,7 @@ export function FileCheckResult({ result }: { result: UploadResult }) {
       </div>
       <div className="pulse-monitoring-result-limit"><h2>Ограничения оценки</h2><p>Часть признаков недоступна без метаданных фонда. Результат по файлу требует проверки технологом.</p><p className="pulse-monitoring-caption">Заполненные признаки отмечены в объяснении. При недостаточной истории работы показывается «Данных недостаточно».</p></div>
     </Card>
+    <EquipmentDiagnostics view={equipmentView(result)}/>
     {scored && <>
       <Card className="pulse-monitoring-result-card"><div className="pulse-monitoring-risk-metrics">
         <div><span>Пиковый риск</span><strong>{(result.peak_risk*100).toFixed(1)}%</strong></div>
@@ -65,7 +71,8 @@ export function FileCheckResult({ result }: { result: UploadResult }) {
 
 export function UploadCheckPage(){
   const capability=useFileCapabilities();
-  const {privateBlocked}=useAuth();
+  const {privateBlocked,can}=useAuth();
+  useUAView('checks',!privateBlocked&&!capability.isLoading&&(capability.enabled?can('filechecks.run'):can('filechecks.legacy.run')));
   const durableOpened=useRef(false);
   if(capability.enabled)durableOpened.current=true;
   if(privateBlocked)return <Alert type="warning" message="Проверка недоступна"/>;

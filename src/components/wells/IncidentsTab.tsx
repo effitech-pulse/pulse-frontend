@@ -1,3 +1,4 @@
+import {reportColumns,localReport} from '@/lib/tableReport';
 import {LocalEntityTable} from '@/components/common/LocalEntityTable';
 import {useAuth} from '@/auth/AuthProvider';
 import {
@@ -6,11 +7,9 @@ import {
   DatePicker,
   Form,
   InputNumber,
-  Popconfirm,
   Select,
-  Space,
 } from 'antd';
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import type { Incident } from '@/api/types';
 import {
@@ -49,18 +48,7 @@ export function IncidentsTab({ wellId }: { wellId: number|string }) {
     { title: 'Тип поломки', dataIndex: 'failure_type', key: 'failure_type' },
     { title: 'Дата отказа', dataIndex: 'failure_date', key: 'failure_date', width: 140 },
     { title: 'История, дней', dataIndex: 'days_before', key: 'days_before', width: 130 },
-    {
-      title: '',
-      key: 'op',
-      width: 180,
-      render: (_: unknown, r: Incident) => (
-        <Space>
-          <Popconfirm title="Удалить отказ?" okText="Да" cancelText="Нет" onConfirm={() => del.mutate(r.id)}>
-            <Button disabled={!can('incidents.delete')} size="small" danger icon={<DeleteOutlined />} />
-          </Popconfirm>
-        </Space>
-      ),
-    },
+
   ];
 
   return (
@@ -84,12 +72,12 @@ export function IncidentsTab({ wellId }: { wellId: number|string }) {
         </Form>
       </Card>}
 
-      <PageSpin loading={isLoading} error={error}>
-        <LocalEntityTable onRefresh={()=>void refetch()} refreshing={isFetching} refreshDisabled={!can('incidents.read')||Number(wellId)<=0} tableKey={`incidents-${wellId}`} fields={[
+      <PageSpin keepReport={can('incidents.read')} loading={isLoading} error={error}>
+        <LocalEntityTable loading={isLoading} reportError={(error)?'Не удалось загрузить данные':undefined} shareSelection={can('incidents.read')} onRefresh={()=>void refetch()} refreshing={isFetching} refreshDisabled={!can('incidents.read')||Number(wellId)<=0} tableKey={`incidents-${wellId}`} exportSpec={localReport('incidents',data??[],can('incidents.read'),'default',{well_id:String(wellId)})} rowActions={r=>[{key:'delete',label:'Удалить отказ',danger:true,disabled:!can('incidents.delete'),disabledReason:'Недостаточно прав для удаления отказа',confirmation:{title:'Удалить отказ?'},onClick:()=>del.mutate(r.id)}]} fields={[
  {key:'failure_type',label:'Тип поломки',kind:'enum',options:FAILURE_TYPES,read:r=>r.failure_type},
  {key:'failure_date',label:'Дата отказа',kind:'date',read:r=>r.failure_date},
  {key:'days_before',label:'История, дней',kind:'number',unit:'дней',read:r=>r.days_before},
- ]} defaultSort={[{field:'failure_date',direction:'desc'}]} rowKey="id" columns={columns} dataSource={data ?? []} pagination={false} size="small" />
+ ]} defaultSort={[{field:'failure_date',direction:'desc'}]} rowKey="id" columns={reportColumns<Incident>(columns,[{key:'failure_type',read:r=>r.failure_type},{key:'failure_date',read:r=>r.failure_date},{key:'days_before',read:r=>r.days_before}])} dataSource={data ?? []} size="small" />
       </PageSpin>
     </div>
   );

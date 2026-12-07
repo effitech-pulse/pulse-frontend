@@ -22,10 +22,10 @@ export const wellsApi = {
   list: (activeOnly = true, filters?:FundFilters, archive:WellArchive = 'current',signal?:AbortSignal) =>
     apiClient.get<Well[]>(`${V1}/wells`, { signal,params: { active_only: activeOnly, ...filters, archive } }).then((r) => r.data),
   get: (wellId: number | string) => apiClient.get<Well>(`${V1}/wells/${wellId}`,{params:{include_archived:true}}).then((r) => r.data),
-  update: (wellId: number | string, data: WellUpdate) =>
-    apiClient.patch<Well>(`${V1}/wells/${wellId}`, data).then((r) => r.data),
-  archive: (well:Well,reason:string)=>apiClient.post<Well>(`${V1}/wells/${well.id}/archive`,{revision:well.revision,reason}).then(r=>r.data),
-  restore: (well:Well,reason:string)=>apiClient.post<Well>(`${V1}/wells/${well.id}/restore`,{revision:well.revision,reason}).then(r=>r.data),
+  update: (wellId: number | string, data: WellUpdate,headers?:Record<string,string>) =>
+    apiClient.patch<Well>(`${V1}/wells/${wellId}`, data,{headers}).then((r) => r.data),
+  archive: (well:Well,reason:string,headers?:Record<string,string>)=>apiClient.post<Well>(`${V1}/wells/${well.id}/archive`,{revision:well.revision,reason},{headers}).then(r=>r.data),
+  restore: (well:Well,reason:string,headers?:Record<string,string>)=>apiClient.post<Well>(`${V1}/wells/${well.id}/restore`,{revision:well.revision,reason},{headers}).then(r=>r.data),
   history: (wellId:number|string,before?:number)=>apiClient.get<WellHistory>(`${V1}/wells/${wellId}/history`,{params:{before}}).then(r=>r.data),
   remove: (wellId: number | string) => apiClient.delete(`${V1}/wells/${wellId}`,{params:{include_archived:true}}).then((r) => r.data),
   importXlsx: (file: File) => {

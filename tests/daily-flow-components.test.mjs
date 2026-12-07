@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {readFileSync} from 'node:fs';
-import {loadDependency} from './load-dependency.mjs';
+import {loadDependency as loadActualDependency} from './load-dependency.mjs';
+const loadDependency=(id,parent,boundaries={})=>loadActualDependency(id,parent,{'@/hooks/useTableState':{useTableState:()=>({query:{version:1,filters:[],sort:[]},page:1,pageSize:20,setPage:()=>{},selectionLink:()=>"https://pulse.test/wells/1004"})},...boundaries});
 const fixture=name=>JSON.parse(readFileSync(new URL(`./fixtures/daily-flow/${name}.json`,import.meta.url)));
 const parent=new URL('../src/components/telemetry/DailyFlowPanel.tsx',import.meta.url).pathname;
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
@@ -22,15 +23,24 @@ function harness(){
 const flush=async()=>{await new Promise(resolve=>setImmediate(resolve));};
 test('real panel preserves end_date null and all chronological rows; 409 waits for explicit refresh',async()=>{
  const h=harness();h.render();h.reads[0].resolve(fixture('gaps-1004'));await flush();let html=h.html();assert.match(html,/Предыдущий день не подставляется/);assert.match(html,/24.10.2026/);assert.equal((html.match(/data-daily-date=/g)??[]).length,30);
- const exportRun=h.act('export');h.exports[0].reject({response:{status:409}});await exportRun;html=h.html();assert.match(html,/Данные изменились/);assert.equal(h.reads.length,1);assert.equal(h.downloads.length,0);
- h.act('refresh');h.render();assert.equal(h.reads.length,2);h.dispose();
+ h.dispose();const conflict=harness();conflict.render();conflict.reads[0].reject({response:{status:409}});await flush();assert.match(conflict.html(),/Данные изменились/);assert.equal(conflict.reads.length,1);conflict.act('refresh');conflict.render();assert.equal(conflict.reads.length,2);conflict.dispose();
 });
 test('old well read cannot restore numbers; denied clears daily data only',async()=>{
  const h=harness();h.render();h.change({wellId:'1001'});h.reads[0].resolve(fixture('gaps-1004'));await flush();assert.doesNotMatch(h.html(),/data-daily-date=/);
  h.reads[1].reject({response:{status:403}});await flush();assert.match(h.html(),/Суточный дебит недоступен/);assert.doesNotMatch(h.html(),/Тестовые данные|data-daily-date=/);h.dispose();
 });
-test('late export after period change, private epoch invalidation or unmount never downloads',async()=>{
- for(const boundary of ['period','private','unmount']){const h=harness();h.render();h.reads[0].resolve(fixture('gaps-1004'));await flush();const run=h.act('export');if(boundary==='period')h.change({period:7});if(boundary==='private')h.invalidate();if(boundary==='unmount')h.dispose();h.exports[0].resolve(new Blob(['xlsx']));await run;assert.equal(h.downloads.length,0,boundary);h.dispose();}
+test('daily header uses the common export controller with exact immutable view metadata and all rows',()=>{
+ const {DailyFlowTable}=loadDependency('@/components/telemetry/DailyFlowTable',parent,{
+  '@/auth/AuthProvider':{useAuth:()=>({can:()=>true})},
+  '@/hooks/useTableExport':{useTableExport:options=>({options})},
+ });
+ const view=fixture('gaps-1004'),tree=DailyFlowTable({view});
+ function nodes(value,out=[]){if(!value||typeof value!=='object')return out;if(Array.isArray(value)){value.forEach(v=>nodes(v,out));return out;}if(value.props){out.push(value);nodes(value.props.children,out);}return out;}
+ const table=nodes(tree).find(n=>n.props.mode==='static');const spec=table.props.exportSpec;assert.equal(table.props.rowKey,'date');assert.equal(table.props.pagination,false);assert.deepEqual(table.props.rows,view.rows);assert.equal(table.props.columns[0].rowScope,'row');
+ assert.equal(spec.source.complete,true);assert.equal(spec.source.rows.length,30);assert.equal(spec.source.rows.at(-1).actual,null);
+ assert.deepEqual(spec.source.context,{well_id:view.well_id,start_date:view.start_date,end_date:view.end_date,dataset_version:view.dataset_version,view_id:view.view_id});
+ assert.deepEqual(spec.columns.map(c=>c.key),['date','actual','expected','delta','delta_percent','status']);
+ assert.equal(spec.columns[1].read({actual:0}),0);assert.equal(spec.columns[1].read({actual:null}),null);
 });
 test('loaded all-null view retains 30 rows and no graph paths; export remains available',async()=>{
  const h=harness();h.change({wellId:'1001'});h.reads[0].resolve(fixture('all-null'));await flush();const html=h.html();assert.match(html,/Нет суточных значений/);assert.equal((html.match(/data-daily-date=/g)??[]).length,30);assert.doesNotMatch(html,/data-daily-series=/);h.dispose();
@@ -39,13 +49,8 @@ test('off and read failures remain distinct; no synthetic fallback for 401/404/5
  const off=harness();off.render();off.reads[0].resolve(fixture('disabled'));await flush();assert.match(off.html(),/Суточный режим выключен/);assert.doesNotMatch(off.html(),/data-daily-date=/);off.dispose();
  for(const status of [401,404,503]){const h=harness();h.render();h.reads[0].reject({response:{status},message:'Service unavailable'});await flush();const html=h.html();assert.doesNotMatch(html,/data-daily-date=|Тестовые данные/);if(status===404)assert.match(html,/Суточный дебит недоступен/);if(status===503)assert.match(html,/Не удалось загрузить/);h.dispose();}
 });
-test('429 retries exact displayed view; leaving mode aborts export and permits a new attempt',async()=>{
- const h=harness();h.render();h.reads[0].resolve(fixture('gaps-1004'));await flush();let run=h.act('export');h.exports[0].reject({response:{status:429}});await run;assert.match(h.html(),/Excel не удалось скачать/);assert.equal(h.reads.length,1);
- run=h.act('export');h.change({active:false});h.exports[1].resolve(new Blob(['old']));await run;assert.equal(h.downloads.length,0);h.change({active:true});
- run=h.act('export');assert.deepEqual(h.exports[2].args[0],h.exports[0].args[0]);h.exports[2].resolve(new Blob(['new']));await run;assert.equal(h.downloads.length,1);assert.match(h.html(),/Файл скачан/);h.dispose();
-});
 test('409 cannot be bypassed by browser period change; only explicit refresh reads latest',async()=>{
- const h=harness();h.render();h.reads[0].resolve(fixture('gaps-1004'));await flush();const run=h.act('export');h.exports[0].reject({response:{status:409}});await run;h.change({period:7});h.render();assert.equal(h.reads.length,1);assert.match(h.html(),/Данные изменились/);h.act('refresh');h.render();assert.equal(h.reads.length,2);assert.deepEqual(h.reads[1].args[1],{});h.dispose();
+ const h=harness();h.render();h.reads[0].reject({response:{status:409}});await flush();h.change({period:7});h.render();assert.equal(h.reads.length,1);assert.match(h.html(),/Данные изменились/);h.act('refresh');h.render();assert.equal(h.reads.length,2);assert.deepEqual(h.reads[1].args[1],{});h.dispose();
 });
 test('requested preset is read from fixed available end date; previous result is hidden immediately',async()=>{
  const h=harness();h.render();h.reads[0].resolve(fixture('gaps-1004'));await flush();const tree=h.change({period:7});assert.doesNotMatch(renderToStaticMarkup(tree),/data-daily-date=/);assert.deepEqual(h.reads[1].args[1],{start_date:'2026-10-18',end_date:'2026-10-24'});h.dispose();

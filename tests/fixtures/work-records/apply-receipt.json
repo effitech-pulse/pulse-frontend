@@ -1,0 +1,169 @@
+{
+  "id": "1",
+  "request_id": "e0a1e4c8-c84b-41c9-9f12-ef5d6da4804f",
+  "recorded_at": "2026-10-26T01:15:03.586584+03:00",
+  "actor": {
+    "account_id": "1",
+    "name": "Иван"
+  },
+  "input_channel": "manual",
+  "changed_count": 1,
+  "unchanged_count": 0,
+  "rows": [
+    {
+      "row_key": "r",
+      "work": {
+        "id": "1",
+        "well_id": "1",
+        "revision": "1",
+        "state": "recorded",
+        "source_namespace": "archive",
+        "source_record_key": "doc-1",
+        "origin": "work_record",
+        "effect": "applied_replacement",
+        "kind": "replacement",
+        "started_on": null,
+        "completed_on": "2026-10-24",
+        "duration_hours": null,
+        "description": "Ремонт",
+        "result": null,
+        "performer": null,
+        "source_reference": null,
+        "equipment": {
+          "slot": "pump",
+          "old_installation_id": "1",
+          "new_installation_id": "2",
+          "passport_event_id": "2",
+          "old_model": "Насос",
+          "old_serial": null,
+          "new_model": "Новый",
+          "new_serial": null,
+          "applied_snapshot": {
+            "row_key": "r",
+            "well_id": "1",
+            "slot": "pump",
+            "action": "replace",
+            "before": [
+              {
+                "id": "1",
+                "component_id": "1",
+                "slot": "pump",
+                "status": "current",
+                "installed_on": "2026-10-20",
+                "removed_on": null,
+                "predecessor_id": null,
+                "attributes": {
+                  "model": "Насос",
+                  "manufacturer": null,
+                  "serial_number": null,
+                  "pump_nominal_flow_m3_day": null,
+                  "pump_nominal_head_m": "1000000000",
+                  "pump_stage_count": null,
+                  "motor_rated_power_kw": null,
+                  "motor_rated_voltage_v": null,
+                  "motor_rated_current_a": null,
+                  "motor_nominal_frequency_hz": null,
+                  "control_rated_power_kw": null,
+                  "control_rated_voltage_v": null,
+                  "control_rated_current_a": null,
+                  "control_output_frequency_min_hz": null,
+                  "control_output_frequency_max_hz": null
+                }
+              }
+            ],
+            "after": [
+              {
+                "id": "1",
+                "component_id": "1",
+                "slot": "pump",
+                "status": "closed",
+                "installed_on": "2026-10-20",
+                "removed_on": "2026-10-24",
+                "predecessor_id": null,
+                "attributes": {
+                  "model": "Насос",
+                  "manufacturer": null,
+                  "serial_number": null,
+                  "pump_nominal_flow_m3_day": null,
+                  "pump_nominal_head_m": "1000000000",
+                  "pump_stage_count": null,
+                  "motor_rated_power_kw": null,
+                  "motor_rated_voltage_v": null,
+                  "motor_rated_current_a": null,
+                  "motor_nominal_frequency_hz": null,
+                  "control_rated_power_kw": null,
+                  "control_rated_voltage_v": null,
+                  "control_rated_current_a": null,
+                  "control_output_frequency_min_hz": null,
+                  "control_output_frequency_max_hz": null
+                }
+              },
+              {
+                "id": "2",
+                "component_id": "2",
+                "slot": "pump",
+                "status": "current",
+                "installed_on": "2026-10-24",
+                "removed_on": null,
+                "predecessor_id": "1",
+                "attributes": {
+                  "model": "Новый",
+                  "manufacturer": null,
+                  "serial_number": null,
+                  "pump_nominal_flow_m3_day": null,
+                  "pump_nominal_head_m": null,
+                  "pump_stage_count": null,
+                  "motor_rated_power_kw": null,
+                  "motor_rated_voltage_v": null,
+                  "motor_rated_current_a": null,
+                  "motor_nominal_frequency_hz": null,
+                  "control_rated_power_kw": null,
+                  "control_rated_voltage_v": null,
+                  "control_rated_current_a": null,
+                  "control_output_frequency_min_hz": null,
+                  "control_output_frequency_max_hz": null
+                }
+              }
+            ]
+          }
+        },
+        "equipment_redacted": false,
+        "recorded_at": "2026-10-26T01:15:03.586584+03:00",
+        "actor": {
+          "account_id": "1",
+          "name": "Иван"
+        },
+        "input_channel": "manual"
+      },
+      "passport_preserved": false
+    }
+  ],
+  "passport": {
+    "id": "2",
+    "request_id": "e0a1e4c8-c84b-41c9-9f12-ef5d6da4804f",
+    "recorded_at": "2026-10-25T22:15:03.587963Z",
+    "actor": {
+      "account_id": "1",
+      "name": "Иван"
+    },
+    "source": "manual",
+    "source_file_sha256": null,
+    "changed_count": 1,
+    "unchanged_count": 0,
+    "wells": [
+      {
+        "well_id": "1",
+        "before_revision": "1",
+        "after_revision": "2"
+      }
+    ],
+    "rows": [
+      {
+        "row_key": "r",
+        "well_id": "1",
+        "component_id": "2",
+        "installation_id": "2"
+      }
+    ]
+  }
+}

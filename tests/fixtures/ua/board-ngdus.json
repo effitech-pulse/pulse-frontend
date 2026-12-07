@@ -1,0 +1,13 @@
+{
+  "items": [
+    {
+      "ngdu_id": "-900",
+      "name": "Connector"
+    },
+    {
+      "ngdu_id": "0",
+      "name": null
+    }
+  ],
+  "next_cursor": null
+}

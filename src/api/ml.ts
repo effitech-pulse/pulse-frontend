@@ -1,3 +1,4 @@
+import type {EquipmentView} from './equipmentDiagnostics';
 import { apiClient } from './client';
 import type { TelemetryScore } from './integrations';
 import type { Well } from './types';
@@ -22,7 +23,7 @@ export interface MlWell {
   windows_fired: number;
   /** всего окон наблюдения у скважины */
   windows_total: number;
-  /** достоверно ли последнее окно (не было потери связи) */
+  /** Проверка связи последнего окна; не полнота каналов и не текущая доступность. */
   data_ok: boolean;
   /** сработавшие правила Стадии 0 — основания рядом с вкладом признаков */
   rule_findings: string[];
@@ -51,7 +52,7 @@ export interface ThresholdRule {
 }
 export interface CohortResult extends TelemetryScore {
   decision_rule?: { watch: ThresholdRule; high?: ThresholdRule | null; high_enabled: boolean } | null;
-  provenance?: { provenance_status: string; input_kind: string; context_completeness: string } | null;
+  provenance?: import('./equipmentDiagnostics').DiagnosticProvenance & { provenance_status: string; context_completeness: string } | null;
   timeline: { window_end: string; risk: number; watch_fired?: boolean | null; high_fired?: boolean | null }[];
 }
 interface CohortOutcomeBase {
@@ -70,7 +71,8 @@ interface CohortOutcomeBase {
 }
 export type CohortOutcome = CohortOutcomeBase & (
   {status:'scored'; result:CohortResult} |
-  {status:Exclude<CohortStatus,'scored'>; result:null}
+  {status:'insufficient'; result:CohortResult|null} |
+  {status:Exclude<CohortStatus,'scored'|'insufficient'>; result:null}
 );
 export interface CohortWellsResponse {
   profile: 'cohort';
@@ -95,6 +97,7 @@ export interface MlDisplayWell extends Omit<MlWell, 'well_id' | 'risk' | 'alert'
   data_ok: boolean | null;
   windows_fired: number | null;
   windows_total: number | null;
+  diagnostics?: EquipmentView;
   status?: CohortStatus;
   reason_code?: string;
   contributions?: MlContribution[];
@@ -120,11 +123,15 @@ export interface MlHistoryView {
 export type DriftVerdict = 'stable' | 'moderate' | 'severe' | 'unknown';
 
 export interface MlRun {
-  snapshot_id?: string | null;
   id: number;
   started_at: string;
   finished_at: string | null;
-  status: 'running' | 'done' | 'error';
+  status: 'queued' | 'running' | 'done' | 'error';
+  state?: 'queued' | 'running' | 'success' | 'failed';
+  enqueued_at?: string | null;
+  execution_started_at?: string | null;
+  snapshot_id?: string | null;
+  failure_reason_code?: string | null;
   trigger: 'manual' | 'scheduled';
   wells_scored: number | null;
   alerts_count: number | null;
@@ -213,10 +220,10 @@ export interface MlExplainResponse {
 export const mlApi = {
   wells: (alertOnly = false, signal?: AbortSignal) =>
     apiClient
-      .get<MlWellsResponse>(`${V1}/ml/wells`, { signal, params: { alert_only: alertOnly } })
+      .get<MlWellsResponse>(`${V1}/ml/wells`, {signal,params:{alert_only:alertOnly}})
       .then((r) => r.data),
   snapshot: (runId: number, signal?: AbortSignal) =>
-    apiClient.get<CohortWellsResponse>(`${V1}/ml/runs/${runId}/snapshot`, {signal}).then(r => r.data),
+    apiClient.get<CohortWellsResponse>(`${V1}/ml/runs/${runId}/snapshot`, {signal,}).then(r => r.data),
   refresh: () =>
     apiClient.post<{ started: boolean }>(`${V1}/ml/wells/refresh`).then((r) => r.data),
   runs: (limit = 20, signal?: AbortSignal) =>
@@ -238,6 +245,6 @@ export const mlApi = {
     apiClient.get<MlWell>(`${V1}/ml/wells/by-unitek/${unitekId}`).then((r) => r.data),
   explain: (wellId: number, topN = 6) =>
     apiClient
-      .get<MlExplainResponse>(`${V1}/ml/wells/${wellId}/explain`, { params: { top_n: topN } })
+      .get<MlExplainResponse>(`${V1}/ml/wells/${wellId}/explain`, {params:{top_n:topN}})
       .then((r) => r.data),
 };

@@ -1,5 +1,23 @@
 # Дизайн и передача рабочего интерфейса Pulse
 
+## Обзор: раскрываемые сведения о расчёте · 30.10.2026
+
+Пользователь согласовал перенос нижней cohort-карточки в native details под целиком сохранённым notice у даты. Закрыто по умолчанию; summary «Сведения о расчёте» имеет цель44px, прозрачный фон, изменение цвета при hover и focus outline. Все прежние5 абзацев и ссылка «История расчётов» остаются внутри. Раскрытие в потоке до метрик/таблицы; закрытие не прячет notice с running/newer-error/no-scored/provenance. Research две карточки и fallback не меняются. Данные/query/API/export/start/права прежние. Drift остаётся отображением lastRun, его связь со snapshot не расширяется этой UI-правкой. Source и browser/runtime приёмка отражаются во внешней задаче REPORT-DETAILS-20261030. Последующее уточнение REPORT-INFO-20261030: открытый body получил синий информационный фон color-mix(blue6%,surface), границу1px color-mix(blue25%,border), radius4, padding16 и margin-top8; Light/Dark используют semantic tokens. Текст/summary/notice/данные прежние. Уточнение REPORT-WIDTH-20261030: cohort-scoped grid шапки выводит details отдельной строкой во всю ширину, края совпадают с метриками/таблицей; до640px кнопка запуска переносится в следующую строку. DOM и research-ветка сохраняются.
+
+## Унификация таблиц данных · 30.10.2026
+
+Пользователь поручил привести все таблицы данных к одному компоненту и отложить новые элементы. Принят [единый контракт PulseTable](tables-2026-10-24.md#единый-рендерер-таблиц-данных--уточнение-30102026): общий44px skin, singleton поля, сохранение local/server/export/private semantics и статическое представление подготовленных строк. Текущие Figma-источники сохраняются; новая live Figma-композиция не создавалась. Проверка реализации:572/572 теста, TypeScript/lint и Vite build PASS; независимое review без открытых замечаний. CUA: реальные компоненты с синтетическими данными, Light/Dark,390/640/1024/1280px, три родительских layout,44px controls; nullable int64/null, enum typed values/+N, remote search/load/retry, Summary details и Daily30 строк/CSV31 строка. Полная production/API-матрица и WCAG-аудит не заявляются. Runtime-публикация фиксируется отдельно во внешней задаче TABLE-UNIFY-20261030.
+
+## Навигация и меню профиля · 28.10.2026
+
+Figma `km4tIbp3LnMTRrV6yi6Qho`, [source1246:6841](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1246-6841), trigger1246:6775/popup1246:6821, component sets1248:6950/1248:6951. Expanded Light1246:6918/Dark1246:7174, header1246:7011/1246:7267, mobile3901246:7064/1246:7320. Изменены только новые scoped source.
+
+Sidebar208/64px сохраняет responsive режимы. Sticky inner100dvh/min-height0, единственный скроллер — nav; бренд и профиль не сжимаются. Плашка56px: аватар32, имя с ellipsis, подпись. По уточнению пользователя 28.10 стрелка убрана; вся плашка открывает меню. Popup256px, gap8, header64, строки44; фактическая суммарная высота171px согласована вместо nominal169. Header trigger44×44 открывает меню вниз справа. Pulse-токены/Roboto/обе темы сохранены.
+
+Enter/Space открывают, штатные стрелки Ant перемещаются внутри меню, Escape и Tab закрывают с возвратом фокуса; следующий Tab продолжает обычный порядок. Специальное открытие стрелками на закрытом trigger в объём не входит. Popup мобильной панели находится в dialog scope; следующий Tab после возврата на нижнюю плашку замыкает focus trap. Смена маршрута/режима закрывает меню. Shared workspace не получает действия личного профиля; ID и logout используют прежнюю auth boundary.
+
+Source-проверки:447 тестов PASS, lint/build PASS. Browser QA реальных компонентов с синтетическим API: Light/Dark,1440×900/480,900×600,390×844 и320×640; autoFocus, стрелки/Escape/Tab/Shift+Tab, mobile trap и выход в QA-сеансе. Native preview с рабочим сеансом подтвердил закрепление при прокрутке до блокировки macOS. Production static повторно проверен через отдельный QA origin; интеграционный logout рабочего пользователя не выполнялся. Полный WCAG-аудит и native zoom200% не заявляются.
+
 ## WO-G · Суточный дебит жидкости · 25.10.2026
 
 Согласованный Figma-источник и правила реализации: [суточный дебит](daily-flow.md). Режим внутри Телеметрии сохраняет семь вкладок, тестовую маркировку, null/0 и точный Excel одного серверного вида. Документирование дизайна не подтверждает готовность React/API/runtime.
@@ -605,7 +623,7 @@ unsupported→new API,320/390 Light/Dark, keyboard, long rows и bounded DOM н�
 
 ## Графическая структура сотрудников · 24.10.2026
 
-Актуальный renderer `/people` → «Структура» — карточки с линиями по workplace,
+Актуальный renderer `/users` → «Структура» — карточки с линиями по workplace,
 вместо исторического списка с отступами. Figma file `km4tIbp3LnMTRrV6yi6Qho`,
 wrapper1033:4536: [Light1440](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1034-4566),
 Dark1440 1037:4652; Light390 1037:4821 / Dark390 1037:4994;
@@ -715,15 +733,15 @@ Audit, collection logs, проверки, файловые задания, ис�
 участники, Preview, сотрудники и события используют opt-in `table_query` с серверным
 фильтром/порядком до cursor pagination. Прежние legacy readers сохранены.
 
-Условия, порядок и пагинация обычных списков сохраняются по ключам таблиц в
-React Router history state; выбранные run/check/tab и hash не сбрасываются.
-Старые `table.<name>` URL keys импортируются атомарно через replace.
-Явная кнопка «Скопировать параметры выборки» рядом с Excel передаёт условия,
-порядок и размер первой страницы, исключая cursors/revision. Источник UI —
-[clean table share Light/Dark и fallback](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1281-7183):
-secondary Ant Button с CopyOutlined, success message, при Clipboard error —
-Modal с readonly выделяемой ссылкой и возвратом фокуса. Доступ определяется чтением,
-не правом экспорта; приватная граница блокирует действие. Preview условий доступа остаётся
+Условия, порядок и пагинация обычных списков сохраняются по ключам таблиц
+в React Router history state; legacy `table.<name>` импортируются атомарно через replace.
+На страницах Wells/MlRisk рядом с общим экспортом в utility header — compact CopyOutlined44px
+с Tooltip по hover/focus и aria-label «Скопировать параметры выборки»; width120 и export32 сохранены.
+В остальных adapters shareSelection по умолчанию выключен; локальные скрытые вкладки не получают невосстановимых ссылок.
+Источник [compact share Light/Dark/mobile](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1284-7239).
+Ссылка передаёт query/sort/pageSize с первой страницы, без cursors/revision;
+success message и selectable readonly fallback Modal сохраняются.
+выбранные run/check/tab и hash не сбрасываются. Preview условий доступа остаётся
 в памяти владельца черновика, сохраняя receipt/revision и sequence guards.
 Назначения и полный baseline группы не подменяются выбранной страницей участников.
 ID Pulse сохраняется точно через HTTP decode, join, ссылку и Excel; экспорт
@@ -810,7 +828,7 @@ Figma screenshots и исходные токены не объявляются �
 
 ### Интеграция пользователей с актуальными таблицами · 25.10.2026
 
-Список `/people` сохраняет ServerEntityTable: column filters, multi-sort,
+Список `/users` сохраняет ServerEntityTable: column filters, multi-sort,
 URL query/cursor/revision и AbortSignal. Переключатель «Список / Структура»
 не изменяет URL-состояние списка. Поиск и показ отключённых записей структуры
 независимы; продуктовая подсказка объясняет это рядом с её контролами.
@@ -961,6 +979,285 @@ browser Light/Dark1440/1280/1024/390/320,200%zoom, keyboard/Escape/focusreturn,
 pending/error/retry, buffered head и cursor restart. Source screenshots
 не заменяют эти проверки. Рабочие8088/8018/БД55439 designer не использовал.
 
+## WO-X-WORKS · работы и совместные замены · 26.10.2026
+
+T1 draft готовится к semantic check architect-analyst через координатора.
+Полная постоянная спецификация: [Работы и замены](work-history.md).
+Figma file `km4tIbp3LnMTRrV6yi6Qho`: scoped
+[Light1162:5829](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1162-5829),
+[Dark1169:17105](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1169-17105).
+В каждой теме33 поверхности/состояния: desktop1440, основные390 и ключевые320.
+Таблица всех node links, токены, component seams, copy, state→DTO mapping и
+критерии реализации находятся в scoped спецификации; общий DESIGN не переписан.
+
+В `tab=history` добавляется `history_mode=card|works`, семь top-level вкладок
+сохранены. `historical_fact` не меняет текущий состав; `apply_replacement`
+объединяет работу и обе стороны паспортной замены в одном preview/commit/receipt.
+Existing manual/XLSX passport replace после activation использует тот же joint flow.
+Входной intent отличается от server output effect: none/existing_installation/
+existing_replacement/applied_replacement. Manual wire сверён с BE checkpoint
+`a55c10b3fbccc746c249ce70aba0fd9a7bc7554a`; Excel/bootstrap завершает T3.
+
+При documentary void постоянный detail и receipt содержат дословно:
+«Запись работы аннулирована. Замена в паспорте сохранена».
+Исходный applied snapshot не называется текущим паспортом; actor и исторический
+исполнитель разделены. Unknown date/duration не подменяются нулём или временем внесения.
+Предусмотрены all-invalid rows/full-package/no-op, conflict/retry/pending,
+redacted equipment, passport-only owner, archived facts, off/writes_paused.
+
+Source QA и Figma PNG не являются проверкой React/HTTP/PG, keyboard runtime,
+200%zoom или полным WCAG-аудитом. Реализация и независимое frontend ревью
+следуют после semantic check и готового backend/Excel контракта.
+
+Уточнения semantic check26.10: M09 (320) — резюме перед раскрытием, с явной кнопкой
+«Раскрыть полный diff». До просмотра всех work fields и обеих установок, включая
+старые номиналы и нового изготовителя, acknowledgement и commit disabled.
+Полный diff раскрывается в том же workspace; ширина320 не отменяет этот gate.
+В форме12 «Причина исправления» без безусловного required: пустая причина не
+блокирует prepare. Только material CORRECT требует reason; unchanged CORRECT,
+включая неизменённый export→import, даёт no-op без причины. Исправление voided
+по-прежнему не предлагается. Подробнее — в scoped спецификации.
+T3 wire freeze `38c40105c4f882594285218debd9b1e67eb56d1b` уточняет: неизменённый
+CORRECT экспортированной voided записи разрешён как no-op без reason; материальный
+voided change —409 work_voided. Это не добавляет UI-действие исправления voided.
+Причина Excel-исправления приходит в row issues field=meta.correction_reason,
+в единственном meta ключе книги; unchanged export roundtrip не требует заполнения.
+## Справочная принадлежность · 26.10.2026
+
+Небольшое дополнение прежних create/edit/profile/list/tree: источники и поведение
+описаны в [DESIGN](../DESIGN.md#справочная-принадлежность-сотрудника--26102026).
+Форма сохраняет legacy-поля и добавляет два очищаемых Select по отдельному
+management справочнику. Canonical display применяется также к Preview/readback;
+write DTO не содержит reference_names. Смена рабочего НГДУ не вызывает scope
+pending и не меняет права. Дерево проверяет signed IDs и parent relationship,
+сохраняя layout/camera. Неизвестная новая пара422 и profile409 сохраняют draft.
+
+Проверки кода: `tests/employee-workplaces.test.mjs` — сериализация, signed границы,
+capability нового/старого сервера, пары, pending/error/403, сохранённые подписи,
+field errors и отдельный abortable transport; `organization-tree.test.mjs` —
+metadata/null-ЦДНГ/legacy и прежняя механика. Это source/component-contract QA;
+интегрированный браузерный прогон Light/Dark,390/320, keyboard/reduced motion и
+pan/zoom/collapse выполняется отдельно на изолированном стенде до runtime-приёмки.
+
+## FEEDBACK27 · 27.10.2026
+
+Обновлённый source — [DESIGN](../DESIGN.md), раздел «Исправления стенда». Дополнительные responsive источники: [rail1024](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1226-7484), [notifications390](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1226-7681), [320](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1226-8077), [graph390](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1226-7885), [nav768](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1226-8000), [account/interaction states](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1226-8148). Основные Light frames прочитаны через design context со screenshots до реализации. Existing Pulse SVG/Ant icons, tokens и TABLE-UX переиспользованы.
+
+React: responsive shell в потоке; отдельная страница уведомлений с тем же controller, без drawer; footer profile/dropdown; People create → существующий user editor; System roles/groups; локальный graph drag/keyboard/pointer alternative/reset; real run history и explicit snapshot reader; overview typed column filters/multisort. Audit page/route/nav удалены, backend internal audit не изменяется. Connector хранится и настраивается через обычную строку источника, без отдельной вкладки.
+
+Run DTO additive: state queued/running/success/failed, enqueued_at, execution_started_at, snapshot_id, failure_reason_code. Legacy status сохраняется. Queue wait не прибавляется к execution duration. Серверные counts/null/0 и actual snapshot links сохранены; historical result не читается через latest fallback. `/ml/runs` limit1000 — ограниченная загруженная история, не обещание полной серверной выборки.
+
+Координатор выполняет браузерную проверку через CUA: Light/Dark1440/1200/1024/991/768/390/320,200%zoom, keyboard/menu/logout, notifications read/open/filter/target/back/private boundary, graph drag/keyboard/buttons/pan/zoom/reset без mutation запросов, actual run states/snapshot permissions, People create/System roles/groups, overview TABLE-UX. Unit/component и TypeScript/build сами по себе не являются visual/runtime PASS; результаты проверок передаются отдельным отчётом задачи.
+
+### Уточнённые границы поведения
+
+Desktop/rail оболочка явно сохраняет горизонтальную композицию; mobile override переводит её в поток. Список сотрудников и профиль имеют переход «Редактировать» только при `users.update`, с исходным строковым ID и прежним managed editor. Пользователи без этого права видят профиль без действия записи.
+
+Обычный рассчитанный результат, включая риск0 и tier=null, имеет нейтральную подпись «Рассчитано» в строке и объяснении. Фильтр основания читает тот же основной текст правил, который отображается в строке. История расчётов при подтверждённом401/403 закрывает список и выбранный снимок, отменяет и удаляет только свои scoped reads, перепроверяет сеанс; поздние ответы прежнего разрешения не возвращают данные. Повторная проверка доступа выполняется явно.
+
+Keyboard/tap перемещение оргкарточки раскрывает её handle в пределах canvas на50/100/200%; pointer drag не получает принудительного центрирования. Escape восстанавливает геометрию и видимость handle. Вход в историю расчётов фокусирует h1 однократно; polling и фильтры не переносят фокус.
+
+### Проверка связи последнего окна · T9
+
+Существующие обзор, таблицы и пояснение показывают optional проверку связи того
+же последнего окна, что latest_risk. `last_window_data_ok` отсутствует/null в старом
+снимке — «Нет результата проверки связи»; false сохраняется, true допускает
+findings других правил. Только bool подтверждает наличие проверки. Это не
+полнота каналов, не текущая связь и не качество модели; риск, ярус и peak explanation
+остаются независимыми. Сводка считает только известные проверки в знаменателе,
+неизвестные результаты показывает отдельно. Нового layout/Figma frame нет.
+
+### Browser routes сотрудников · 28.10.2026
+
+Канонические адреса: `/users`, `/users/:id`, `/users/new`, `/users/:id/edit`.
+Legacy `/people/*` и `/system/access/users/*` содержат только redirect, сохраняющий
+суффикс, query, hash и history state. Приватность списка/профиля и отдельный барьер
+users.read для редактора сохранены; API `/api/v1/people` и private query keys прежние.
+Файлы PeoplePage/peopleApi не переименованы. Макет и Figma-узлы не меняются из-за URL.
+
+
+### Редактор сотрудника · 28.10.2026
+
+Источник этой локальной корректировки — три скриншота пользователя от 28.10.2026, согласованные координатором с designer и architect-analyst; новых Figma-узлов нет. Desktop: две равные колонки, gap 20 px, align-items/start и max-width:none у карточек; закрытая карточка 86 px (20 + 44 + 20 + 2), соседняя высота независима. До 900 px — одна колонка; внутренние группы переходят в одну колонку при ширине карточки до 420 px. Native default-open details остаются независимыми, потомки не размонтируются. Персональные данные содержат одно существующее поле имени; структурное подразделение включает должность, текстовые поля и справочные НГДУ/ЦДНГ; руководитель — отдельная группа. В «Доступе» сохранены scope, legacy/none/errors, роли, группы и «Получены через группы»; удалены итоговые права с кнопкой и статические access-note пояснения этого раздела. Preview/Apply и серверные guards не менялись. Браузерная проверка и доказательства находятся во внешнем отчёте USER-EDITOR-20261028.
+
+
+### Уточнение персональных данных · 28.10.2026
+
+Прямое уточнение пользователя добавляет Имя / Фамилия, Отчество / Дата рождения (две внутренние колонки, одна на узком экране). DatePicker показывает ДД.ММ.ГГГГ, сохраняет nullable YYYY-MM-DD без часового пояса и запрещает даты после текущего UTC-дня; некорректный ручной ввод блокирует сохранение. Старое имя не разбирается; при пустых частях показывается «Сохранённое имя». Изменение частей формирует отображаемое Фамилия Имя Отчество, очистка всех сохраняет старое отображаемое имя. Добавочные поля передаются только в управляемом профиле и его предпросмотре; безопасный справочник коллег дату рождения не раскрывает.
+
+В редакторе оба шага прежнего Preview/Apply подписаны «Сохранить». Синяя кнопка «← Все сотрудники» сохраняет защиту черновика; сохранённое имя под заголовком ведёт через RouterLink к профилю по access_id. Кнопка сохранения компактна на desktop и занимает ширину на mobile.
+
+### Read-only профиль · 01.11.2026
+
+Источник и состояния — [DESIGN](../DESIGN.md#просмотр-профиля-сотрудника--01112026).
+Переиспользованы UserEditorSection, EmployeeProfileFields, Ant Input/Select/Checkbox
+и прежняя сетка. Явный readOnly закрывает options-запросы и cached-error retry UI,
+скрывает пароль/очистку; scope виден с `users.read` без assign. Отдельный safe
+renderer перечисляет только поля people DTO, не создаёт фиктивный Account.
+Руководитель сохраняет безопасную ссылку/должность/неактивность внутри «Сотрудник».
+GET профиль/Account/catalog принимают AbortSignal; query keys содержат epoch/id,
+а managed cache используется только при текущем разрешении, успехе и совпадении ID.
+Preview/Apply редактора остаётся прежним. Component/transport проверки:
+`tests/user-profile-readonly.test.mjs`; визуальная проверка Light/Dark/узких
+экранов, клавиатуры и сворачивания фиксируется координатором отдельно.
+
+### Фиксированная высота ролей и групп · 01.11.2026
+
+[Источник](../DESIGN.md#компактные-назначения--01112026): устойчивая общая
+AssignmentPresentation хранит локальное раскрытие выше исчезающего placeholder.
+Collapsed —44px/nowrap/ellipsis и `maxTagCount="responsive"`; expanded — все теги,
+auto-height/wrap полных названий. «+N» больше не открывает Popover/options menu.
+Кнопка «Свернуть» под полем находится вне disabled Select; post-commit focus
+переводится на неё, collapse возвращает фокус на видимый counter или поле.
+Escape на collapse сворачивает; Escape/IME поискового input не сворачивают теги.
+Стили ограничены assignment: остальные Select и соседние поля сохраняются.
+Readonly SavedAssignments отделён от query/options, disabled и full IDs неизменны;
+в редакторе остаются поиск, пагинация, снятие отдельных тегов и Preview/Apply.
+Проверки `assignment-inline`, `assignment-overflow`, `assignment-checkboxes`
+покрывают состояние/события/фокус/значения; реальная геометрия и темы проверяются
+координатором отдельно по1304:7637 и1304:7727.
+
+
+### Подгрузка вариантов назначений · 04.11.2026
+
+Источник — [первые пять](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1308-7686),
+[подгрузка](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1308-7712),
+[ошибка следующей порции](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1308-7738),
+[поиск Dark mobile](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1308-7764)
+и [пустой поиск](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1308-7783).
+Редакторский AssignmentSelector получает первые5 вариантов, затем следующие5 по
+намерению прокрутить нижнюю границу или ArrowDown на последнем варианте. Отдельный
+infinite reader сохраняет cursor/revision, отменяет прежний поиск и отделяет
+kind/privateEpoch. Ввод виден сразу, серверный поиск отложен на250ms; IME не
+публикует промежуточный запрос. Сервер ищет по названию и описанию.
+
+Options содержат только принятые серверные страницы без повторных ID. Полный
+массив выбранных ID и подписи тегов сохраняются независимо от выдачи через
+labelRender. Строки имеют минимум44px и перенос названий20px, viewport до220px;
+загрузка/ошибка находятся в том же scroll content и не выбираются. Ручных
+«Назад/Далее» и счётчика здесь нет. Ошибка следующей порции сохраняет список и
+ждёт явного «Повторить» с тем же cursor;409 требует обновления с первой страницы,
+403 закрывает варианты до восстановления доступа. После append активный ID
+восстанавливается штатной mousemove-активацией rc-select без выбора и смены фокуса.
+Общие useAccessPage/PageControls других панелей, readonly-поля, inline раскрытие
+тегов и Preview/Apply сохраняют прежнее поведение.
+
+### Отчётные ссылки и одинаковые действия · 04.11.2026
+
+Источник — [1284:7239](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1284-7239),
+desktop Light7245/Dark7299 и mobile7281/7331. Export/Copy32px desktop,
+44px до767px и на coarse/touch, SVG16px; utility120px и gap8px сохранены.
+Ant Button/Tooltip используют прежние токены; Tab/Enter/Space, aria-label,
+manual-copy Modal/focus return остаются общими. На загрузке маска блокирует
+данные таблицы, сохраняя доступ к Copy; обычная ошибка показывает feedback.
+
+Общие adapters по-прежнему opt-in. Владелец каждого отчёта задаёт read-политику;
+useTableState создаёт ссылку с query/sort/pageSize и адресуемым контекстом
+(см. DESIGN). Вложенные Equipment/Work read modes синхронизированы с URL,
+work ID загружается отдельным защищённым GET и сверяется с well ID. Телеметрия
+восстанавливает period/channels/zoom до defaults; суточный pinned range читает
+указанную версию dataset. Static saved results сохраняют исходный порядок.
+Не сериализуются draft, server cursor/revision, candidates и preview.
+
+## WO-R1 — эксплуатационные отчёты (04.11.2026)
+
+Новый scoped source: [За период Light1312:7732](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1312-7732),
+[На момент1313:8037](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1313-8037),
+[Timeline1313:8403](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1313-8403),
+[Форма1313:8589](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1313-8589),
+[Пять команд/состояния1313:8704](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1313-8704).
+Dark1314:8291, mobile1314:7879; полный node map — в внешней передаче задачи.
+
+React `/operating-reports` использует текущие shell, PulseTable и токены.
+API даёт50/page (макетные значения иллюстративны), отдельные ID/номер controls
+следуют singular field binding существующей таблицы. Сводки/группы/Excel —
+серверные, только manual intervals, без inference из работ или телеметрии.
+
+Согласованная адаптация: специфическая работа открывается existing same-well GET
+в read-only WorkRecordDetails с подписью «текущая запись на момент открытия»,
+вне frozen report/Excel; общего deep-link на work ID в старом WO-X нет.
+Общая ссылка работ использует `tab=history&history_mode=works`.
+Runtime visual QA и единое независимое ревью выполняются отдельно;
+этот источник и сборка не означают публикацию или выдачу production grants.
+
+User override04.11.2026: для пункта «Эксплуатация» согласована `ControlOutlined`
+(контурные регуляторы) вместо `BarChartOutlined`; designer и architect-analyst
+подтвердили замену. «Аналитика» сохраняет `BarChartOutlined`. Live Figma в этой
+узкой правке не изменялась; остальная навигация и поведение сохранены.
+
+### Упрощение WO-R1 · 06.11.2026
+
+По явному поручению пользователя и согласованной передаче designer/architect-analyst
+отчёт читается автоматически: пустые границы — current, две валидные — period,
+частичные/неверные — отмена прежнего read без подстановки периода. Два стандартных
+Ant DatePicker(showTime), общий «Период · МСК», DD.MM.YYYY HH:mm, по220px desktop
+и вертикально100% mobile. Scoped popup складывает calendar/time на узком экране.
+Нетронутые границы shared links сохраняют исходные микросекунды; изменённая граница
+выражает выбранную минуту МСК. Live Figma этой узкой user override не изменялась.
+
+Убраны ручное формирование, refresh (включая служебную строку только этой таблицы),
+mode buttons, server-snapshot/оргструктурные пояснения, нижние notice/export note/groups
+и математическое пояснение сводки. Сводка и колонные фильтры остаются серверными.
+Новый query после300ms отменяет предыдущий read/page; invalid controls скрывают
+устаревшие строки/итоги и блокируют Excel. После write автоматически читается новый
+отчёт с сохранением квитанции. Report/source_changed получает один fresh read,
+без автоматического повторения Excel. Права, ручные команды, revision-conflict,
+точные retry envelopes и frozen context detail/pages/Excel сохраняются.
+
+### WO-R1 табличные controls · 06.11.2026
+
+По следующему явному уточнению пользователя возвращён ReloadOutlined только в
+служебную строку колонных фильтров, без верхнего refresh. Operating server table
+использует opt-in стандартную Ant Pagination с номерами и pageSize10/20/50/100,
+default50. Переход — один page_number read с frozen query/view; смена размера,
+условий или refresh — новая страница1/new view. Номер принимается после успешного
+ответа; pending блокирует повторный переход/размер/refresh/Excel. Другие cursor
+server tables и local pagination сохраняются.
+
+Архив перенесён из headercheckbox в колонку после ЦДНГ: Да/Нет по archived_at,
+boolean filter defaultНет, clearВсе. Фильтр archived/in передаётся серверу при
+include_archived=true; totals/detail/Excel используют ту же полную выборку.
+Legacy ссылки archive=false/true восстанавливаются как Нет/Все; explicit archived
+filter имеет приоритет. Новые ссылки сохраняют pageSize и настоящий boolean filter.
+Standalone общее N и повторный footer таблицы убраны; четыре state metrics/coverage
+сохранены. Согласование designer/architect опирается на прежний Pulse kit;
+новой live Figma композиции и backend/grant миграций в FE нет.
+## UA · Task 9 · 04.11.2026
+
+Реализованы `/work` и `/work/team` с заданиями/доступными результатами и деталь `/work/tasks/:id`. Figma источники: My Light `1321:8357`, Dark `1322:14010`; Team Light `1321:8528`, Dark `1322:14181`; task/form/history states Light `1321:8962`, Dark `1322:14615`; create `1321:8991`, complete `1321:9017`, reason/due/reassign `1321:9031`; policy `1321:9204`. Существующие sidebar208/rail64/header, theme tokens и PulseTable остаются общими.
+
+Новый typed client читает current capabilities/policy, разрешённый employee directory, task history и exact source readers. Формы используют server actions и обязательную заметку без доступного результата. Lost-response retry сохраняет UUID/payload; 409 не подставляет новую revision автоматически. Private epoch и UA generation очищают память/формы, отменяют запросы и отбрасывают поздние ответы. Q1 `check_id` имеет существующий вид `q1_<32 lower hex>`; file review читает bare hex job и точную decimal review revision. Source receipts не получают расширенных прав через UA.
+
+Проверка браузера выполнена с синтетическими перехваченными HTTP-ответами: начало, обязательная заметка, конфликт/сохранение draft/retry UUID; Light/Dark1440, manager1024, mobile390/320 без page overflow. Это проверка frontend и визуальных состояний; она не подтверждает работоспособность backend, реальные grants, PostgreSQL, source ACL или end-to-end приёмку. Полный pixel/WCAG gate всех состояний и 200% zoom остаётся отдельной проверкой с настоящим API. Временные scripts/screenshots хранятся у координатора вне product checkout.
+
+Task 10 отдельно добавляет usage-инструментацию, self/manager usage, `/product/usage` и feedback. Персональный экспорт UA отсутствует; существующие table/export/copy источников не менялись. Независимое frontend-review всего итогового scope назначает координатор после обоих этапов.
+
+## UA · Task10 implementation handoff · 04.11.2026
+
+Добавлены self/manager usage, product report и явный feedback по утверждённому scoped Figma package. Product Light/Dark `1321:8720`/`1322:14373`; summary `1321:9103`; feedback contact off/on/closed `1321:9168`/`1321:9189`/`1321:9198`. Переиспользуются общий PulseTable и theme; UA не получает export/report registry entry. Outcome-панель выбирает функцию локально, без нового server среза.
+
+Instrumentation подключена к именованным source handlers и optional explicit headers; generic HTTP interceptor/route observer отсутствуют. View hook учитывает только успешно загруженное видимое основное содержимое, сохраняет opening identity при рендерах. Token и события живут в памяти, уходят при private epoch/generation/offline/hidden/dispose; retry сохраняет event/intent IDs и исходный domain request_id. Очередь ограничена100/20/2s и тремя retry2/5/15s. Потери возможны и не превращаются в «0 использований» или source success. Глобальный next-read bridge удалён после review: query/cache-driven navigation и Apply учитывают UI-use без attribution произвольному фоновому запросу. Только явно переданные headers конкретной операции связывают read outcome; фиктивных GET нет.
+
+Синтетический Playwright browser run проверил7/28/90/server UTC window, suppression/low_use/insufficient, contact off/null и on/required validation, close/contact removal, Light/Dark1440,390/320 без page overflow и never-collected self summary. Снимки — во внешних артефактах координатора; реальные API/grants/PG/source outcomes и полный keyboard/contrast/reduced-motion/zoom matrix не объявляются принятыми. Единое независимое frontend review и реальная связка принадлежат общему Task11. Точный diff и source-level команды — в отчёте Task10 у координатора.
+
+Исправления UA review FE01–08: readiness видимого содержимого, purpose/cursor справочников, единое завершение по receipt и постоянный recovery, типизированные retry/restart списка/истории, explicit period A/B Apply, единственный main. Строка product table использует native45px геометрию с44px областью нажатия; исходы размещены компактными адаптивными колонками. Self-check и оставшиеся real API/visual ограничения описаны во внешнем frontend-fixes report; scoped recheck reviewer ещё требуется.
+
+## UA · принятая доска и общий UX · 08.11.2026
+
+Источник актуальных доски/preview/mobile — Figma1348:8741/8960/9232/9451; ссылки и визуальные инварианты приведены в DESIGN. Create/edit сохраняют kit Modal по1333:8956/9096 и10109/10249, feedback по1333:9159/9288 и10312/10441, policy по1333:9346/9472 и10499/10625, required notice по1337:9025/9155 и9203/9333. Label «Ответственный» означает прежнего единственного assignee.
+
+`UAController` хранит страницы, ошибки, loading/cursor и request sequence отдельно по статусам. Изменение фильтра/scope/private epoch/generation отменяет старые чтения; matching command receipt обновляет головы всех видимых колонок без оптимистичного переноса. Work-purpose employee search не требует assignment authority; read-only `/ua/task-ngdus` зависит от view/employee и своего поиска. Signed NGDU/reference IDs, включая0/отрицательные, остаются строками. Create/edit используют один полный `well_ids` массив, scoped assignment catalogue, календарную дату по МСК и прежний request identity/409 recovery.
+
+Обычный click/Space карточки открывает shared preview в текущем work URL через canonical `task` query; настоящий href и «Открыть отдельно» ведут `/work/tasks/:id`. Back/Forward меняют открытый preview; close использует явный allowlist work context. Filter/scroll/focus state остаётся в памяти текущего private epoch. Прямой deep route работает без background, с безопасным work fallback. Верхний popup/modal обрабатывает Escape раньше preview. Смена private boundary очищает формы, выбранные значения, columns, background handles и exact readers.
+
+Глобальная «Справка» содержит единственный feedback host и единственный policy host под Auth/UA providers. Обычное закрытие feedback сохраняет in-memory draft/UUID/неизвестный исход; retry повторяет тот же payload, success/явный сброс очищают его. Контакт default off, контекст скважины/задания автоматически не добавляется. Policy доступна глобально при required notice, закрытие не ACK; явный ACK относится к прочитанной текущей версии, fresh capabilities определяют сбор. История сравнивает только saved before/after, раскрывает полный разрешённый snapshot и исходный ISO без подстановки текущей задачи/справочника.
+
+Standalone tests включают точные JSON fixtures из isolated Gin+PG HTTP проверки нового wire. Browser QA использует отдельный synthetic HTTP fixture; он не доказывает реальные grants/PG/source ACL. Фактические runtime evidence и ограничения передаются при приёмке отдельно от этих продуктовых правил.
+
+## UA navigation and feedback visibility · 08.11.2026
+
+Figma additive frames1361:9101/9428,9753/9855,9957/10157,10357/10434 refine navigation and existing table composition. Product CTA is in h1 row and stays independent from product reader permission; Summary/Feedback tabs retain in-memory feedback close UUIDs and pages. Work derives active section from current capabilities before render, including history-only/usage-only scopes; create and view controls belong only to Tasks. Desktop List passes scalar controls through the optional static PulseTable slot; shared geometry/row menu stay in PulseTable. All other table consumers keep their existing default behavior. No API, grants, sort, totals, export or local filtering added.
+
 ## HELP · центр справки · 08.11.2026
 
 Реализованы локальный JSON renderer без HTML, поиск полного текста по двум руководствам,
@@ -988,3 +1285,145 @@ sidebar288 с поиском и двумя группами21 статьи и ш
 существующие semantic токены. Содержание JSON, права, модель поиска и menu
 feedback/policy не менялись. Новый источник: [Figma HELP reference](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1374-9301),
 [mobile390](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1374-9549).
+
+## EXT-05 · отклонение и проверка
+
+В `/operating-reports?view=deviations` пара обозначает источник/ID и оба канала;
+измерение и уставка используют исходную единицу, направленная разница — отдельную.
+Контекст строки сохраняется сервером. `results.open` и `results.latest_completed`
+показываются независимо. UA форма фиксирует единственную скважину источника и
+сохраняет выбранного исполнителя при конфликте. Возврат восстанавливает исходный
+query/as_of с повторной проверкой доступа. Наблюдение открывает собственные
+well/source/channels/from/to/comment; unavailable не заменяется предыдущим рядом.
+График использует общие mouse/slider/keyboard границы. Неизвестные единицы наблюдения
+явно обозначены; историческая уставка не продлевается произвольно по графику.
+
+## EXT-01/02 · source fields
+
+Администратор меняет поля сохранённого источника отдельным действием в профиле
+сопоставления; сырой source mapping workflow сохраняется. Поля `column_enabled`,
+`filter_enabled`, `sort_enabled` не зависят друг от друга. Ревизия и полный список
+ключей проверяются сервером; перечитывание показывает сравнение, не стирая draft.
+Колонки отчёта группируются по источнику; value filters и sort доступны отдельно,
+включая скрытые колонки. Qualified labels используются и в активных условиях.
+После выбора dropdown закрывается, чтобы Tab установленного rc-select не отменял
+уже подтверждённое значение. В period источник-панель объясняет границу и отключена.
+Current as_of, source query, legacy query и page size переносятся одной ограниченной
+ссылкой; слишком длинная выборка даёт явную ошибку, а не усечённый набор условий.
+
+## TEAM-REPORT · 06.12.2026
+
+Источник — [сводка Light/Dark](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1404-8946),
+[хронология](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1403-8761)
+и [mobile390](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1404-9273).
+В `/work/team?view=report` даты `report_from`/`report_to` включительны для пользователя,
+`report_employee` хранит точный ID. API получает следующую календарную дату как
+исключительную верхнюю границу. Связанные результаты открываются через поручение
+с повторной проверкой доступа. Внешний идентификатор показывается текстом.
+
+Смена периода/сотрудника/поколения UA отменяет старые запросы. Приватный ticket
+отбрасывает ответ прежнего сеанса. Detail использует `view_id` сводки и cursor API.
+При изменении представления или отзыве доступа прежние строки очищаются, доступно
+обновление сводки. Таблица переиспользует общий renderer без новых экспортных действий.
+Численная оценка качества остаётся недоступной до сохранения вердикта проверяющего.
+
+## TEAM-RESULT-REVIEW · 06.12.2026
+
+Источник — [очередь](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1407-8789),
+[сдача](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1413-9285),
+[отчёт](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1407-9007).
+`/work/team?view=reviews` хранит отдельный `review_employee`; текущая очередь
+не наследует календарный период отчёта. `task` и `submission` открывают preview,
+`/work/tasks/:id?submission=:id` — ту же сдачу отдельно. По глубокой ссылке
+история продолжается серверными страницами до выбранной сдачи без замены её новой.
+Frozen links открываются существующим exact reader с актуальными предметными правами.
+Решение accepted сохраняет task revision, returned использует серверный reopen.
+При unknown outcome сохраняются request_id и payload, новая команда создаётся
+только после явного отказа от прежней. Ввод причины переживает перечитывание 409.
+После matching receipt обновляются задача, очередь и сводка.
+
+## FUND-SHORTFALL · 06.12.2026
+
+[Сводка](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1418-8752),
+[320](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1420-9033),
+[источники](https://www.figma.com/design/km4tIbp3LnMTRrV6yi6Qho?node-id=1423-8745).
+`ShortfallReport` читает полный scoped серверный снимок, не обходит WO-G по
+скважинам и не пересчитывает сводку. PREP 24.10 в Figma — исторический пример;
+начальная дата остаётся реальным вчера по Москве. Missing reasons сохранены,
+0 и null различаются. Disabled/empty/error не взаимозаменяемы.
+
+Форма фиксирует исходную скважину; при изменении фильтров её описание сохраняет
+первоначальные значения. UAController владеет командой/UUID, повтором и 409.
+Закрытие и редактирование блокируются до явного решения о неизвестном результате;
+новая операция подписана как возможное дополнительное задание. DatePicker
+предотвращает implicit submit по Enter. Приватный epoch и sequence/abort guard
+отбрасывают старые ответы. Реальный браузерный сценарий обеих ролей и визуальная
+приёмка выполняются координатором отдельно от unit/build/lint gates.
+
+После переключения сортировки успешное чтение возвращает фокус на исходный
+заголовок desktop или мобильную кнопку. Намерение отменяется при другом
+взаимодействии, смене фильтров/прав, ошибке чтения, уходе со страницы или окна;
+завершение запроса не перехватывает фокус пользователя. Для UA сохранение
+в процессе, неизвестный результат и конфликт обозначены разными текстами.
+До подтверждённого ответа интерфейс сообщает о сохранённом черновике,
+без заявления об успешно созданном задании и технических идентификаторов операции.
+
+Во время sort GET сохраняется высота контейнера отчёта: скрытие прежнего среза
+не схлопывает страницу и не сбрасывает scrollY на длинном мобильном отчёте.
+После ответа исходная кнопка сохраняет относительное положение в viewport,
+с ограничением по видимой области. Scroll/wheel/touchmove во время загрузки
+отменяют восстановление; смена фильтров не наследует резерв высоты.
+
+
+## EXT-03 · выбор фонда отклонений
+
+Три Select перед парой сохраняют строковые ID в selection, нормализованном
+серверном query, cursor pagination и URL возврата из графика/карточки. Каталог
+берётся из полного scoped `/wells`, без ограничения active-only; архив управляется
+отдельно. Ошибка каталога сохраняет выбранные ID и не блокирует серверный поиск
+или формирование. Числовые unsafe int64 из legacy каталога не предлагаются.
+Переход из текущих controls WO-R1 переносит поддерживаемый фонд/as_of и объясняет,
+что условия состояния/полей источников не применяются; «только архивные» требует
+снять условие перед переходом. Current-only переносится без расширения.
+Dropdown закрывается после выбора. Tab при поиске закрывает список без выбора
+подсвеченного значения и переводит фокус дальше; Enter подтверждает выбор.
+Переход из WO-R1 с неверным моментом RFC3339 блокируется с пояснением, сохраняя
+выбранный фонд до исправления момента.
+Редактор пары читает отдельный словарь: numeric measurement/setpoint, numeric
+measurement для running; атрибуты не подходят. Уставки отбираются по одинаковой
+единице, для °C разрешена абсолютная разница. Недоступный словарь блокирует публикацию.
+Browser QA выполнено на изолированном API, Light1440/Dark390; область проверки —
+новые controls и существующий редактор пары. Полная визуальная приёмка WO-R1
+и производственные grants этим не подменяются.
+
+## EXT-04 · самостоятельные наблюдения телеметрии
+
+В существующем ParametersWorkspace добавлена секция по принятому telemetry pattern:
+Ant Select/Input/Button/Alert, плоская operating-panel и прежний DeviationGraph
+Drawer. Новая палитра и композиция графика не вводились. Конкретный новый Figma
+узел для самостоятельного сценария не передан; полное визуальное соответствие
+новому макету не заявляется. Источник существующих controls — раздел телеметрии
+основного файла Figma; график, поля границ и список наблюдений переиспользованы
+из EXT-05. Сверка браузером выполняется координатором на изолированном runtime.
+
+Standalone view не создаёт фиктивную пару отклонений. Safe source catalogue
+задаёт source/channels/units/from/to. Каталог и телеметрия требуют отдельных
+read permissions; чтение/создание/выгрузка наблюдений не требуют прав заданий.
+Source Select и channels Select закрываются при выборе; Tab закрывает popup без
+неявного подтверждения подсвеченного пункта и сохраняет native переход фокуса.
+Поля RFC3339 доступны с клавиатуры. Сохранённые строки показывают исходные границы,
+автора, время регистрации (`recorded_at`) и комментарий. График подсвечивает
+выделенный интервал тем же token/opacity, что существующее выделение мышью.
+Зоны отсутствующих данных остаются разрывами; предупреждение truncated требует
+сократить архив. Empty, catalogue/list errors и недоступный source различаются.
+Список/выгрузка фильтруются по источнику; превышение 1000 записей явно объясняется.
+Restore исторического наблюдения не зависит от текущего create-каталога:
+исходные source/channels/from/to передаются в реальное чтение телеметрии.
+Если словарь недоступен, alias сохраняются, неизвестная единица явно обозначена;
+ошибка чтения показывается в графике без подмены источника.
+После независимого ревью масштаб наблюдения вычисляется из фактически округлённых
+микросекундных границ: движение ползунка не может оставить несогласованный raw zoom
+и скрыть единственный замер. Координаты графика сравнивают точные времена через
+bigint-разницу, поэтому разные микросекунды внутри одной ms не сливаются.
+Одиночный фильтр источника использует существующий operating-controls, исключая
+вертикальный flex-basis поля при мобильной компоновке.

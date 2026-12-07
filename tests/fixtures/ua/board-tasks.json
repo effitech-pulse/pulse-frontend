@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "task_id": "1",
+      "revision": "1",
+      "visibility": "personal",
+      "title": "Board HTTP",
+      "description": "",
+      "creator": {
+        "account_id": "1",
+        "display_name": "admin",
+        "active": true
+      },
+      "assignee": {
+        "account_id": "1",
+        "display_name": "admin",
+        "active": true
+      },
+      "due_date": "2026-11-20",
+      "timezone": "Europe/Moscow",
+      "overdue": false,
+      "status": "assigned",
+      "well_locations": [
+        {
+          "well_id": "9007199254740993",
+          "ngdu_id": "-900",
+          "ngdu_name": "Connector",
+          "department_id": "0",
+          "department_name": null
+        },
+        {
+          "well_id": "9007199254740997",
+          "ngdu_id": "0",
+          "ngdu_name": null,
+          "department_id": "0",
+          "department_name": null
+        }
+      ],
+      "wells": [
+        {
+          "well_id": "9007199254740993",
+          "number": "W1"
+        },
+        {
+          "well_id": "9007199254740997",
+          "number": "W2"
+        }
+      ],
+      "well": null,
+      "well_unavailable": false,
+      "created_at": "2026-11-08T11:44:57.478921Z",
+      "updated_at": "2026-11-08T11:44:57.478921Z",
+      "started_at": null,
+      "terminal_at": null,
+      "completion": null,
+      "links": [],
+      "actions": {
+        "start": true,
+        "complete": false,
+        "cancel": true,
+        "reopen": false,
+        "edit": true,
+        "reassign": false,
+        "link": true,
+        "unlink": true
+      }
+    }
+  ],
+  "next_cursor": null
+}

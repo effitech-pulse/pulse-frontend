@@ -1,4 +1,6 @@
-import {Alert,Button,Card,Checkbox,Input,InputNumber,Select,Space,Spin,Table,Upload} from 'antd';
+import {uaOperationHeaders} from '@/lib/uaIntents';
+import {PulseTable} from '@/components/common/PulseTable';
+import {Alert,Button,Card,Checkbox,Input,InputNumber,Select,Space,Spin,Upload} from 'antd';
 import {useEffect,useRef,useState} from 'react';
 import {useSearchParams} from 'react-router-dom';
 import {fileJobsApi,type FileMapping,type FileParseSpec,type FileJobStatus} from '@/api/fileJobs';
@@ -48,7 +50,7 @@ export function FileJobUpload({available=true}:{available?:boolean}){
  async function submit(){if(!auth.can('filechecks.run')||!available||!file||inFlight.current||previewing)return;const validation=validateFileDraft(well,file,spec);if(validation){fail(validation);return;}if(!preview||!previewSnapshot||previewSnapshot.file!==fileRef.current||previewSnapshot.key!==previewParseKey(specRef.current)){fail('Сначала откройте локальный просмотр и проверьте колонки.');return;}
   if(attemptFile.current&&attemptFile.current!==file){fail('Для другого файла начните новую операцию явно.');return;}attemptFile.current=file;
   const ticket=auth.capturePrivate();inFlight.current=true;setLoading(true);setError(undefined);
-  try{const accepted=await submission.current.submit(JSON.stringify({well,spec}),key=>request(signal=>fileJobsApi.submit(well,file,spec,key,signal)));if(accepted&&alive.current&&ticket.current())setJob(accepted);}
+  try{const accepted=await submission.current.submit(JSON.stringify({well,spec}),key=>request(signal=>fileJobsApi.submit(well,file,spec,key,signal,uaOperationHeaders('checks.submit_file',key))));if(accepted&&alive.current&&ticket.current())setJob(accepted);}
   catch(problem){if(alive.current&&ticket.current()){if(problem instanceof Error&&problem.message==='new_operation_required')fail('Настройки операции изменились. Для нового запуска нажмите «Начать новую операцию».');else{setError(fileProblem(problem));requestAnimationFrame(()=>summary.current?.focus());}}}
   finally{inFlight.current=false;if(alive.current&&ticket.current())setLoading(false);}
  }
@@ -75,15 +77,15 @@ export function FileJobUpload({available=true}:{available?:boolean}){
    <label>Колонка времени<Select aria-label="Колонка времени" style={{width:'100%'}} value={spec.time_column||undefined} disabled={disabled} options={preview.columns.map(value=>({value,label:value}))} onChange={time_column=>patch({time_column,mappings:spec.mappings.filter(m=>m.field!==time_column)})}/></label>
    <label>Колонка идентификатора скважины<Select aria-label="Колонка идентификатора скважины" allowClear style={{width:'100%'}} disabled={disabled} value={spec.well_column??undefined} options={preview.columns.filter(v=>v!==spec.time_column).map(value=>({value,label:value}))} onChange={value=>patch({well_column:value??null,well_identity:value?'pulse':'',mappings:spec.mappings.filter(m=>m.field!==value)})}/></label>
    {spec.well_column&&<label>Тип идентификатора<Select aria-label="Тип идентификатора" value={spec.well_identity} disabled={disabled} options={['pulse','unitek','armits'].map(value=>({value,label:value}))} onChange={well_identity=>patch({well_identity})}/></label>}
-   <Table rowKey="field" size="small" pagination={false} scroll={{x:1050}} dataSource={preview.columns.filter(field=>field!==spec.time_column&&field!==spec.well_column).map(field=>spec.mappings.find(m=>m.field===field)??{field,parameter:'',unit:'',scale:1,offset:0,missing:'',is_set:false})} columns={[
-    {title:'Колонка',dataIndex:'field'},{title:'Канал схемы (пусто — пропустить)',render:(_,m)=><Input aria-label={`Канал ${m.field}`} value={m.parameter} disabled={disabled} onChange={e=>{if(!e.target.value)patch({mappings:spec.mappings.filter(v=>v.field!==m.field)});else map(m.field,{parameter:e.target.value});}}/>},
-    {title:'Единица',render:(_,m)=><Input aria-label={`Единица ${m.field}`} disabled={disabled} value={m.unit} onChange={e=>map(m.field,{unit:e.target.value})}/>},
-    {title:'Множитель',render:(_,m)=><InputNumber aria-label={`Множитель ${m.field}`} disabled={disabled} value={m.scale} onChange={value=>map(m.field,{scale:value??1})}/>},
-    {title:'Смещение',render:(_,m)=><InputNumber aria-label={`Смещение ${m.field}`} disabled={disabled} value={m.offset} onChange={value=>map(m.field,{offset:value??0})}/>},
-    {title:'Маркер пропуска',render:(_,m)=><Input aria-label={`Маркер ${m.field}`} disabled={disabled} value={m.missing} onChange={e=>map(m.field,{missing:e.target.value})}/>},
-    {title:'Уставка',render:(_,m)=><Checkbox aria-label={`Уставка ${m.field}`} disabled={disabled} checked={m.is_set} onChange={e=>map(m.field,{is_set:e.target.checked})}/>},
+   <PulseTable mode="static" rowKey="field" size="small" pagination={false} scroll={{x:1050}} rows={preview.columns.filter(field=>field!==spec.time_column&&field!==spec.well_column).map(field=>spec.mappings.find(m=>m.field===field)??{field,parameter:'',unit:'',scale:1,offset:0,missing:'',is_set:false})} columns={[
+    {key:'field',title:'Колонка',dataIndex:'field'},{key:'parameter',title:'Канал схемы (пусто — пропустить)',render:(_,m)=><Input aria-label={`Канал ${m.field}`} value={m.parameter} disabled={disabled} onChange={e=>{if(!e.target.value)patch({mappings:spec.mappings.filter(v=>v.field!==m.field)});else map(m.field,{parameter:e.target.value});}}/>},
+    {key:'unit',title:'Единица',render:(_,m)=><Input aria-label={`Единица ${m.field}`} disabled={disabled} value={m.unit} onChange={e=>map(m.field,{unit:e.target.value})}/>},
+    {key:'scale',title:'Множитель',render:(_,m)=><InputNumber aria-label={`Множитель ${m.field}`} disabled={disabled} value={m.scale} onChange={value=>map(m.field,{scale:value??1})}/>},
+    {key:'offset',title:'Смещение',render:(_,m)=><InputNumber aria-label={`Смещение ${m.field}`} disabled={disabled} value={m.offset} onChange={value=>map(m.field,{offset:value??0})}/>},
+    {key:'missing',title:'Маркер пропуска',render:(_,m)=><Input aria-label={`Маркер ${m.field}`} disabled={disabled} value={m.missing} onChange={e=>map(m.field,{missing:e.target.value})}/>},
+    {key:'is_set',title:'Уставка',render:(_,m)=><Checkbox aria-label={`Уставка ${m.field}`} disabled={disabled} checked={m.is_set} onChange={e=>map(m.field,{is_set:e.target.checked})}/>},
    ]}/>
-   <Table rowKey={(_,index)=>String(index)} size="small" pagination={false} scroll={{x:620}} dataSource={preview.rows} columns={preview.columns.map((title,index)=>({title,key:String(index),render:(_,row)=>row[index]??''}))}/>
+   <PulseTable<FilePreview['rows'][number]> mode="static" rowKey={(_,index)=>String(index)} size="small" pagination={false} scroll={{x:620}} rows={preview.rows} columns={preview.columns.map((title,index)=>({title,key:String(index),render:(_,row)=>row[index]??''}))}/>
   </div></Card>}
   <Space wrap><Button type="primary" onClick={submit} disabled={!file||!preview||disabled||previewing} loading={loading}>Отправить проверку</Button><Button disabled={loading} onClick={()=>{submission.current.reset();attemptFile.current=undefined;setJob(undefined);setError(undefined);}}>Начать новую операцию</Button></Space>
   {loading&&<div role="status" aria-live="polite" aria-atomic="true"><Spin/> Отправка проверки. Принятие ещё не подтверждено.</div>}

@@ -57,7 +57,7 @@ function harness(url){
 }
 function queryClient(){return new QueryClient({defaultOptions:{queries:{retry:false,gcTime:Infinity,staleTime:Infinity,retryOnMount:false}}});}
 function putDetail(client,data,id=data.event.event_id){client.setQueryData(logic.eventQueryKey('detail',auth.privateEpoch,id),data);}
-const tableListKey=()=>['events',auth.privateEpoch,'table',{version:1,sort:[],filters:[]},undefined,undefined];
+const tableListKey=()=>['events',auth.privateEpoch,'table',{version:1,sort:[],filters:[]},undefined,undefined,25];
 function putList(client,data,filters={}){client.setQueryData(logic.eventQueryKey('list',auth.privateEpoch,logic.buildEventsURL(filters)),{pages:[data],pageParams:[undefined]});client.setQueryData(tableListKey(),data);}
 function stream(element){return new Promise((resolve,reject)=>{let html='';const out=new Writable({write(chunk,_encoding,done){html+=chunk.toString();done();}});out.on('finish',()=>resolve(html.replaceAll('<!-- -->','')));out.on('error',reject);const rendering=renderToPipeableStream(element,{onAllReady(){rendering.pipe(out);},onError:reject});});}
 async function renderRoute(url,client=queryClient()){
@@ -103,7 +103,7 @@ test('saved result renders all typed metrics, timeline false/null/zero and prove
 test('list cards retain source order, default25 controls and loaded count without total or raw detail',async()=>{
  const page=structuredClone(fixture.responses.list_all_types.body);page.items[0].comment='PRIVATE_COMMENT';
  const client=queryClient();putList(client,page);const html=await renderRoute('/events',client);
- assert.match(html,/История событий/);assert.match(html,/Фильтр: Тип события/);assert.match(html,/Тип события/);assert.match(html,/Открыть событие/);assert.match(html,/не полный аудит/);
+ assert.match(html,/История событий/);assert.match(html,/Фильтр: Тип события/);assert.match(html,/Тип события/);assert.match(html,/aria-label="Действия с событием /);assert.match(html,/не полный аудит/);
  assert.ok(html.indexOf('Скважина восстановлена')<html.indexOf('Скважина архивирована'));assert.doesNotMatch(html,/PRIVATE_COMMENT|Всего событий|Всего 6/);client.clear();
 });
 test('list empty, loading and detail HTTP errors render honest feedback',async()=>{
@@ -128,7 +128,7 @@ test('GET API and actual infinite query preserve continuation on503 and retry id
  await observer.fetchNextPage();assert.equal(observer.getCurrentResult().isFetchNextPageError,true);assert.equal(observer.getCurrentResult().data.pages[0],before);
  await observer.fetchNextPage();assert.equal(observer.getCurrentResult().data.pages.length,2);assert.equal(calls[1].url,calls[2].url);assert.ok(calls.every(call=>call.method==='get'&&call.signal));unsubscribe();client.clear();
 });
-test('all read roles have events navigation while technical audit remains admin only',()=>{
+test('all read roles retain events navigation and no role sees the removed audit feature',()=>{
  for(const role of ['viewer','technologist','admin']){
   auth.principal.role=role;auth.isAdmin=role==='admin';auth.canOperate=role!=='viewer';
   // Render the real layout, replacing only unrelated popup providers.
@@ -137,7 +137,7 @@ test('all read roles have events navigation while technical audit remains admin 
   const mod=new Module(filename);mod.filename=filename;mod.paths=Module._nodeModulePaths(path.dirname(filename));
   mod.require=id=>id==='@/auth/AuthProvider'?{useAuth:()=>auth}:id==='@/theme/ThemeProvider'?{useTheme:()=>({dark:false,toggle(){}})}:id==='./WorkspaceMenu'?{WorkspaceProfile:()=>null,WorkspaceEvents:()=>null}:loadDependency(id,filename,{ '@/auth/AuthProvider':{useAuth:()=>auth} });mod._compile(source,filename);
   const html=renderToStaticMarkup(React.createElement(routerLib.MemoryRouter,{initialEntries:['/events']},React.createElement(mod.exports.AppLayout)));
-  assert.match(html,/href="\/events"/);assert.equal(html.includes('href="/audit"'),role==='admin');if(role==='admin')assert.match(html,/Технический журнал/);
+  assert.match(html,/href="\/events"/);assert.equal(html.includes('href="/audit"'),false);assert.doesNotMatch(html,/Технический журнал/);
  }
  auth.principal.role='viewer';auth.isAdmin=false;auth.canOperate=false;
 });
@@ -149,12 +149,12 @@ test('epoch change never renders prior cached details or event links',async()=>{
  const client=queryClient();putList(client,fixture.responses.list_all_types.body);putDetail(client,body[0]);auth.privateEpoch=1;
  try{
   const list=await renderRoute('/events',client),detail=await renderRoute(logic.buildEventURL(body[0].event.event_id,'spa'),client);
-  assert.doesNotMatch(list,/Открыть событие/);assert.doesNotMatch(detail,/Текущая карточка|q1_исторический/);
+  assert.doesNotMatch(list,/aria-label="Действия с событием /);assert.doesNotMatch(detail,/Текущая карточка|q1_исторический/);
  }finally{auth.privateEpoch=0;client.clear();}
 });
 
 test('pending server page keeps current rows and disables continuation to prevent duplicate requests',async()=>{
- const client=queryClient();putList(client,fixture.responses.list_continuation_example.body);client.getQueryCache().find({queryKey:tableListKey(),exact:true}).setState({status:'success',fetchStatus:'fetching'});const html=await renderRoute('/events',client);assert.match(html,/Открыть событие/);assert.match(html,/disabled/);client.clear();
+ const client=queryClient();putList(client,fixture.responses.list_continuation_example.body);client.getQueryCache().find({queryKey:tableListKey(),exact:true}).setState({status:'success',fetchStatus:'fetching'});const html=await renderRoute('/events',client);assert.match(html,/aria-label="Действия с событием /);assert.match(html,/disabled/);client.clear();
 });
 test('terminal append focus snapshot selects only a newly appended available link and respects ownership/session',()=>{
  const {EventAppendFocusBoundary}=harness('/events').load('pages/EventsPage.tsx');
@@ -190,7 +190,9 @@ test('terminal append focus snapshot selects only a newly appended available lin
  }finally{if(priorDocument===undefined)delete globalThis.document;else globalThis.document=priorDocument;if(priorAnchor===undefined)delete globalThis.HTMLAnchorElement;else globalThis.HTMLAnchorElement=priorAnchor;}
 });
 test('ordinary event list exposes shared two-row filter and sort controls',async()=>{
- const client=queryClient();putList(client,fixture.responses.list_continuation_example.body);const html=await renderRoute('/events',client);assert.match(html,/Фильтры: ID Pulse, № скважины/);assert.match(html,/Тип события\. Без сортировки/);assert.match(html,/Далее/);client.clear();
+ const client=queryClient();putList(client,fixture.responses.list_continuation_example.body);const html=await renderRoute('/events',client);for(const label of ['ID Pulse','№ скважины','Имя автора','Тип автора','Заключение модели','Статус рассмотрения','Заключение технолога'])assert.ok(html.includes(`aria-label="Фильтр: ${label}"`),label);
+ assert.doesNotMatch(html,/Фильтры: ID Pulse, № скважины/);
+ for(const label of ['ID Pulse','Тип автора','Статус рассмотрения','Заключение технолога'])assert.ok(!html.includes(`aria-label="${label}. Без сортировки"`),'secondary column does not acquire sorting');assert.match(html,/Тип события\. Без сортировки/);assert.match(html,/Далее/);client.clear();
 });
 test('explicit F3 retry transfers owned focus before removal, but never steals changed or stale-session focus',()=>{
  const {focusEventRetry,EventFeedback}=harness('/events').load('components/events/EventDetailView.tsx');
