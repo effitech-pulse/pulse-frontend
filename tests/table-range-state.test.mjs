@@ -1,12 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadDependency} from './load-dependency.mjs';
-import {createRequire} from 'node:module';
-
-// Exercise the installed popup memo boundary rather than assume hidden children
-// rerender. Ant Popover forwards fresh to Trigger's PopupContent cache gate.
-const require=createRequire(import.meta.url);
-const PopupContent=require('@rc-component/trigger/lib/Popup/PopupContent.js').default;
 
 function nodes(value,result=[]){
  if(!value||typeof value!=='object')return result;
@@ -17,7 +11,7 @@ function nodes(value,result=[]){
 // Stateful component boundary harness: preserve hook slots and effect dependencies
 // across prop changes. Ant controls are inspected via their public value/handlers.
 function harness(field,filter){
- let current,index,effects,cachedField,query={version:1,sort:[{field:'other',direction:'asc'}],filters:[...(filter?[filter]:[]),{field:'other',op:'contains',value:'keep'}]};
+ let current,index,effects,query={version:1,sort:[{field:'other',direction:'asc'}],filters:[...(filter?[filter]:[]),{field:'other',op:'contains',value:'keep'}]};
  const instances=new Map();
  const hooks={
   useMemo:fn=>fn(),
@@ -35,19 +29,19 @@ function harness(field,filter){
   let tree;
   do{current=owner;index=0;effects=[];owner.dirty=false;tree=component(props);
    // Owner focus/document effects belong to browser QA; range sync effects run.
-   if(id!=='compound')for(const effect of effects)effect();}while(owner.dirty);
+   if(id==='range')for(const effect of effects)effect();}while(owner.dirty);
   return tree;
  }
  function view(){
   const fields=[field,{key:'note',kind:'text',label:'Примечание',read:r=>r.note},{key:'other',kind:'text',label:'Другая колонка',read:r=>r.other}];
-  const table=render('table',PulseTable,{mode:'local',rows:[],schema:{fields,defaultSort:[],rowId:r=>r.id},columns:[{key:'compound',title:'Составная',filterKeys:[field.key,'note']},{key:'other',title:'Другая колонка'}],query,onQueryChange:next=>{query=next;},pagination:{page:1,pageSize:20,onPageChange:()=>{}}});
+  const table=render('table',PulseTable,{mode:'local',rows:[],schema:{fields,defaultSort:[],rowId:r=>r.id},columns:[{key:field.key,title:'Интервал',filterKey:field.key},{key:'other',title:'Другая колонка'}],query,onQueryChange:next=>{query=next;},pagination:{page:1,pageSize:20,onPageChange:()=>{}}});
   const columns=nodes(table).find(node=>node.type===antd.Table).props.columns;
   const ownerElement=nodes(columns[1].children[0].title).find(node=>node.props.fields);
-  const owner=render('compound',ownerElement.type,ownerElement.props);
-  const popover=nodes(owner).find(node=>node.type===antd.Popover);
-  const fieldElement=nodes(popover.props.content).find(node=>node.props.inline&&node.props.field?.key===field.key);
-  if(!cachedField||!PopupContent.compare({children:cachedField},{cache:!popover.props.open&&!popover.props.fresh,children:fieldElement}))cachedField=fieldElement;
-  const content=render('range',cachedField.type,cachedField.props);
+  const owner=render('owner',ownerElement.type,ownerElement.props);
+  const fieldElement=nodes(owner).find(node=>node.props.field?.key===field.key);
+  const contentOwner=render('range',fieldElement.type,fieldElement.props);
+  const popover=nodes(contentOwner).find(node=>node.type===antd.Popover);
+  const content=popover.props.content;
   const inputs=nodes(content).filter(node=>node.type===antd.Input);
   return {
    open:popover.props.open,setOpen:popover.props.onOpenChange,
@@ -55,7 +49,7 @@ function harness(field,filter){
    edit:(bound,value)=>inputs[bound].props.onChange({target:{value}}),
    apply:()=>nodes(content).find(node=>node.type===antd.Button&&node.props.children==='Применить').props.onClick(),
    reset:()=>nodes(columns[0].children[0].title).find(node=>node.props['aria-label']==='Сбросить фильтры').props.onClick(),
-   clearCompound:()=>nodes(owner).find(node=>node.props.className==='pulse-table-filter-clear').props.onClick(),
+   clearField:()=>nodes(contentOwner).find(node=>node.props.className==='pulse-table-filter-clear').props.onClick(),
   };
  }
  return {view,get query(){return query;},setQuery:next=>{query=next;}};
@@ -75,7 +69,7 @@ function setup(fixture,bounds='both',empty=false){
  return {run:harness(field,empty?undefined:filter),filter};
 }
 
-for(const reset of ['reset','clearCompound'])test(`${reset} clears applied compound bounds without reapplying stale values`,()=>{
+for(const reset of ['reset','clearField'])test(`${reset} clears applied field bounds without reapplying stale values`,()=>{
  for(const fixture of fixtures)for(const bounds of ['both','lower','upper']){
   const {run}=setup(fixture,bounds),expected=[bounds==='upper'?'':fixture.shown[0],bounds==='lower'?'':fixture.shown[1]];
   assert.deepEqual(run.view().values,expected,`${fixture.name}/${bounds}: initial`);
@@ -84,7 +78,7 @@ for(const reset of ['reset','clearCompound'])test(`${reset} clears applied compo
   assert.deepEqual(run.view().values,['',''],`${fixture.name}/${bounds}: cleared`);
   run.view().apply();assert.equal(run.query.filters.some(filter=>filter.field==='range'),false,`${fixture.name}/${bounds}: empty apply`);
   assert.deepEqual(run.query.sort,[{field:'other',direction:'asc'}]);
-  assert.equal(run.query.filters.some(filter=>filter.field==='other'),reset==='clearCompound');
+  assert.equal(run.query.filters.some(filter=>filter.field==='other'),reset==='clearField');
  }
 });
 
@@ -100,7 +94,7 @@ test('equivalent applied range reconstructed by sibling filter edit preserves un
  assert.deepEqual(run.view().values,['9','14'],'a changed applied range still synchronizes');
 });
 
-test('unchanged inline bounds retain exact numeric precision, datetime timezone and microseconds on apply',()=>{
+test('unchanged bounds retain exact numeric precision, datetime timezone and microseconds on apply',()=>{
  for(const fixture of fixtures)for(const bounds of ['both','lower','upper']){
   const {run,filter}=setup(fixture,bounds);
   run.view().apply();
@@ -109,7 +103,7 @@ test('unchanged inline bounds retain exact numeric precision, datetime timezone 
  }
 });
 
-for(const reset of ['reset','clearCompound'])test(`apply closes compound, ${reset} while hidden clears bounds on first reopen`,()=>{
+for(const reset of ['reset','clearField'])test(`apply closes field, ${reset} while hidden clears bounds on first reopen`,()=>{
  for(const fixture of fixtures)for(const bounds of ['both','lower','upper']){
   const {run}=setup(fixture,bounds,true);
   run.view().setOpen(true);assert.deepEqual(run.view().values,['','']);
@@ -129,7 +123,7 @@ for(const reset of ['reset','clearCompound'])test(`apply closes compound, ${rese
  }
 });
 
-test('hidden sibling update and reopen preserve an unapplied compound range draft',()=>{
+test('hidden sibling update and reopen preserve an unapplied field range draft',()=>{
  const {run}=setup(fixtures[0],'both',true);
  run.view().setOpen(true);run.view().edit(0,'8');run.view().edit(1,'14');
  run.view().setOpen(false);

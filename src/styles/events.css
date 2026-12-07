@@ -42,7 +42,6 @@
 .pulse-events-fields dt, .pulse-events-fields dd { margin:0; min-width:0; overflow-wrap:anywhere; }
 .pulse-event-text { white-space:pre-wrap; overflow-wrap:anywhere; }
 .pulse-events-table { min-width:0; max-width:100%; overflow-x:auto; }
-.pulse-events-table .ant-table { font-size:13px; line-height:20px; }
 .pulse-events-table .ant-table-cell { overflow-wrap:anywhere; }
 .pulse-events-page :focus-visible { outline:2px solid var(--pulse-blue); outline-offset:3px; }
 .pulse-events-page h1:focus:not(:focus-visible) { outline:none; }

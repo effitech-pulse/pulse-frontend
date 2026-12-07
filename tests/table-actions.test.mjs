@@ -19,7 +19,7 @@ test('three stable actions occupy only the second header row, use their own util
  assert.deepEqual(actions(columns).map(n=>n.props['aria-label']),['Обновить','Сбросить сортировку','Сбросить фильтры']);
  assert.equal(nodes(columns[0].title).filter(n=>n.type===antd.Button).length,0);
  assert.equal(nodes(tree).filter(n=>n.type===antd.Button&&n.props.children==='Сбросить фильтры').length,0);
- for(const cols of [[{key:'name',title:'Имя'}],[{key:'name',title:'Имя'},{key:'plain',title:''}],[{key:'actions',title:'Действия'},{key:'name',title:'Имя'}],[{key:'name',title:'Имя'},{key:'actions',title:'Действия',sortKey:'name'}],[{key:'name',title:'Имя'},{key:'actions',title:'Действия',filterKeys:['name']}]]){
+ for(const cols of [[{key:'name',title:'Имя'}],[{key:'name',title:'Имя'},{key:'plain',title:''}],[{key:'actions',title:'Действия'},{key:'name',title:'Имя'}],[{key:'name',title:'Имя'},{key:'actions',title:'Действия',sortKey:'name'}],[{key:'name',title:'Имя'},{key:'actions',title:'Действия',filterKey:'name'}]]){
   const result=rendered({columns:cols}).columns;assert.equal(result.length,cols.length+1);assert.equal(result[0].fixed,undefined);assert.equal(result[0].children[0].render({}),null);assert.equal(actions(result).length,3);
  }
 });

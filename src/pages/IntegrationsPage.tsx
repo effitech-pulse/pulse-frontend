@@ -1,3 +1,4 @@
+import {PulseTable} from '@/components/common/PulseTable';
 import {serverColumns,serverReport,reportColumns,localReport} from '@/lib/tableReport';
 import {integrationTab} from '@/lib/integrationNavigation';
 import {ServerEntityTable} from '@/components/common/ServerEntityTable';
@@ -7,7 +8,7 @@ import {useAuth} from '@/auth/AuthProvider';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Alert, App, Button, Card, Checkbox, Col, Drawer, Form, Input, InputNumber, Modal, Radio, Row, Select, Space, Steps, Table, Tabs, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Checkbox, Col, Drawer, Form, Input, InputNumber, Modal, Radio, Row, Select, Space, Steps, Tabs, Tag, Typography } from 'antd';
 import { ApiOutlined, DatabaseOutlined, ExperimentOutlined, FileExcelOutlined } from '@ant-design/icons';
 import { integrationsApi, type Mapping, type Source, type SourceInput, type SourceKind } from '@/api/integrations';
 import { toApiError } from '@/api/client';
@@ -43,15 +44,15 @@ export function IntegrationsPage() {
   const list = sources.data ?? [];
   function open(source?: Source) { setDraft(source ? { ...source, secret: undefined } : newSource()); setEditing(source?.id); setStep(source ? 1 : 0); setChecked(''); setCheckError(''); setPreview([]); setSample(''); setWizard(true); }
   function mapping(index: number, patch: Partial<Mapping>) { update({ mappings: draft.mappings.map((m, i) => i === index ? { ...m, ...patch } : m) }); }
-  const mappingTable = <Table<Mapping> rowKey={(_, i) => String(i)} size="small" pagination={false} scroll={{ x: 1000 }} dataSource={draft.mappings} columns={[
-    { title: 'Поле источника', render: (_, m, i) => <Input aria-label={`Поле ${i + 1}`} value={m.field} onChange={e => mapping(i, { field: e.target.value })} /> },
-    { title: 'Параметр', width: 240, render: (_, m, i) => <Select aria-label={`Параметр ${i + 1}`} style={{ width: '100%' }} showSearch optionFilterProp="label" value={m.parameter || undefined} onChange={parameter => mapping(i, { parameter })} options={channels.map(c => ({ value: c.key, label: `${c.label} · ${c.unit}` }))} /> },
-    { title: 'Единица источника', render: (_, m, i) => <Input aria-label={`Единица источника ${i + 1}`} value={m.unit} onChange={e => mapping(i, { unit: e.target.value })} /> },
-    { title: '×', render: (_, m, i) => <InputNumber aria-label={`Множитель ${i + 1}`} value={m.scale} onChange={v => mapping(i, { scale: v ?? 1 })} /> },
-    { title: '+', render: (_, m, i) => <InputNumber aria-label={`Смещение ${i + 1}`} value={m.offset} onChange={v => mapping(i, { offset: v ?? 0 })} /> },
-    { title: 'Маркеры', render: (_, m, i) => <Input aria-label={`Маркеры ${i + 1}`} value={m.missing} onChange={e => mapping(i, { missing: e.target.value })} /> },
-    { title: 'Уставка', render: (_, m, i) => <Checkbox aria-label={`Уставка ${i + 1}`} checked={m.is_set} onChange={e => mapping(i, { is_set: e.target.checked })} /> },
-    { title: '', render: (_, _m, i) => <Button danger size="small" onClick={() => update({ mappings: draft.mappings.filter((_, j) => i !== j) })}>Удалить</Button> },
+  const mappingTable = <PulseTable<Mapping> mode="static" rowKey={(_, i) => String(i)} size="small" pagination={false} scroll={{ x: 1000 }} rows={draft.mappings} columns={[
+    { key:'field', title: 'Поле источника', render: (_, m, i) => <Input aria-label={`Поле ${i + 1}`} value={m.field} onChange={e => mapping(i, { field: e.target.value })} /> },
+    { key:'parameter', title: 'Параметр', width: 240, render: (_, m, i) => <Select aria-label={`Параметр ${i + 1}`} style={{ width: '100%' }} showSearch optionFilterProp="label" value={m.parameter || undefined} onChange={parameter => mapping(i, { parameter })} options={channels.map(c => ({ value: c.key, label: `${c.label} · ${c.unit}` }))} /> },
+    { key:'unit', title: 'Единица источника', render: (_, m, i) => <Input aria-label={`Единица источника ${i + 1}`} value={m.unit} onChange={e => mapping(i, { unit: e.target.value })} /> },
+    { key:'scale', title: '×', render: (_, m, i) => <InputNumber aria-label={`Множитель ${i + 1}`} value={m.scale} onChange={v => mapping(i, { scale: v ?? 1 })} /> },
+    { key:'offset', title: '+', render: (_, m, i) => <InputNumber aria-label={`Смещение ${i + 1}`} value={m.offset} onChange={v => mapping(i, { offset: v ?? 0 })} /> },
+    { key:'missing', title: 'Маркеры', render: (_, m, i) => <Input aria-label={`Маркеры ${i + 1}`} value={m.missing} onChange={e => mapping(i, { missing: e.target.value })} /> },
+    { key:'is_set', title: 'Уставка', render: (_, m, i) => <Checkbox aria-label={`Уставка ${i + 1}`} checked={m.is_set} onChange={e => mapping(i, { is_set: e.target.checked })} /> },
+    { key:'delete', title: '', render: (_, _m, i) => <Button danger size="small" onClick={() => update({ mappings: draft.mappings.filter((_, j) => i !== j) })}>Удалить</Button> },
   ]} />;
   return <div className="pulse-stack pulse-system-page pulse-system-integrations">
     <div className="pulse-page-heading"><h1>Источники данных</h1><p>Подключайте телеметрию, проверяйте качество и управляйте сбором.</p></div>
@@ -66,15 +67,16 @@ export function IntegrationsPage() {
           ['На паузе', list.filter(s => s.status === 'paused').length, 'Сбор приостановлен'],
         ].map(([title, value, hint]) => <div className="pulse-system-metric" key={String(title)}><span>{title}</span><strong>{sources.isSuccess ? value : '—'}</strong><small>{hint}</small></div>)}</div>
         <Card className="pulse-system-table-card" title="Подключённые источники"><LocalEntityTable<Source> onRefresh={()=>void sources.refetch()} refreshing={sources.isFetching} refreshDisabled={!can('integrations.read')} tableKey="sources" exportSpec={localReport('sources',list,can('integrations.read'))} rowActionLabel={s=>`Действия с источником ${s.name}`} rowActions={s=>[{key:'open',label:'Открыть',onClick:()=>setDetail(s)}]} fields={[
- {key:'name',label:'Название источника',column:'Источник / тип',primary:true,kind:'text',read:r=>r.name},
- {key:'kind',label:'Тип источника',column:'Источник / тип',kind:'enum',options:Object.entries(kinds).map(([value,label])=>({value,label})),read:r=>r.kind},
+ {key:'name',label:'Название источника',column:'Источник',primary:true,kind:'text',read:r=>r.name},
+ {key:'kind',label:'Тип источника',column:'Тип',kind:'enum',options:Object.entries(kinds).map(([value,label])=>({value,label})),read:r=>r.kind},
  {key:'status',label:'Состояние',kind:'enum',options:Object.entries(statusUI).map(([value,labels])=>({value,label:labels[0]})),read:r=>r.status},
  {key:'last_measured',label:'Измерения до · МСК',kind:'datetime',read:r=>r.last_measured},
  {key:'interval_seconds',label:'Сбор',kind:'number',unit:'с',read:r=>r.interval_seconds}]} defaultSort={[{field:'name',direction:'asc'}]} rowKey="id" size="middle" loading={sources.isLoading} scroll={{ x: 900 }} dataSource={list} columns={reportColumns<Source>([
-          { title: 'Источник / тип', render: (_, s) => <button className="pulse-system-source-link" onClick={() => setDetail(s)}>{s.name} · {kinds[s.kind]}</button> },
+          { key:'name', filterKey:'name',sortKey:'name', title: 'Источник', render: (_, s) => <button className="pulse-system-source-link" onClick={() => setDetail(s)}>{s.name}</button> },
+          {key:'kind',title:'Тип',filterKey:'kind',sortKey:false,render:(_,s)=>kinds[s.kind]},
           { title: 'Состояние', render: (_, s) => <Tag color={statusUI[s.status][1]}>{statusUI[s.status][0]}</Tag> },
           { title: 'Измерения до · МСК', render: (_, s) => date(s.last_measured) }, { title: 'Сбор', render: (_, s) => `${s.interval_seconds} с` },
-],[{key:'source',read:s=>`${s.name} · ${kinds[s.kind]}`},{key:'status',read:s=>statusUI[s.status][0]},{key:'last_measured',read:s=>date(s.last_measured)},{key:'interval_seconds',read:s=>s.interval_seconds}])} /></Card>
+],[{key:'source',read:s=>`${s.name} · ${kinds[s.kind]}`},false,{key:'status',read:s=>statusUI[s.status][0]},{key:'last_measured',read:s=>date(s.last_measured)},{key:'interval_seconds',read:s=>s.interval_seconds}])} /></Card>
         <div className="pulse-system-callout"><Button type="link" onClick={() => setImporting(true)}>Нужен разовый анализ?</Button><p>Загрузите Excel, CSV или Parquet. Перед импортом проверьте колонки и свяжите их со словарём. Графики доступны в <Link to="/structure">карточке скважины</Link>.</p></div>
       </div> },
 

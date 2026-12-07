@@ -15,15 +15,6 @@
  .work-history>.ant-space>.ant-space-item,.work-records>.ant-space>.ant-space-item,.work-records form>.ant-space>.ant-space-item {width:100%;}
  .work-records>.ant-space .ant-btn,.work-records form>.ant-space .ant-btn,.work-history>.ant-space .ant-btn {width:100%;}
  .work-mobile-filters.ant-btn {display:block;width:100%;}
- .work-list .ant-table,.work-list table,.work-list tbody,.work-list tr,.work-list td {display:block!important;width:100%!important;min-width:0!important;}
- .work-list .ant-table-thead {display:none;}
  .work-list.work-filters-open .ant-table-thead {display:block;}
- .work-list .ant-table-thead tr {display:flex!important;flex-direction:column;}
- .work-list .ant-table-thead th {display:block;width:100%;}
- .work-list .ant-table-tbody>tr {border:1px solid var(--pulse-border);margin-bottom:16px;padding:12px;}
- .work-list .ant-table-tbody>tr>td {border:0;padding:6px 0;}
- .work-list .ant-table-tbody>tr>td::before {display:block;color:var(--pulse-muted);font-size:12px;}
- .work-list td:nth-child(1)::before {content:'Окончание';}.work-list td:nth-child(2)::before {content:'Вид работы';}.work-list td:nth-child(3)::before {content:'Описание';}.work-list td:nth-child(4)::before {content:'Исполнитель';}.work-list td:nth-child(5)::before {content:'Состояние';}
- .work-list .ant-table-placeholder td::before {content:none;}
 }
 .work-records .work-field-error {color:var(--pulse-danger);}
