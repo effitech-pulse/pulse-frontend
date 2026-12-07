@@ -35,10 +35,10 @@ test('daily header uses the common export controller with exact immutable view m
  });
  const view=fixture('gaps-1004'),tree=DailyFlowTable({view});
  function nodes(value,out=[]){if(!value||typeof value!=='object')return out;if(Array.isArray(value)){value.forEach(v=>nodes(v,out));return out;}if(value.props){out.push(value);nodes(value.props.children,out);}return out;}
- const button=nodes(tree).find(n=>n.props.controller?.options);const {spec,scopeKey}=button.props.controller.options;
+ const table=nodes(tree).find(n=>n.props.mode==='static');const spec=table.props.exportSpec;assert.equal(table.props.rowKey,'date');assert.equal(table.props.pagination,false);assert.deepEqual(table.props.rows,view.rows);assert.equal(table.props.columns[0].rowScope,'row');
  assert.equal(spec.source.complete,true);assert.equal(spec.source.rows.length,30);assert.equal(spec.source.rows.at(-1).actual,null);
  assert.deepEqual(spec.source.context,{well_id:view.well_id,start_date:view.start_date,end_date:view.end_date,dataset_version:view.dataset_version,view_id:view.view_id});
- assert.ok(scopeKey.includes(view.view_id));assert.deepEqual(spec.columns.map(c=>c.key),['date','actual','expected','delta','delta_percent','status']);
+ assert.deepEqual(spec.columns.map(c=>c.key),['date','actual','expected','delta','delta_percent','status']);
  assert.equal(spec.columns[1].read({actual:0}),0);assert.equal(spec.columns[1].read({actual:null}),null);
 });
 test('loaded all-null view retains 30 rows and no graph paths; export remains available',async()=>{

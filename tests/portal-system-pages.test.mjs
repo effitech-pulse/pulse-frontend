@@ -126,8 +126,16 @@ test('published managed personal fields do not expand safe colleague table expor
  let captured;
  const {PeoplePage}=load('../src/pages/PeoplePage.tsx',{'@/auth/AuthProvider':{useAuth:()=>({...directoryAuth(),can:()=>false})},'@/components/common/ServerEntityTable':{ServerEntityTable:props=>{captured=props;return null;}}});
  render(PeoplePage,client());assert.equal(captured.exportSpec.reportKey,'people');
- assert.deepEqual(captured.columns.map(c=>c.export.key),['name','job_title','workplace','manager','active']);
+ // Split workplace fields are visual/filter columns, explicitly outside the
+ // existing safe export projection. Missing descriptors must still fail.
+ assert.ok(captured.columns.every(column=>column.export!==undefined));
+ const splitKeys=['workplace_division','workplace_department','workplace_ngdu','workplace_cdng'];
+ const splitColumns=captured.columns.filter(column=>splitKeys.includes(column.key));
+ assert.deepEqual(splitColumns.map(column=>column.key),splitKeys);
+ for(const column of splitColumns){assert.equal(column.export,false);assert.equal(column.sortKey,false);}
+ const exportColumns=captured.columns.filter(column=>column.export!==false);
+ assert.deepEqual(exportColumns.map(column=>column.export.key),['name','job_title','workplace','manager','active']);
  const sensitive={...colleague,first_name:'PRIVATE_FIRST',last_name:'PRIVATE_LAST',middle_name:'PRIVATE_MIDDLE',birth_date:'PRIVATE_BIRTH',profile:{birth_date:'PRIVATE_NESTED_BIRTH'}};
- const cells=captured.columns.map(c=>c.export.read(sensitive));assert.doesNotMatch(JSON.stringify(cells),/PRIVATE_/);
+ const cells=exportColumns.map(column=>column.export.read(sensitive));assert.doesNotMatch(JSON.stringify(cells),/PRIVATE_/);
  assert.equal(captured.rowActions(sensitive)[0].href,'/users/23');
 });

@@ -1,6 +1,7 @@
+import {PulseTable} from '@/components/common/PulseTable';
 import {useAuth} from '@/auth/AuthProvider';
 import { useState } from 'react';
-import { Alert, App, Button, Card, Input, InputNumber, Select, Space, Table, Typography, Upload } from 'antd';
+import { Alert, App, Button, Card, Input, InputNumber, Select, Space, Typography, Upload } from 'antd';
 import { InboxOutlined } from '@ant-design/icons';
 import type { Mapping, Measurement } from '@/api/integrations';
 import { channels, mapRecords } from '@/lib/telemetry';
@@ -34,17 +35,17 @@ export function ImportTelemetry({ onImport }: { onImport: (points: Measurement[]
         <label>Часовой пояс, если его нет в файле<Select value={timezone} onChange={setTimezone} options={[{ value: '+03:00', label: 'МСК (UTC+3)' }, { value: 'Z', label: 'UTC' }]} /></label>
       </div></Card>
       <Card title="Словарь колонок" extra={<Button onClick={() => setMappings(ms => [...ms, { field: fields[0], parameter: '', unit: '', scale: 1, offset: 0, missing: '', is_set: false }])}>Добавить поле</Button>}>
-        <Table pagination={false} size="small" scroll={{ x: 700 }} rowKey={(_, i) => String(i)} dataSource={mappings} columns={[
-          { title: 'Колонка', render: (_, m, i) => <Select style={{ width: 170 }} value={m.field} onChange={field => update(i, { field })} options={fields.map(value => ({ value }))} /> },
-          { title: 'Параметр', render: (_, m, i) => <Select style={{ width: 210 }} value={m.parameter || undefined} placeholder="Выберите параметр" onChange={parameter => update(i, { parameter })} options={channels.map(c => ({ value: c.key, label: `${c.label}, ${c.unit}` }))} /> },
-          { title: '× коэффициент', render: (_, m, i) => <InputNumber value={m.scale} onChange={v => update(i, { scale: v ?? 1 })} /> },
-          { title: '+ смещение', render: (_, m, i) => <InputNumber value={m.offset} onChange={v => update(i, { offset: v ?? 0 })} /> },
-          { title: 'Маркеры', render: (_, m, i) => <Input value={m.missing} placeholder="9999" onChange={e => update(i, { missing: e.target.value })} /> },
-          { title: '', render: (_, _m, i) => <Button danger onClick={() => setMappings(ms => ms.filter((_, j) => j !== i))}>Удалить</Button> },
+        <PulseTable mode="static" pagination={false} size="small" scroll={{ x: 700 }} rowKey={(_, i) => String(i)} rows={mappings} columns={[
+          { key: 'field', title: 'Колонка', render: (_, m, i) => <Select style={{ width: 170 }} value={m.field} onChange={field => update(i, { field })} options={fields.map(value => ({ value }))} /> },
+          { key: 'parameter', title: 'Параметр', render: (_, m, i) => <Select style={{ width: 210 }} value={m.parameter || undefined} placeholder="Выберите параметр" onChange={parameter => update(i, { parameter })} options={channels.map(c => ({ value: c.key, label: `${c.label}, ${c.unit}` }))} /> },
+          { key: 'scale', title: '× коэффициент', render: (_, m, i) => <InputNumber value={m.scale} onChange={v => update(i, { scale: v ?? 1 })} /> },
+          { key: 'offset', title: '+ смещение', render: (_, m, i) => <InputNumber value={m.offset} onChange={v => update(i, { offset: v ?? 0 })} /> },
+          { key: 'missing', title: 'Маркеры', render: (_, m, i) => <Input value={m.missing} placeholder="9999" onChange={e => update(i, { missing: e.target.value })} /> },
+          { key: 'delete', title: '', render: (_, _m, i) => <Button danger onClick={() => setMappings(ms => ms.filter((_, j) => j !== i))}>Удалить</Button> },
         ]} />
       </Card>
       <Alert type={result.errors.length ? 'warning' : 'success'} showIcon message={`Готово ${result.points.length} · отклонено ${result.errors.length}`} description={result.errors.slice(0, 3).join('; ') || 'Пропуски сохранены. Нули не удаляются. Уставки не используются как измерения.'} />
-      <Table size="small" rowKey={(_, i) => String(i)} pagination={false} scroll={{ x: 700 }} dataSource={result.points.slice(0, 5)} columns={[{ title: 'ID Pulse', dataIndex: 'well_id' }, { title: 'Время', dataIndex: 'timestamp' }, ...mappings.filter(m => !m.is_set && m.parameter).map(m => ({ title: m.parameter, render: (_: unknown, p: Measurement) => p.values[m.parameter] ?? '—' }))]} />
+      <PulseTable mode="static" size="small" rowKey={(_, i) => String(i)} pagination={false} scroll={{ x: 700 }} rows={result.points.slice(0, 5)} columns={[{ key: 'well_id', title: 'ID Pulse', dataIndex: 'well_id' }, { key: 'timestamp', title: 'Время', dataIndex: 'timestamp' }, ...mappings.filter(m => !m.is_set && m.parameter).map((m,index) => ({ key: `parameter-${index}`, title: m.parameter, render: (_: unknown, p: Measurement) => p.values[m.parameter] ?? '—' }))]} />
       <Button type="primary" loading={busy} disabled={!can('telemetry.import') || !result.points.length || !mappings.length || result.errors.length > 0} onClick={async () => { if(!can('telemetry.import'))return; const ticket=capturePrivate();setBusy(true); try { await onImport(result.points);if(!ticket.current())return; message.success('Импорт завершён'); setRows([]); } catch (e) { if(ticket.current())setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); } }}>Подтвердить импорт</Button>
     </>}
   </div>;

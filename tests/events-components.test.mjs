@@ -190,7 +190,9 @@ test('terminal append focus snapshot selects only a newly appended available lin
  }finally{if(priorDocument===undefined)delete globalThis.document;else globalThis.document=priorDocument;if(priorAnchor===undefined)delete globalThis.HTMLAnchorElement;else globalThis.HTMLAnchorElement=priorAnchor;}
 });
 test('ordinary event list exposes shared two-row filter and sort controls',async()=>{
- const client=queryClient();putList(client,fixture.responses.list_continuation_example.body);const html=await renderRoute('/events',client);assert.match(html,/Фильтры: ID Pulse, № скважины/);assert.match(html,/Тип события\. Без сортировки/);assert.match(html,/Далее/);client.clear();
+ const client=queryClient();putList(client,fixture.responses.list_continuation_example.body);const html=await renderRoute('/events',client);for(const label of ['ID Pulse','№ скважины','Имя автора','Тип автора','Заключение модели','Статус рассмотрения','Заключение технолога'])assert.ok(html.includes(`aria-label="Фильтр: ${label}"`),label);
+ assert.doesNotMatch(html,/Фильтры: ID Pulse, № скважины/);
+ for(const label of ['ID Pulse','Тип автора','Статус рассмотрения','Заключение технолога'])assert.ok(!html.includes(`aria-label="${label}. Без сортировки"`),'secondary column does not acquire sorting');assert.match(html,/Тип события\. Без сортировки/);assert.match(html,/Далее/);client.clear();
 });
 test('explicit F3 retry transfers owned focus before removal, but never steals changed or stale-session focus',()=>{
  const {focusEventRetry,EventFeedback}=harness('/events').load('components/events/EventDetailView.tsx');

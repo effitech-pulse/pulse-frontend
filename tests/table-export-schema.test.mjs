@@ -15,7 +15,7 @@ test('committed registry and standalone golden snapshot have exact ordered schem
   for(const column of report.columns){assert.ok(column.header.length);assert.ok(['text','number','boolean','int64','date','datetime'].includes(column.kind));}
  }
 });
-test('explicit visual descriptors reject missing schema keys and preserve compound columns',()=>{
+test('explicit visual descriptors reject missing schema keys and preserve multiline columns',()=>{
  const {reportColumns}=loadDependency('@/lib/tableReport',parent,{});
  const {tableExportColumns}=loadDependency('@/lib/tableExportRegistry',parent,{});
  assert.throws(()=>reportColumns([{title:'Составная'}],[]),/не совпадает/);
@@ -30,11 +30,12 @@ test('real raw-result wrapper preserves immutable SHAP ranking in UI query and e
  const {LocalReportTable}=loadDependency('@/components/common/LocalReportTable',parent,{'./PulseTable':{PulseTable:props=>{captured=props;return null;}}});
  const rows=[{feature:'z_rank_first',value:0},{feature:'a_rank_second',value:2}];
  renderToStaticMarkup(React.createElement(LocalReportTable,{reportKey:'file-contributions',readPermission:'filechecks.read',rowKey:'feature',dataSource:rows,columns:[{title:'Признак'},{title:'Значение'}],descriptors:[{key:'feature',read:r=>r.feature},{key:'value',read:r=>r.value}]}));
- const {applyTableQuery}=loadDependency('@/lib/tableQuery',parent,{});
- assert.deepEqual(applyTableQuery(captured.rows,captured.schema,captured.query).map(r=>r.feature),['z_rank_first','a_rank_second']);
+ assert.equal(captured.mode,'static');assert.deepEqual(captured.rows.map(r=>r.feature),['z_rank_first','a_rank_second']);
+ let exportInput;const {PulseTable}=loadDependency('@/components/common/PulseTable',parent,{'../../hooks/useTableExport':{useTableExport:input=>{exportInput=input;return {};}}});
+ renderToStaticMarkup(React.createElement(PulseTable,captured));
  assert.equal(captured.rowKey(rows[0]),'z_rank_first');let document;
  const {createTableExportController}=loadDependency('@/lib/tableExport',parent,{});
- await createTableExportController({encode:async value=>{document=value;return new Blob(['ok']);},download:()=>{}}).start({spec:{...captured.exportSpec,enabled:true,columns:captured.columns.map(c=>c.export)},schema:captured.schema,query:captured.query,columns:[{key:'feature',header:'Признак',kind:'text'},{key:'value',header:'Значение',kind:'number'}],ticket:{current:()=>true},format:'csv'});
+ await createTableExportController({encode:async value=>{document=value;return new Blob(['ok']);},download:()=>{}}).start({spec:{...captured.exportSpec,enabled:true,columns:captured.columns.map(c=>c.export)},schema:exportInput.schema,query:exportInput.query,columns:[{key:'feature',header:'Признак',kind:'text'},{key:'value',header:'Значение',kind:'number'}],ticket:{current:()=>true},format:'csv'});
  assert.deepEqual(document.rows,[['z_rank_first',0],['a_rank_second',2]]);
 });
 test('a missing visual descriptor is an explicit table error instead of a silently omitted column',async()=>{
