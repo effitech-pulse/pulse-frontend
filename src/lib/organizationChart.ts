@@ -1,7 +1,7 @@
 import type { OrganizationTree } from '../api/people';
 import type { OrganizationTreeRow } from './organizationTree';
 
-export const CHART = { width: 216, minHeight: 88, siblingGap: 64, levelGap: 24, employeeGap: 24, rail: 24, left: 20, top: 16 } as const;
+export const CHART = { width: 216, minHeight: 88, siblingGap: 64, levelGap: 24, employeeGap: 24, rail: 24, left: 40, top: 16 } as const;
 export interface ChartRect { x: number; y: number; width: number; height: number }
 export interface ChartCard extends ChartRect { key: string; row: OrganizationTreeRow }
 export interface ChartSegment { x1: number; y1: number; x2: number; y2: number }
@@ -30,17 +30,17 @@ export function layoutOrganizationChart(rows: readonly OrganizationTreeRow[], he
         if (!descendants.length) return;
         if (row.depth === 2) {
             let nextY = y + card.height + CHART.levelGap;
-            const railX = x - CHART.rail;
-            edge(row.key, 'rail', x + CHART.width / 2, y + card.height, x + CHART.width / 2, nextY - CHART.levelGap / 2);
-            edge(row.key, 'rail', x + CHART.width / 2, nextY - CHART.levelGap / 2, railX, nextY - CHART.levelGap / 2);
-            const railTop = nextY - CHART.levelGap / 2;
+            const railX = x - CHART.rail, busY = nextY - CHART.levelGap / 2;
+            let lastMid = busY;
+            edge(row.key, 'rail', x + CHART.width / 2, y + card.height, x + CHART.width / 2, busY);
+            edge(row.key, 'rail', x + CHART.width / 2, busY, railX, busY);
             for (const child of descendants) {
                 place(child, x, nextY);
-                edge(row.key, 'employee', railX, nextY - CHART.levelGap / 2, x + CHART.width / 2, nextY - CHART.levelGap / 2);
-                edge(row.key, 'employee', x + CHART.width / 2, nextY - CHART.levelGap / 2, x + CHART.width / 2, nextY);
+                lastMid = nextY + height(child.key) / 2;
+                edge(row.key, 'employee', railX, lastMid, x, lastMid);
                 nextY += height(child.key) + CHART.employeeGap;
             }
-            edge(row.key, 'rail', railX, railTop, railX, nextY - CHART.employeeGap - height(descendants.at(-1)!.key) - CHART.levelGap / 2);
+            edge(row.key, 'rail', railX, busY, railX, lastMid);
         } else {
             const childY = levels[row.depth + 1], busY = childY - CHART.levelGap / 2;
             edge(row.key, 'branch', x + CHART.width / 2, y + card.height, x + CHART.width / 2, busY);
@@ -106,10 +106,19 @@ export function arrangeChart(layout:ChartLayout,offsets:ReadonlyMap<string,Chart
  if(!offsets.size)return layout;
  const cards=layout.cards.map(card=>{const delta=offsets.get(card.key);return delta?{...card,x:card.x+delta.x,y:card.y+delta.y}:card;});
  const byKey=new Map(cards.map(card=>[card.key,card])),edges:ChartEdge[]=[];
+ const staff=new Map<string,ChartCard[]>();
  for(const child of cards){const parent=child.row.parent?byKey.get(child.row.parent):undefined;if(!parent)continue;
+  if(child.row.employee){const list=staff.get(parent.key)??[];list.push(child);staff.set(parent.key,list);continue;}
   const x1=parent.x+parent.width/2,y1=parent.y+parent.height,x2=child.x+child.width/2,y2=child.y,mid=(y1+y2)/2;
-  const kind:ChartEdge['kind']=child.row.employee?'employee':'branch';
+  const kind:ChartEdge['kind']='branch';
   edges.push({key:`${child.key}:a`,parent:parent.key,kind,x1,y1,x2:x1,y2:mid},{key:`${child.key}:b`,parent:parent.key,kind,x1,y1:mid,x2,y2:mid},{key:`${child.key}:c`,parent:parent.key,kind,x1:x2,y1:mid,x2,y2});
+ }
+ // Сотрудники остаются на общей вертикальной линии отдела: она одна, к каждой карточке идёт отвод.
+ for(const [key,list] of staff){const parent=byKey.get(key)!,center=parent.x+parent.width/2,bottom=parent.y+parent.height,busY=bottom+CHART.levelGap/2,railX=Math.max(0,parent.x-CHART.rail);
+  const mids=list.map(card=>card.y+card.height/2);
+  edges.push({key:`${key}:down`,parent:key,kind:'rail',x1:center,y1:bottom,x2:center,y2:busY},{key:`${key}:bus`,parent:key,kind:'rail',x1:center,y1:busY,x2:railX,y2:busY},
+   {key:`${key}:rail`,parent:key,kind:'rail',x1:railX,y1:mids.reduce((a,b)=>Math.min(a,b),busY),x2:railX,y2:mids.reduce((a,b)=>Math.max(a,b),busY)});
+  list.forEach((card,i)=>edges.push({key:`${card.key}:a`,parent:key,kind:'employee',x1:railX,y1:mids[i],x2:card.x,y2:mids[i]}));
  }
  return{cards,edges,width:Math.max(layout.width,...cards.map(c=>c.x+c.width+CHART.left)),height:Math.max(layout.height,...cards.map(c=>c.y+c.height+CHART.top))};
 }
