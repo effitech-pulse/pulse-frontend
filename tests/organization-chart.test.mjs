@@ -26,6 +26,15 @@ test('camera uses world-space anchor through zoom and remeasurement without fit-
  const target={x:416,y:1400,width:248,height:600};const camera=chart.revealChartCard(target,{x:0,y:0,width:320,height:520},1);assert.equal(camera.y,1400);assert.ok(camera.x<=target.x&&camera.x+320>target.x);
  const centered=chart.centerChartCard({x:416,y:1400,width:248,height:88},{width:640,height:520},1);assert.deepEqual(centered,{x:220,y:1184});
 });
+test('employees hang on a visible rail that enters each card from the left, also after a card is moved',()=>{
+ const layout=chart.layoutOrganizationChart(flattenOrganizationTree(data,new Set(['o','d','a'])),new Map());
+ const moved=chart.arrangeChart(layout,chart.moveChartCard(layout,new Map(),'employee:2',{x:80,y:48}));
+ for(const view of [layout,moved]){
+  assert.ok(view.edges.every(e=>Math.min(e.x1,e.x2)>0),'connectors stay inside the canvas');
+  const rails=view.edges.filter(e=>e.parent==='a'&&e.kind==='rail'&&e.x1===e.x2&&e.x1<view.cards.find(c=>c.key==='a').x);assert.equal(rails.length,1);
+  for(const key of ['employee:1','employee:2']){const card=view.cards.find(c=>c.key===key),mid=card.y+card.height/2;assert.ok(view.edges.some(e=>e.kind==='employee'&&e.x1===rails[0].x1&&e.x2===card.x&&e.y1===mid&&e.y2===mid),key);assert.ok(rails[0].y2>=mid);}
+ }
+});
 test('zoom clamps camera to scaled logical bounds and reveals active card at every step',()=>{
  const viewport={width:950,height:640},bounds={width:376,height:410},active={x:64,y:284,width:248,height:110};let scroll={x:0,y:0},previous=1;
  for(const zoom of [1.25,1.5,1.75,2]){scroll=chart.zoomChartCamera(scroll,viewport,previous,zoom,bounds,active);assert.equal(scroll.x,0,'world narrower than viewport cannot grow horizontal camera');assert.ok(scroll.y<=Math.max(0,bounds.height*zoom-viewport.height));assert.ok(active.x*zoom>=scroll.x&&((active.x+active.width)*zoom<=scroll.x+viewport.width));assert.ok(active.y*zoom>=scroll.y&&(active.y+active.height)*zoom<=scroll.y+viewport.height);previous=zoom;}
@@ -37,7 +46,7 @@ test('local arrangement moves only geometry, retains parent identities and route
  const offsets=chart.moveChartCard(layout,new Map(),'employee:1',{x:80,y:48});
  const moved=chart.arrangeChart(layout,offsets);const before=layout.cards.find(c=>c.key==='employee:1'),after=moved.cards.find(c=>c.key==='employee:1');
  assert.equal(after.x,before.x+80);assert.equal(after.y,before.y+48);assert.deepEqual(after.row,before.row);assert.deepEqual(layout,original);
- assert.ok(moved.edges.some(e=>e.kind==='employee'&&e.x2===after.x+after.width/2&&e.y2===after.y));
+ assert.ok(moved.edges.some(e=>e.kind==='employee'&&e.x2===after.x&&e.y2===after.y+after.height/2));
  assert.deepEqual(chart.arrangeChart(layout,new Map()),layout);
  const clamped=chart.moveChartCard(layout,offsets,'employee:1',{x:-1e6,y:-1e6});const atOrigin=chart.arrangeChart(layout,clamped).cards.find(c=>c.key==='employee:1');assert.equal(atOrigin.x,0);assert.equal(atOrigin.y,0);
 });
