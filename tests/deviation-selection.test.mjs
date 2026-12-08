@@ -35,3 +35,13 @@ test('own fund links with an invalid snapshot are blocked instead of losing the 
  const restored=readDeviationFund(deviationFundLink(table,'2025-08-06T18:26:27.000001Z'));
  assert.deepEqual(restored,{selection:{well_ids:['7'],ngdu_ids:['901'],department_ids:[],search:'',include_archived:false},as_of:'2025-08-06T18:26:27.000001Z'});
 });
+
+test('deviations tab carries only what the user selected; otherwise the form keeps its defaults',async()=>{
+ const {deviationTabSearch}=await import('../src/lib/deviationSelection.ts');
+ const table=filters=>({version:1,filters,sort:[]});
+ for(const untouched of [table([]),table([{field:'state',op:'in',values:['idle']}])])assert.equal(deviationTabSearch(untouched,''),'?view=deviations');
+ assert.deepEqual(readDeviationFund(deviationTabSearch(table([{field:'ngdu_id',op:'in',values:['901']}]),'')),{selection:{well_ids:[],ngdu_ids:['901'],department_ids:[],search:'',include_archived:true}});
+ assert.equal(readDeviationFund(deviationTabSearch(table([{field:'archived',op:'in',values:[false]}]),'')).selection.include_archived,false);
+ assert.equal(readDeviationFund(deviationTabSearch(table([]),'2025-08-06T18:26:27Z')).as_of,'2025-08-06T18:26:27Z');
+ assert.equal(deviationTabSearch(table([{field:'archived',op:'in',values:[true]}]),''),'?view=deviations');
+});

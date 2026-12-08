@@ -6,12 +6,16 @@ import {
   Alert,
   Button,
   Checkbox,
+  DatePicker,
   Input,
   InputNumber,
   Modal,
+  Segmented,
   Select,
   Space,
 } from "antd";
+import dayjs from "dayjs";
+import { deviationPairHint, deviationPairOptions } from "@/lib/deviationPairText";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import { useAuth } from "@/auth/AuthProvider";
 import { useUA } from "@/hooks/useUA";
@@ -41,6 +45,7 @@ const emptySelection = {
   search: "",
   include_archived: false,
 };
+const localTime = (value: string) => dayjs(value).format("DD.MM.YYYY HH:mm");
 const reasons: Record<string, string> = {
   idle: "Установка остановлена",
   unknown_state: "Неизвестно состояние установки",
@@ -62,6 +67,7 @@ export function DeviationsReport() {
     navigate = useNavigate();
   const restored = readDeviationQuery(location.search);
   const [pairs, setPairs] = useState<DeviationPair[]>([]),
+    [catalogReady, setCatalogReady] = useState(false),
     [query, setQuery] = useState<DeviationQuery>(
       () =>
         restored ?? {
@@ -101,6 +107,7 @@ export function DeviationsReport() {
       .then((result) => {
         if (!ticket.current()) return;
         setPairs(result.items);
+        setCatalogReady(true);
         if (!restored && result.items.length)
           setQuery((q) => ({
             ...q,
@@ -241,98 +248,43 @@ export function DeviationsReport() {
     <section className="operating-page" aria-label="Отклонения от уставок">
       <h2>Отклонения от индивидуальных уставок</h2>
       {readDeviationFund(location.search) ? <p>Из отчёта перенесён фонд. Условия состояния и полей источников здесь не применяются.</p> : null}
+      {catalogReady && !pairs.length ? (
+        <Alert
+          showIcon
+          type="info"
+          message="Пары «измерение — уставка» не настроены"
+          description={
+            <>
+              Без них отчёт сформировать нельзя. Администратор добавляет пару в
+              разделе «Интеграции» → «Словарь полей» → «Настроить пары
+              отклонений».{" "}
+              {auth.can("integrations.read") ? (
+                <Link to="/integrations?tab=mapping">Открыть словарь полей</Link>
+              ) : null}
+            </>
+          }
+        />
+      ) : null}
       <section className="operating-panel">
-        <div className="operating-controls">
-          <DeviationFundControls value={query.selection} onChange={(selection) => change({selection})}/>
-          <label className="operating-field">
-            Измерение / индивидуальная уставка
-            <Select
-              aria-label="Пара полей"
-              value={query.pair_id || undefined}
-              placeholder="Выберите пару"
-              options={pairs.map((p) => ({
-                value: p.pair_id,
-                label: `${p.measurement_channel} / ${p.setpoint_channel} · ${p.unit} · Источник ${p.source_id} · Пара ${p.pair_id}${p.demo ? " · Демонстрация" : ""}`,
-              }))}
-              onChange={(id) => {
-                const p = pairs.find((p) => p.pair_id === id)!;
-                change({
-                  pair_id: id,
-                  direction: p.direction,
-                  mode: "absolute",
-                });
-              }}
-            />
-          </label>
-          <label className="operating-field">
-            Момент среза · RFC3339
-            <Input
-              value={query.as_of}
-              onChange={(e) => change({ as_of: e.target.value })}
-            />
-          </label>
-          <label className="operating-field">
-            Направление
-            <Select
-              disabled
-              value={query.direction}
-              options={[
-                { value: "above", label: "Выше уставки" },
-                { value: "below", label: "Ниже уставки" },
-              ]}
-              onChange={(direction) => change({ direction })}
-            />
-          </label>
-          <label className="operating-field">
-            Режим
-            <Select
-              value={query.mode}
-              options={[
-                {
-                  value: "absolute",
-                  label: pair?.absolute_unit ?? "Абсолютная разница",
-                },
-                {
-                  value: "percent",
-                  label: "Относительно уставки, %",
-                  disabled: !pair?.relative_allowed,
-                },
-              ]}
-              onChange={(mode) => change({ mode })}
-            />
-          </label>
-          <label className="operating-field">
-            Строго более
-            <InputNumber
-              min={0}
-              value={query.threshold}
-              onChange={(value) => change({ threshold: value ?? 0 })}
-            />
-          </label>
-          <label className="operating-field">
-            Показать
-            <Select
-              value={query.view}
-              options={[
-                { value: "deviations", label: "Отклонения" },
-                { value: "all", label: "Весь фонд" },
-                { value: "checks", label: "Проверки и результаты" },
-              ]}
-              onChange={(view) => change({ view })}
-            />
-          </label>
-          <label className="operating-field">
-            Поиск скважины
-            <Input
-              maxLength={200}
-              value={query.selection.search}
-              onChange={(e) =>
-                change({
-                  selection: { ...query.selection, search: e.target.value },
-                })
-              }
-            />
-          </label>
+        <div className="deviation-group" role="group" aria-label="Фонд">
+          <h3>Фонд</h3>
+          <div className="deviation-grid">
+            <DeviationFundControls value={query.selection} onChange={(selection) => change({selection})}/>
+            <label className="operating-field">
+              Поиск скважины
+              <Input
+                allowClear
+                maxLength={200}
+                placeholder="Номер скважины"
+                value={query.selection.search}
+                onChange={(e) =>
+                  change({
+                    selection: { ...query.selection, search: e.target.value },
+                  })
+                }
+              />
+            </label>
+          </div>
           <Checkbox
             checked={query.selection.include_archived}
             onChange={(e) =>
@@ -346,6 +298,91 @@ export function DeviationsReport() {
           >
             Включая архивные
           </Checkbox>
+        </div>
+        <div className="deviation-group" role="group" aria-label="Условие отклонения">
+          <h3>Условие отклонения</h3>
+          <div className="deviation-grid deviation-grid-condition">
+            <label className="operating-field">
+              Параметр и уставка
+              <Select
+                aria-label="Пара полей"
+                value={query.pair_id || undefined}
+                placeholder="Выберите параметр"
+                showSearch
+                optionFilterProp="label"
+                options={deviationPairOptions(pairs)}
+                notFoundContent="Нет настроенных пар"
+                onChange={(id) => {
+                  const p = pairs.find((p) => p.pair_id === id)!;
+                  change({
+                    pair_id: id,
+                    direction: p.direction,
+                    mode: "absolute",
+                  });
+                }}
+              />
+            </label>
+            <label className="operating-field">
+              Режим
+              <Select
+                value={query.mode}
+                options={[
+                  { value: "absolute", label: "Абсолютная разница" },
+                  {
+                    value: "percent",
+                    label: "Относительно уставки, %",
+                    disabled: !pair?.relative_allowed,
+                  },
+                ]}
+                onChange={(mode) => change({ mode })}
+              />
+            </label>
+            <label className="operating-field">
+              Порог, строго более
+              <InputNumber
+                min={0}
+                addonAfter={
+                  query.mode === "percent" ? "%" : (pair?.absolute_unit ?? undefined)
+                }
+                value={query.threshold}
+                onChange={(value) => change({ threshold: value ?? 0 })}
+              />
+            </label>
+            <label className="operating-field">
+              Дата и время среза
+              <DatePicker
+                aria-label="Дата и время среза"
+                showTime={{ format: "HH:mm" }}
+                format="DD.MM.YYYY HH:mm"
+                allowClear={false}
+                value={
+                  Number.isFinite(Date.parse(query.as_of))
+                    ? dayjs(query.as_of)
+                    : null
+                }
+                disabledDate={(day) => day.isAfter(dayjs(), "day")}
+                onChange={(value) => {
+                  if (value) change({ as_of: value.toISOString() });
+                }}
+              />
+            </label>
+          </div>
+          {pair ? <p className="deviation-hint">{deviationPairHint(pair)}</p> : null}
+        </div>
+        <div className="deviation-actions">
+          <div className="deviation-view">
+            <span>Показать</span>
+            <Segmented<DeviationQuery["view"]>
+              aria-label="Показать"
+              value={query.view}
+              options={[
+                { value: "deviations", label: "Отклонения" },
+                { value: "all", label: "Весь фонд" },
+                { value: "checks", label: "Проверки и результаты" },
+              ]}
+              onChange={(view) => change({ view })}
+            />
+          </div>
           <Button
             type="primary"
             disabled={
@@ -361,8 +398,8 @@ export function DeviationsReport() {
       {report ? (
         <>
           <p>
-            Срез: {report.normalized_query.as_of} · Получено:{" "}
-            {report.captured_at}
+            Срез: {localTime(report.normalized_query.as_of)} · Получено:{" "}
+            {localTime(report.captured_at)}
           </p>
           <PulseTable<DeviationRow>
             mode="static"
@@ -370,7 +407,7 @@ export function DeviationsReport() {
             rowKey="well_id"
             loading={busy}
             pagination={false}
-            scroll={{ x: 1690 }}
+            scroll={{ x: 1580 }}
             rows={report.items}
             locale={{ emptyText: "Нет скважин в выбранных условиях" }}
             columns={[
@@ -386,9 +423,10 @@ export function DeviationsReport() {
               },
               {
                 key: "measured",
-                width: 280,
+                width: 170,
                 title: "Измерено",
-                render: (_, r) => r.context?.measured_at ?? "—",
+                render: (_, r) =>
+                  r.context ? localTime(r.context.measured_at) : "—",
               },
               {
                 key: "fact",

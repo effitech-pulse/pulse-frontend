@@ -31,6 +31,12 @@ export function deviationFundLink(table:TableQuery,asOf?:string):string|null {
  selection.include_archived=!(archive?.op==='in'&&archive.values.length===1&&archive.values[0]===false);
  return '?'+new URLSearchParams({view:'deviations',deviation_fund:JSON.stringify({selection,...(asOf?{as_of:asOf}:{})})});
 }
+/** Адрес вкладки отклонений: переносится только выбранное пользователем, иначе форма открывается с умолчаниями. */
+export function deviationTabSearch(table:TableQuery,asOf?:string):string {
+ const {selection}=splitOperatingTableQuery(table);
+ const chosen=!!asOf||!!selection.search||[selection.well_ids,selection.ngdu_ids,selection.department_ids].some(ids=>ids.length>0)||table.filters.some(f=>f.field==='archived');
+ return (chosen?deviationFundLink(table,asOf):null)??'?view=deviations';
+}
 /** Catalogue options come from accessible wells, never from a report page. */
 export function deviationFundOptions(wells:Pick<Well,'id'|'well_number'|'ngdu'|'department'>[],ngdus:{id:number;name:string}[],departments:{id:number;name:string}[],selection:OperatingSelection){
  function retain(options:Option[],selected:string[],prefix:string){const seen=new Set(options.map(o=>o.value));return [...options,...selected.filter(id=>!seen.has(id)).map(value=>({value,label:`${prefix} ${value} · вне каталога`}))];}
